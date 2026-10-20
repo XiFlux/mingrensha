@@ -1,6 +1,6 @@
 # Go 后端 · 账号与内容管理
 
-当前实现：Go HTTP 服务、PostgreSQL 迁移、初始卡牌目录导入、注册登录/登出/改密、可撤销会话、玩家查询与昵称/权限/封禁管理、操作记录、独立管理端。原游戏的 src、public 与样式没有修改，游戏仍运行现有单机规则。
+当前实现：Go HTTP 服务、PostgreSQL 迁移、初始卡牌目录导入、注册登录/登出/改密、可撤销会话、玩家查询与昵称/权限/封禁管理、操作记录、独立管理端。游戏主页新增账号入口，沿用原有风格，游戏仍运行现有单机规则。
 
 第二批已加入卡牌/角色草稿编辑、牌组配置、PNG/JPEG上传、数据库图片存储、目录发布与回滚。使用步骤和边界见 ../docs/内容管理使用说明.md。房间、WebSocket、Go 规则结算及游戏消费发布目录仍待后续开发。
 
@@ -14,7 +14,7 @@
 
 ```powershell
 $env:DATABASE_URL = 'postgres://用户名:URL编码后的密码@127.0.0.1:5432/数据库名?sslmode=disable'
-$env:PUBLIC_ORIGIN = 'http://localhost:5182'
+$env:PUBLIC_ORIGIN = 'http://localhost:5180'
 $env:HTTP_ADDR = '127.0.0.1:8080'
 $env:COOKIE_SECURE = 'false'
 $env:REGISTRATION_OPEN = 'true'
@@ -33,9 +33,11 @@ Remove-Variable taskAdminPassword
 go run ./cmd/server serve
 ```
 
-另开终端，在项目根目录运行 `npm run dev:admin`，访问 `http://localhost:5182/admin/`。管理端由 Vite 代理访问 8080 上的 API。首次管理员没有默认密码；通过维护命令创建。密码不从命令行参数读取，也不写入仓库。
+另开终端，在项目根目录运行 `npm run dev`，主站访问 `http://localhost:5180/`，管理端访问 `http://localhost:5180/admin/`。同一个Vite站点代理访问8080的API，无需跨域。首次管理员没有默认密码；通过维护命令创建。密码不从命令行参数读取，也不写入仓库。
 
 此次开发机器的 Go 工具链位于项目忽略目录 `.tools/go/`。本机专用数据库、启动参数和随机生成的管理账号也只放在忽略目录。可用 `scripts/backend.ps1 -Local -Command serve` 启动这套本地环境，账号见 `.tools/local-admin.json`。其他机器按上面通用流程初始化，不依赖这些本机文件。
+
+仅需独立管理端时仍可运行 `npm run dev:admin`，并用 `scripts/backend.ps1 -Local -PublicOrigin http://localhost:5182` 启动匹配Origin的API。默认推荐上述5180同源入口。开发时更换API端口可给Vite设置DEV_API_ORIGIN，生产仍使用Nginx同源反代。
 
 ## 检查
 

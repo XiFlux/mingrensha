@@ -4,7 +4,7 @@
 
 后端开发规划：[Go 后端与 Linux 部署开发任务规划](docs/Go后端与Linux部署开发任务规划.md)。该文档是待实施任务清单，覆盖账号、管理员卡牌与卡面设置、实时房间及自动卸载；游戏前端沿用现有样式。
 
-开发已开始：[当前进度](docs/Go后端开发进度.md) · [Go 后端启动说明](backend/README.md) · [宝塔部署说明](deploy/baota/DEPLOY.md)。已有账号、玩家和内容管理、图片上传及发布回滚；多人对局仍待实现。管理端运行 `npm run dev:admin`，需同时启动Go API；游戏开发站点由 `npm run dev` 单独提供。
+开发已开始：[当前进度](docs/Go后端开发进度.md) · [Go 后端启动说明](backend/README.md) · [宝塔部署说明](deploy/baota/DEPLOY.md)。已有账号、玩家和内容管理、图片上传及发布回滚；多人对局仍待实现。运行Go API及 `npm run dev` 后，主站和管理端可同源访问 `http://localhost:5180/` 与 `/admin/`。首页“设置”左侧提供登录/注册；本地试玩无需登录。
 
 身份场基础规则见 [docs/rules.md](docs/rules.md)；2v2 与斗地主采用 [模式扩展实施记录](docs/模式扩展-实施与验收.md) 所列固定版本，数字版与补充纸模共用模式配置。
 

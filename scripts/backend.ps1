@@ -1,7 +1,8 @@
 param(
     [ValidateSet('serve', 'migrate', 'seed', 'create-admin')]
     [string]$Command = 'serve',
-    [switch]$Local
+    [switch]$Local,
+    [string]$PublicOrigin = 'http://localhost:5180'
 )
 $ErrorActionPreference = 'Stop'
 $taskRoot = Split-Path -Parent $PSScriptRoot
@@ -25,7 +26,7 @@ try {
         }
         $taskPassword = Get-Content -LiteralPath $taskProfile.passwordFile -Raw
         $env:DATABASE_URL = "postgres://mrs_test:$taskPassword@127.0.0.1:$([int]$taskProfile.port)/mrs_dev?sslmode=disable"
-        $env:PUBLIC_ORIGIN = 'http://localhost:5182'
+        $env:PUBLIC_ORIGIN = $PublicOrigin
         $env:HTTP_ADDR = '127.0.0.1:8080'
         $env:COOKIE_SECURE = 'false'
         $env:PORT = '8080'

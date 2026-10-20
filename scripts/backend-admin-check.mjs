@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
-const root = process.env.ADMIN_URL ?? 'http://localhost:5182';
+const root = process.env.ADMIN_URL ?? 'http://localhost:5180';
 const credentials = JSON.parse(readFileSync(process.env.ADMIN_CREDENTIALS_FILE ?? '.tools/local-admin.json', 'utf8').replace(/^\uFEFF/, ''));
 const out = 'output/playwright/backend-admin';
 mkdirSync(out, { recursive: true });

@@ -1,0 +1,29 @@
+/* 玩家账号沿用大厅的墨绿、黄铜与象牙色；不覆盖其他页面。 */
+.hall-account-entry span { display:block; max-width:144px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.hall-account-dialog.hall-modal { box-sizing:border-box; width:min(440px,calc(100% - 32px)); max-height:calc(100dvh - 32px); margin:auto; font-family:var(--sans); }
+.hall-account-dialog::backdrop { background:#000b; }
+.hall-account-head { display:flex; align-items:flex-start; justify-content:space-between; gap:20px; padding-bottom:20px; margin-bottom:20px; border-bottom:1px solid #b5986055; }
+.hall-account-eyebrow { font-size:11px; letter-spacing:.14em; color:#c3a875; }
+.hall-account-head h2 { margin:9px 0 0; color:var(--ivory); font:900 27px var(--serif); letter-spacing:.1em; }
+.hall-account-close { border:0; background:transparent; color:#c5bda9; font:28px/1 var(--sans); cursor:pointer; min-width:40px; min-height:40px; margin:-9px -10px 0 0; }
+.hall-account-close:hover { color:#ffdf9d; }
+.hall-account-dialog fieldset { display:grid; gap:18px; border:0; padding:0; margin:0; min-width:0; }
+.hall-account-dialog label { display:grid; gap:9px; font-size:13px; color:#e8dcc5; }
+.hall-account-dialog input { box-sizing:border-box; width:100%; min-width:0; min-height:46px; padding:10px 12px; border:1px solid #b598606e; border-radius:0; background:#091810; color:var(--ivory); font:15px var(--sans); }
+.hall-account-dialog input:focus-visible,.hall-account-dialog button:focus-visible,.hall-account-dialog a:focus-visible { outline:2px solid #e0c48b; outline-offset:3px; }
+.hall-account-dialog input:disabled { opacity:.6; }
+.hall-account-note,.hall-account-hint { color:#c5bda9; font-size:13px; line-height:1.8; margin:0 0 22px; }
+.hall-account-hint { font-size:12px; margin:-3px 0 0; }
+.hall-account-submit { width:100%; margin-top:2px; }
+.hall-account-message { padding:12px 14px; border:1px solid #b5986055; background:#b5986018; color:#ead4a4; font-size:13px; line-height:1.8; margin:0 0 20px; }
+.hall-account-message.is-error { border-color:#c98a7977; background:#963d361f; color:#f1b9a9; }
+.hall-account-switch { display:block; margin:18px auto 0; min-height:44px; padding:8px; border:0; background:transparent; color:#d5ba83; font:13px var(--sans); cursor:pointer; }
+.hall-account-switch:hover { color:#ffdf9d; }
+.hall-account-switch:disabled { opacity:.5; cursor:wait; }
+.hall-account-details { margin:0 0 28px; }
+.hall-account-details>div { display:grid; grid-template-columns:68px minmax(0,1fr); gap:12px; margin:18px 0; line-height:1.8; font-size:14px; }
+.hall-account-details dt { color:#c5bda9; }
+.hall-account-details dd { margin:0; overflow-wrap:anywhere; color:var(--ivory); }
+.hall-account-actions { display:flex; flex-wrap:wrap; gap:12px; }
+.hall-account-actions a { display:inline-flex; align-items:center; justify-content:center; text-decoration:none; }
+@media(max-width:480px) { .hall-header { flex-wrap:wrap; gap:4px 12px; } .hall-tools { margin-left:auto; } .hall-account-entry span { max-width:106px; } .hall-account-dialog { padding:22px; } }
