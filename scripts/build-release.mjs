@@ -29,9 +29,10 @@ run(process.execPath, [npmCli, 'run', 'build']);
 run(process.execPath, [npmCli, 'run', 'build:admin']);
 const stage = join(output, `stage-${Date.now()}`, label);
 mkdirSync(stage, { recursive: true });
-for (const file of ['Dockerfile.api', 'Dockerfile.web', 'compose.yaml', '.dockerignore', '部署说明.md']) {
+for (const file of ['Dockerfile.api', 'Dockerfile.web', 'compose.yaml', '.dockerignore']) {
   copyFileSync(join(root, 'deploy', 'release', file), join(stage, file));
 }
+copyFileSync(join(root, 'deploy', 'release', '部署说明.md'), join(stage, 'DEPLOY.md'));
 for (const file of ['Caddyfile', '.env.example']) copyFileSync(join(root, 'deploy', 'linux', file), join(stage, file));
 const go = process.env.GO_BINARY || (existsSync(join(root, '.tools', 'go', 'bin', 'go.exe')) ? join(root, '.tools', 'go', 'bin', 'go.exe') : 'go');
 const sha = path => createHash('sha256').update(readFileSync(path)).digest('hex');
