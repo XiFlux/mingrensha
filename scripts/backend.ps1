@@ -8,7 +8,7 @@ $taskRoot = Split-Path -Parent $PSScriptRoot
 $taskGo = Get-Command go -ErrorAction SilentlyContinue
 $taskGoPath = if ($taskGo) { $taskGo.Source } else { Join-Path $taskRoot '.tools/go/bin/go.exe' }
 if (-not (Test-Path -LiteralPath $taskGoPath)) { throw 'Go is required. Install Go 1.26 or later, or use the local .tools/go toolchain.' }
-$taskNames = @('DATABASE_URL', 'PUBLIC_ORIGIN', 'HTTP_ADDR', 'COOKIE_SECURE')
+$taskNames = @('DATABASE_URL', 'PUBLIC_ORIGIN', 'HTTP_ADDR', 'PORT', 'COOKIE_SECURE', 'REGISTRATION_OPEN', 'TRUSTED_PROXIES', 'APP_ROOT', 'UPLOAD_DIR')
 $taskPrevious = @{}
 foreach ($taskName in $taskNames) { $taskPrevious[$taskName] = [Environment]::GetEnvironmentVariable($taskName) }
 try {
@@ -28,6 +28,11 @@ try {
         $env:PUBLIC_ORIGIN = 'http://localhost:5182'
         $env:HTTP_ADDR = '127.0.0.1:8080'
         $env:COOKIE_SECURE = 'false'
+        $env:PORT = '8080'
+        $env:REGISTRATION_OPEN = 'true'
+        $env:TRUSTED_PROXIES = '127.0.0.1/32'
+        $env:APP_ROOT = $taskRoot
+        $env:UPLOAD_DIR = 'data/uploads'
     }
     Push-Location (Join-Path $taskRoot 'backend')
     try {

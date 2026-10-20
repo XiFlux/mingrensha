@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"mingrensha/backend/internal/media"
 	"mingrensha/backend/migrations"
 )
 
@@ -24,7 +25,10 @@ var (
 	ErrLastAdmin = errors.New("last active system administrator")
 )
 
-type Store struct{ Pool *pgxpool.Pool }
+type Store struct {
+	Pool  *pgxpool.Pool
+	Media *media.Disk
+}
 type User struct {
 	ID           string    `json:"id"`
 	Username     string    `json:"username"`

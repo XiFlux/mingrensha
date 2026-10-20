@@ -22,3 +22,11 @@ scripts/.*.mjs
 .tripo/
 art-source/
 docs/screenshots/
+data/
+run/
+backups/
+releases/
+current
+previous
+.cache/
+.aiproject/

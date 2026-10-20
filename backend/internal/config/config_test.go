@@ -9,6 +9,10 @@ func TestSecureDefaults(t *testing.T) {
 	t.Setenv("COOKIE_SECURE", "false")
 	t.Setenv("REGISTRATION_OPEN", "true")
 	t.Setenv("ALLOW_INSECURE_HTTP", "")
+	t.Setenv("PORT", "")
+	t.Setenv("APP_ROOT", t.TempDir())
+	t.Setenv("UPLOAD_DIR", "data/uploads")
+	t.Setenv("TRUSTED_PROXIES", "127.0.0.1/32")
 	if _, err := Load(); err != nil {
 		t.Fatal(err)
 	}
@@ -21,6 +25,10 @@ func TestSecureDefaults(t *testing.T) {
 		t.Fatal("accepted secure cookie over http")
 	}
 	t.Setenv("PUBLIC_ORIGIN", "https://game.example.test")
+	if _, err := Load(); err == nil {
+		t.Fatal("secure cookies must not permit public binding")
+	}
+	t.Setenv("HTTP_ADDR", "127.0.0.1:8080")
 	if _, err := Load(); err != nil {
 		t.Fatal(err)
 	}
@@ -31,5 +39,42 @@ func TestSecureDefaults(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
 	if _, err := Load(); err == nil {
 		t.Fatal("accepted missing database")
+	}
+}
+
+func TestRequiredConfigurationAndPort(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("PORT", "8090")
+	t.Setenv("PUBLIC_ORIGIN", "https://example.test")
+	t.Setenv("COOKIE_SECURE", "true")
+	t.Setenv("REGISTRATION_OPEN", "false")
+	t.Setenv("APP_ROOT", t.TempDir())
+	t.Setenv("UPLOAD_DIR", "data/uploads")
+	t.Setenv("TRUSTED_PROXIES", "127.0.0.1/32")
+	c, err := Load()
+	if err != nil || c.Addr != "127.0.0.1:8090" {
+		t.Fatal(c.Addr, err)
+	}
+	t.Setenv("HTTP_ADDR", "127.0.0.1:8080")
+	if _, err = Load(); err == nil {
+		t.Fatal("conflicting port accepted")
+	}
+	t.Setenv("HTTP_ADDR", "")
+	t.Setenv("UPLOAD_DIR", "../outside")
+	if _, err = Load(); err == nil {
+		t.Fatal("upload path outside application accepted")
+	}
+	t.Setenv("UPLOAD_DIR", "data/uploads")
+	t.Setenv("PUBLIC_ORIGIN", "")
+	if _, err = Load(); err == nil {
+		t.Fatal("missing origin accepted")
+	}
+	if _, err = LoadFor("migrate"); err != nil {
+		t.Fatal("migration should only require database configuration", err)
+	}
+	t.Setenv("TRUSTED_PROXIES", "0.0.0.0/0")
+	if _, err = LoadFor("migrate"); err == nil {
+		t.Fatal("all internet trusted")
 	}
 }

@@ -8,12 +8,12 @@ import (
 	"io"
 	"log/slog"
 	"mime"
-	"net"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -45,6 +45,7 @@ type API struct {
 	buckets       map[string]bucket
 	passwordSlots chan struct{}
 	uploadSlots   chan struct{}
+	draining      atomic.Bool
 }
 
 func New(s *store.Store, c config.Config, log *slog.Logger) (*API, error) {
@@ -62,7 +63,11 @@ func (a *API) Handler() http.Handler {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 		var initialized bool
-		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=2 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql'))").Scan(&initialized); err != nil || !initialized {
+		if a.draining.Load() {
+			problem(w, 503, "NOT_READY", "服务正在停止")
+			return
+		}
+		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=3 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql'))").Scan(&initialized); err != nil || !initialized {
 			problem(w, 503, "NOT_READY", "数据库或初始卡牌目录尚未就绪")
 			return
 		}
@@ -78,8 +83,10 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/catalog/current", a.catalog)
 	a.contentRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { problem(w, 404, "NOT_FOUND", "接口不存在") })
-	return a.middleware(mux)
+	return a.requestLog(a.middleware(mux))
 }
+
+func (a *API) Drain() { a.draining.Store(true) }
 
 func (a *API) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -175,10 +182,7 @@ func validNickname(s string) bool {
 
 // Account and peer limits plus bounded Argon2 concurrency prevent unbounded hash work.
 func (a *API) allow(w http.ResponseWriter, r *http.Request, account string) bool {
-	peer, _, err := net.SplitHostPort(r.RemoteAddr)
-	if err != nil {
-		peer = r.RemoteAddr
-	}
+	peer := infoOf(r).IP
 	now := time.Now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -309,14 +313,17 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		_ = a.Store.DeleteSession(r.Context(), auth.TokenHash(old.Value))
 	}
 	a.cookie(w, token, int(a.Config.SessionTTL.Seconds()), expiry)
-	write(w, 200, map[string]any{"user": u, "csrfToken": auth.CSRF(token)})
+	info := infoOf(r)
+	a.Log.Info("auth_login", "request_id", info.ID, "client_ip", info.IP, "user_id", u.ID, "protocol", info.Protocol)
+	write(w, 200, map[string]any{"user": u, "csrfToken": auth.CSRF(token), "connection": map[string]string{"ip": info.IP, "protocol": info.Protocol}})
 }
 func (a *API) cookie(w http.ResponseWriter, token string, maxAge int, expiry time.Time) {
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: a.Config.CookieSecure, SameSite: http.SameSiteStrictMode, MaxAge: maxAge, Expires: expiry})
 }
 func (a *API) me(w http.ResponseWriter, r *http.Request) {
 	p := identity(r)
-	write(w, 200, map[string]any{"user": p.user, "csrfToken": auth.CSRF(p.token)})
+	info := infoOf(r)
+	write(w, 200, map[string]any{"user": p.user, "csrfToken": auth.CSRF(p.token), "connection": map[string]string{"ip": info.IP, "protocol": info.Protocol}})
 }
 func (a *API) logout(w http.ResponseWriter, r *http.Request) {
 	if err := a.Store.DeleteSession(r.Context(), auth.TokenHash(identity(r).token)); err != nil {

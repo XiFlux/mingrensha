@@ -23,6 +23,7 @@ try {
   await page.getByRole('button', { name: '编辑杀', exact: true }).waitFor();
   assert.equal(await page.locator('.admin-definition-list article').count(), 20);
   const me = await (await page.request.get(`${root}/api/v1/me`)).json();
+  if (process.env.EXPECTED_CLIENT_IP) assert.equal(me.connection.ip, process.env.EXPECTED_CLIENT_IP);
   const initial = await (await page.request.get(`${root}/api/v1/admin/catalog/draft`)).json();
   const publicInitial = await (await page.request.get(`${root}/api/v1/catalog/current`)).json();
   record('content workbench loads imported catalog');

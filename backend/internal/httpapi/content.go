@@ -257,7 +257,13 @@ func (a *API) asset(w http.ResponseWriter, r *http.Request) {
 		problem(w, 404, "CONTENT_NOT_FOUND", "图片不存在")
 		return
 	}
-	asset, err := a.Store.Asset(r.Context(), id)
+	var asset store.Asset
+	var err error
+	if a.Store.Media != nil {
+		asset, err = a.Store.AssetMetadata(r.Context(), id)
+	} else {
+		asset, err = a.Store.Asset(r.Context(), id)
+	}
 	if a.contentError(w, err) {
 		return
 	}
@@ -277,10 +283,28 @@ func (a *API) asset(w http.ResponseWriter, r *http.Request) {
 	}
 	data, mime := asset.Data, asset.MIME
 	variant := ""
-	if strings.HasSuffix(r.URL.Path, "/thumbnail") {
+	thumbnail := strings.HasSuffix(r.URL.Path, "/thumbnail")
+	if thumbnail {
 		data = asset.Thumbnail
 		mime = "image/jpeg"
 		variant = "-thumb"
+	}
+	if a.Store.Media != nil {
+		if asset.Published {
+			url, err := a.Store.Media.PublicURL(id, asset.MIME, thumbnail)
+			if err != nil {
+				a.internal(w, err)
+				return
+			}
+			http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+			return
+		}
+		var err error
+		data, err = a.Store.Media.Read(id, asset.MIME, thumbnail)
+		if err != nil {
+			a.internal(w, err)
+			return
+		}
 	}
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("ETag", strconv.Quote(id+variant))

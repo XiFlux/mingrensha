@@ -1,0 +1,71 @@
+# TEMPLATE ONLY. Never copy over the complete existing vhost.
+# Replace __APP_ROOT__ with the real absolute application directory.
+# Keep existing listen/server_name/TLS/certbot/HTTP->HTTPS settings.
+# Add this map ONCE in http{} (outside server{}):
+# map $http_upgrade $mrs_connection_upgrade { default upgrade; '' close; }
+# Merge the following inside the existing HTTPS server{}:
+
+root "__APP_ROOT__/current/web";
+index index.html;
+client_max_body_size 6m;
+
+location = /admin { return 308 /admin/; }
+location /api/ {
+    proxy_pass http://__HTTP_ADDR__;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    # Single trusted proxy: overwrite incoming XFF, never append client-supplied values.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $mrs_connection_upgrade;
+    proxy_read_timeout 300s;
+    proxy_send_timeout 60s;
+    proxy_buffering off;
+}
+location /health/ {
+    proxy_pass http://__HTTP_ADDR__;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_read_timeout 5s;
+}
+location ^~ /uploads/ {
+    alias "__UPLOAD_PUBLIC_DIR__/";
+    autoindex off;
+    limit_except GET HEAD { deny all; }
+    add_header X-Content-Type-Options nosniff always;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+location ^~ /_app/ {
+    try_files $uri @mrs_previous_asset;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+location ^~ /admin/assets/ {
+    try_files $uri @mrs_previous_asset;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+location @mrs_previous_asset {
+    root "__APP_ROOT__/previous/web";
+    try_files $uri =404;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+location ^~ /admin/media/ {
+    alias "__APP_ROOT__/current/web/assets/";
+    autoindex off;
+    add_header Cache-Control "no-cache";
+}
+location ^~ /assets/ {
+    try_files $uri =404;
+    add_header Cache-Control "no-cache";
+}
+location /admin/ {
+    try_files $uri $uri/ /admin/index.html;
+    add_header Cache-Control "no-cache";
+}
+location = /index.html { add_header Cache-Control "no-store"; }
+location = /admin/index.html { add_header Cache-Control "no-store"; }
+location ~ (^|/)\.(?!well-known/) { return 404; }
+location / { try_files $uri $uri/ /index.html; }

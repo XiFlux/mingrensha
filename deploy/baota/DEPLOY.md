@@ -1,0 +1,204 @@
+# 宝塔单机部署 · v0.2.0
+
+本版本按宝塔 AI 项目托管一个 Go 进程设计：Nginx 出静态文件并终结 HTTPS，接口反代回环地址，使用服务器已有 PostgreSQL。应用不安装运行时、不修改 Nginx/证书/系统服务，不以 root 运行。原游戏样式未改，游戏仍为单机，后台目录尚未接入实际对局，WebSocket 房间仍待开发。
+
+## 1. 环境及路径
+
+目标环境由运维提供：Ubuntu 26.04 x86_64、宝塔13.1.0、系统Nginx1.28.3、PostgreSQL18.6，预装Go1.26.8及Node22.22.1。源码构建脚本检查这两个工具链版本；通过 GO_BIN/NODE_BIN 指定真实可执行路径，留空时使用PATH。启动和停止不调用Go编译器、Node、npm或网络下载。
+
+实际应用目录、工具链子目录、数据库端口/名称/角色、现有vhost及证书路径：由服务器配置决定，仓库不假定具体值。使用前确认 www 对应用目录可写；Nginx worker能遍历应用目录、读取版本静态文件及公开素材。公开目录755、文件644；私有图片和配置不公开。
+
+源码部署要求：bash、git、util-linux（flock/setsid）、iproute2（ss）、curl、tar、coreutils，以及PostgreSQL18对应的pg_dump/pg_restore客户端已通过apt或既有工具链准备好。本程序不安装系统包。Nginx保持已有的80→443与certbot续期配置。
+
+以下命令由 www 执行，在实际应用根目录运行。若原托管进程尚不在本版本releases布局中，先由运维通过原托管方式停掉；新脚本不会误杀未知进程，遇到其他程序占用端口会失败。
+
+```text
+<实际应用根目录>/
+  backend/ admin/ src/              Git源码
+  scripts/ start.sh stop.sh         Git部署/启停脚本
+  deploy/baota/                    Git文档和Nginx合并模板
+  .env                             私密配置，不入库
+  dist/                            静态构建产物，不入库
+  releases/<版本>/bin/mingrensha    Go构建产物，不入库
+  releases/<版本>/web/             主站和admin/静态产物，不入库
+  current previous                 当前/上一版本链接，不入库
+  data/uploads/private/            私有素材，运行期可写，不入库
+  data/uploads/public/             公开素材，运行期可写，不入库
+  data/tmp/ run/ .cache/ backups/   临时数据、PID/锁、构建缓存和备份，不入库
+```
+
+## 2. 配置
+
+```bash
+cd /www/wwwroot/你的实际项目目录
+# 仅首次创建；不要覆盖现有生产配置
+test -f .env || cp .env.example .env
+chmod 600 .env
+# 编辑.env，填写实际DATABASE_URL，以及需要指定的GO_BIN/NODE_BIN/PG工具路径
+```
+
+`.env`是可信的Shell配置：含特殊字符的值用单引号引用；密码在DATABASE_URL中须URL编码。不要把密码发到聊天或日志。Go只读取环境变量，不解析该文件。
+
+必填：DATABASE_URL；serve还要求PUBLIC_ORIGIN、COOKIE_SECURE、REGISTRATION_OPEN。Secure Cookie要求HTTPS Origin及显式可信代理。默认部署示例为：
+
+```dotenv
+DATABASE_URL=''
+HTTP_ADDR='127.0.0.1:8080'
+PORT='8080'
+PUBLIC_ORIGIN='https://mingrensha.snoweven.com'
+COOKIE_SECURE='true'
+REGISTRATION_OPEN='false'
+TRUSTED_PROXIES='127.0.0.1/32'
+UPLOAD_DIR='data/uploads'
+RUN_USER='www'
+```
+
+DATABASE_URL必须填真实连接信息，例子故意留空以使误配置立即失败。HTTP_ADDR优先于PORT；同时指定但不一致会报错。不接受公网监听地址。APP_ROOT通常由脚本根据所在目录确定；需要另设时，在调用脚本前导出真实根目录。UPLOAD_DIR可配置相对/绝对路径，但必须位于APP_ROOT内部；符号链接也不能逃逸该根目录。
+
+## 3. 真实IP与日志
+
+Nginx模板将X-Forwarded-For覆盖成 `$remote_addr`，不拼接浏览器自带的头。Go仅在TCP对端属于TRUSTED_PROXIES时采信XFF/XFP，并从代理链右侧识别第一个非可信地址。重复、非法、过长的转发头不会提供任意客户端地址；非可信来源的转发头全部忽略。支持IPv4、IPv6及IPv4映射地址。
+
+真实IP用于限流、JSON请求日志及登录事件；登录和GET `/api/v1/me`还返回调用者自己的 `connection.ip`、`connection.protocol`。不向普通玩家返回他人的IP。公网客户端经Nginx访问时才能得到公网连接地址；直接在本机调用8080看到回环地址属于正常结果。不要为了测试把整个公网网段加入可信代理。
+
+请求日志含request_id、client_ip、protocol、method、path、status、duration_ms、bytes；不含查询字符串、Cookie、Authorization或请求体。登录事件另含user_id以便关联排查。应用只写stdout/stderr，由面板既有收集机制接到 `.aiproject/api.log`，不自行轮转。
+
+## 4. 构建、迁移与上线
+
+源码是正式发布入口。运行用户www，先确保git工作区无未保存修改：
+
+```bash
+git status --short
+git pull --ff-only
+bash scripts/build-bt.sh
+release_id="$(cat run/candidate)"
+candidate="$PWD/releases/$release_id"
+
+bash stop.sh
+# 此命令也适用于首次迁移：使用新候选程序调用已有pg_dump
+bash scripts/backup.sh "$release_id"
+
+set -a
+. ./.env
+set +a
+"$candidate/bin/mingrensha" migrate
+"$candidate/bin/mingrensha" seed
+"$candidate/bin/mingrensha" assets-migrate
+
+bash scripts/activate.sh "$release_id"
+bash scripts/render-nginx.sh
+# 运维审核run/nginx.generated.conf，合并到既有vhost；此脚本不会写/etc或reload。
+# 运维通过已安装的nginx执行配置检查和reload，保留现有证书及ACME配置。
+bash start.sh
+curl --noproxy '*' -fsS http://127.0.0.1:8080/health/ready
+curl -fsS https://mingrensha.snoweven.com/health/ready
+```
+
+每条迁移/备份命令失败时停止后续步骤，处理错误再继续。构建阶段使用npm ci、go mod download及校验锁文件；缓存与临时文件在应用目录内，GOTOOLCHAIN=local防止自动下载工具链。构建不会覆盖current。先构建主站，再构建管理端；其资源分别位于 `/_app/` 与 `/admin/assets/`，管理端不复制公共目录。
+
+首次管理员没有默认密码，初始化后执行：
+
+```bash
+export ADMIN_USERNAME=owner ADMIN_NICKNAME=管理员
+read -r -s -p '管理员密码（10至128 UTF-8字节）: ' task_admin_password
+printf '\n'
+printf '%s\n' "$task_admin_password" | "$candidate/bin/mingrensha" create-admin
+unset task_admin_password ADMIN_USERNAME ADMIN_NICKNAME
+```
+
+宝塔AI项目：运行用户www，端口8080；start_cmd填 `bash <实际应用根目录>/start.sh`，stop_cmd填 `bash <实际应用根目录>/stop.sh`。不要同时再托管一份Go/Node开发服务器。脚本共用flock，精确检查/proc中的二进制路径与serve参数；正常PID还核对启动时间。后台进程关闭锁fd9。stop为TERM→等待→KILL，未运行也成功。服务器重启后可重复调用start，开机调用由面板或运维触发。
+
+stop不依赖数据库配置，也不会source.env，因此配置文件缺失或填写错误时仍可停止已运行进程。若使用自定义RUN_USER而非默认www，调用stop时也须在环境中明确提供该用户。
+
+### 预构建包
+
+`npm run build:release`可生成不含任何容器配置的Linux amd64辅助包及SHA-256校验文件。其布局与上述releases一致，但不含Git源码，不能代替正式的git pull工作流。包内元数据记录实际编译器和源提交，预构建不代表已在目标服务器运行验收。
+
+解压后核对SHA256SUMS，创建.env；读取run/candidate后先 `chmod 755 "releases/$release_id/bin/mingrensha"`，再执行migrate、seed、assets-migrate、activate和start。保留源码仓库时，建议直接使用源码部署步骤。
+
+## 5. 上传与历史数据
+
+图片规范化、大小/尺寸校验、内容哈希去重和引用保护保留。文件落 `UPLOAD_DIR/private` 和 `UPLOAD_DIR/public`；只有public映射到Nginx `/uploads/`。草稿图片仍通过会话保护的API读取。历史API地址继续有效，发布图片307跳转到Nginx公开文件地址。
+
+003迁移只增加磁盘迁移元数据，不修改001/002，也不立即删除旧bytea。兼容阶段新图同时保存磁盘及数据库副本，便于回退与修复；这会占用两份存储，稳定后再单独规划移除数据库副本，不能直接手工清列。
+
+`assets-migrate`逐项验证原图哈希并导出，重复执行不会改写已发布文件；同路径内容不一致会报错。正常启动仅快速检查已迁移文件的存在性和大小，缺失时从兼容副本恢复，避免每次启动全量读取图片；完整哈希验证使用显式迁移命令。
+
+发布先提交经过验证的不可变发布记录，再准备其公开文件；文件失败时保留旧当前指针，审核通过的历史记录仍会留存。文件就绪后再次检查revision并切换当前版本，避免覆盖其他编辑。仅保存草稿不公开图片。旧发布引用的文件保持不变。
+
+备份必须包含数据库及uploads目录；不要只保留其中一份。历史发布素材不会自动清理，磁盘需按实际使用设置容量告警；当前和上一程序版本之外的旧releases、构建缓存和旧备份由运维确认后清理，脚本不自动递归删除。
+
+## 6. 备份与回滚
+
+面板计划任务以www执行 `bash <实际应用目录>/scripts/backup.sh`。脚本共用生命周期锁，短暂停止写入，完成pg_dump、上传文件打包、版本信息和校验清单后恢复原来的运行状态。因此会有短暂停机，不宣称热备或零停机。备份只留本机会受同盘故障影响，应把完成的备份及单独受控的.env另存到运维备份位置，不引入额外服务。
+
+pg_dump连接参数从DATABASE_URL在内存中解析为子进程环境；密码不出现在参数或应用日志中。备份失败会返回非零并尝试恢复原服务，失败目录不算有效备份。
+
+程序回滚（确认数据库兼容后）：
+
+```bash
+bash stop.sh
+bash scripts/rollback.sh --schema-compatible
+bash start.sh
+curl -fsS https://mingrensha.snoweven.com/health/ready
+```
+
+这只切换current/previous，不恢复或降级数据库。首次从旧部署布局迁入时，previous可能不存在；旧Nginx root、旧二进制和原托管方式必须由运维另行保存，不能把不存在的回退点当作可用。
+
+需要覆盖数据库恢复时，先停服务并再次备份目标，明确选对数据库和匹配的图片备份，再执行：
+
+```bash
+bash stop.sh
+bash scripts/backup.sh
+set -a; . ./.env; set +a
+# 填写之前需要恢复的备份，而非刚刚生成的保护性备份
+task_application_root="$(pwd -P)"
+task_backup="$task_application_root/backups/实际备份目录"
+(cd "$task_backup" && sha256sum -c SHA256SUMS)
+test -f "$task_backup/uploads.tar.gz"
+./current/bin/mingrensha restore --file "$task_backup/database.dump" --confirm-data-loss
+task_uploads="${UPLOAD_DIR:-data/uploads}"
+[[ "$task_uploads" == /* ]] || task_uploads="$task_application_root/$task_uploads"
+task_uploads="$(realpath -m -- "$task_uploads")"
+[[ "$task_uploads" == "$task_application_root/"* ]] || exit 1
+task_suffix="$(date -u +%Y%m%dT%H%M%SZ)-$$"
+task_restored="$task_application_root/data/restored-uploads-$task_suffix"
+mkdir -m 700 -- "$task_restored"
+tar -xzf "$task_backup/uploads.tar.gz" -C "$task_restored"
+if [[ -d "$task_uploads" ]]; then mv -- "$task_uploads" "$task_uploads.before-restore-$task_suffix"; fi
+mkdir -p -- "$(dirname -- "$task_uploads")"
+mv -- "$task_restored" "$task_uploads"
+./current/bin/mingrensha assets-migrate
+bash start.sh
+```
+
+上述命令逐条确认成功后再继续；任何校验或恢复失败都先保持服务停止，不使用不完整备份。这里只解压本应用生成且校验通过的上传备份。
+
+本批在独立临时数据库中验证了pg_dump/pg_restore往返，未对用户开发库执行恢复。完整业务库加文件的Linux灾难恢复仍需在独立服务器环境演练。
+
+## 7. 验收
+
+```bash
+curl -sSI http://mingrensha.snoweven.com/
+curl -fsS https://mingrensha.snoweven.com/ >/dev/null
+curl -fsS https://mingrensha.snoweven.com/admin/ >/dev/null
+curl -fsS https://mingrensha.snoweven.com/health/live
+curl -fsS https://mingrensha.snoweven.com/health/ready
+curl -fsS https://mingrensha.snoweven.com/api/v1/catalog/current >/dev/null
+curl -sS -o /dev/null -w '%{http_code}\n' https://mingrensha.snoweven.com/api/v1/me
+curl -sS -o /dev/null -w '%{http_code}\n' https://mingrensha.snoweven.com/.env
+ss -ltnp 'sport = :8080'
+bash start.sh
+bash start.sh
+bash stop.sh
+bash stop.sh
+bash start.sh
+```
+
+预期：HTTP跳转HTTPS，页面/健康/目录200，未登录me为401，.env为404；仅回环监听，重复启动不增加进程。登录后用浏览器同源请求 `/api/v1/me` 查看connection.ip，检查登录响应Cookie的HttpOnly/Secure/SameSite。再检查日志client_ip和登录user_id关联；经公网Nginx发伪造XFF时不能把IP改为伪造值。
+
+浏览器逐项确认主站/管理端JS、CSS、字体加载正常，管理端资源不引用根/assets；不存在资源404而非HTML。上传图片并发布、重启后仍可读；匿名不能访问草稿图。检查HEAD缓存：HTML不长期缓存，哈希资源和已发布图片immutable。
+
+尚无真实房间接口，不能把代理头已配置当成WebSocket已实现。后续房间心跳、断线和重启丢内存的边界仍需专门实现，重要对局状态需落库。
+
+本批可在Windows完成Go/真实数据库测试、生产静态构建、浏览器测试、Linux交叉编译及bash语法检查。当前WSL无法启动，因此未宣称已完成Linux启停、真实Nginx/HTTPS、目标Go1.26.8或宝塔面板实机验收；这些需在给定目标服务器逐项完成。

@@ -8,14 +8,14 @@
 | --- | --- | --- |
 | POST /api/v1/auth/register | 未登录 | username、nickname、password；201 返回 user；不会自动登录 |
 | POST /api/v1/auth/login | 未登录 | username、password；返回 user、csrfToken，并设置 Cookie |
-| GET /api/v1/me | 已登录 | 当前 user、csrfToken |
+| GET /api/v1/me | 已登录 | 当前 user、csrfToken、connection.ip/protocol（调用者自身连接信息） |
 | POST /api/v1/auth/logout | 已登录及 CSRF | 空对象；撤销当前会话并删除 Cookie |
 | POST /api/v1/auth/password | 已登录及 CSRF | currentPassword、newPassword；成功撤销该玩家全部会话 |
 | GET /api/v1/admin/users | 系统管理员 | q、limit=1..100、offset=0..100000；返回 items、total、limit、offset |
 | PATCH /api/v1/admin/users/{id} | 系统管理员及 CSRF | nickname/role/status 至少一项，reason 必填；返回 user；权限或状态变化撤销目标玩家会话 |
 | GET /api/v1/catalog/current | 公开 | 返回带 id、schemaVersion 的初始目录，支持 ETag 条件读取 |
 | GET /health/live | 公开 | 进程存活 |
-| GET /health/ready | 公开 | 数据库、001/002迁移和初始目录就绪；尚未覆盖未来房间/规则引擎的就绪状态 |
+| GET /health/ready | 公开 | 数据库、001/002/003迁移和初始目录就绪；停机期间503，尚未覆盖未来房间/规则引擎 |
 
 用户名统一为小写，3—32 位 ASCII 字母数字或下划线；昵称 1—32 个 Unicode 字符；密码 10—128 UTF-8 字节。注册接口不接受 role/status 等额外字段。权限字段只允许 player、content_admin、system_admin；状态只允许 active、banned。
 
@@ -39,10 +39,12 @@
 | GET /api/v1/admin/assets | 最近100个图片元数据，不返回二进制 |
 | POST /api/v1/admin/assets | multipart单个file字段，PNG/JPEG≤5 MB；201返回asset和path |
 | DELETE /api/v1/admin/assets/{sha256} | reason；任何草稿/历史版本引用时拒绝 |
-| GET /api/v1/assets/{sha256}（及 /thumbnail） | 发布过的图片公开且不可变缓存；未发布图片仅内容管理员可读，其他人404 |
+| GET /api/v1/assets/{sha256}（及 /thumbnail） | 发布图片307跳转到/uploads哈希文件，由Nginx直出；未发布图片仅内容管理员可读，其他人404 |
 
 保存草稿/发布/回滚以 revision 防止覆盖，冲突为409 REVISION_CONFLICT。格式错误400 INVALID_JSON；内容校验失败422 INVALID_CONTENT；图片无效422 INVALID_IMAGE；上传超限413 IMAGE_TOO_LARGE；图片引用保护409 ASSET_REFERENCED；不存在404 CONTENT_NOT_FOUND。图片处理最多并发2个请求，超出返回429 BUSY。
 
 牌组的kind引用卡牌定义id；卡牌kind/behaviorKey引用现有行为模板。这两种标识不能混淆。原单机游戏尚未消费当前发布目录。
+
+登录也返回connection。真实IP/协议仅在TCP对端命中TRUSTED_PROXIES时解析X-Forwarded-For/Proto；否则忽略转发头。request_id由可信代理提供或服务端生成，在响应X-Request-ID和JSON日志中关联。没有添加跨域CORS或把token存入localStorage。
 
 一次性密码重置、主动踢出会话独立接口和实时房间接口仍未实现。

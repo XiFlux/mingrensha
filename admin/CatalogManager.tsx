@@ -3,7 +3,7 @@ import type { Session } from '../contracts/account';
 import type { CardDefinition, CatalogDocument, CatalogDraft, CatalogRelease, CharacterDefinition, DeckCard, MediaAsset } from '../contracts/content';
 import { api } from './api';
 
-const imageURL = (path: string) => path.startsWith('assets/') ? `/${path}` : path;
+const imageURL = (path: string) => path.startsWith('assets/') ? `/admin/media/${path.slice(7)}` : path;
 const assetURL = (id: string) => `/api/v1/assets/${id}`;
 const suits: Record<string, string> = { spade: '♠ 黑桃', heart: '♥ 红桃', club: '♣ 梅花', diamond: '♦ 方块' };
 type ItemEditor = { kind: 'cards'; item: CardDefinition; create: boolean } | { kind: 'characters'; item: CharacterDefinition; create: boolean };

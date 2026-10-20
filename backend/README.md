@@ -17,6 +17,10 @@ $env:DATABASE_URL = 'postgres://用户名:URL编码后的密码@127.0.0.1:5432/�
 $env:PUBLIC_ORIGIN = 'http://localhost:5182'
 $env:HTTP_ADDR = '127.0.0.1:8080'
 $env:COOKIE_SECURE = 'false'
+$env:REGISTRATION_OPEN = 'true'
+$env:TRUSTED_PROXIES = '127.0.0.1/32'
+$env:APP_ROOT = (Get-Location).Path
+$env:UPLOAD_DIR = 'data/uploads'
 
 Set-Location backend
 go run ./cmd/server migrate
@@ -61,28 +65,12 @@ go vet ./...
 
 接口说明见 ../contracts/README.md，开发状态见 ../docs/Go后端开发进度.md。
 
-## Linux 部署文件
+## 宝塔部署与真实IP
 
-deploy/linux 中已提供多阶段 Dockerfile、Compose、Caddy 和环境示例。此批完成 Linux amd64 二进制交叉编译；当前开发机器没有 Docker，容器构建、真实域名 HTTPS 与 Linux 运行验收尚未执行。
+正式部署见 ../deploy/baota/DEPLOY.md，使用系统Nginx、既有PostgreSQL及www运行的start.sh/stop.sh，不使用容器。Go仅接受回环监听；HTTP_ADDR/PORT冲突报错。生产配置从环境变量读取，脚本负责source私有.env。
 
-在目标服务器完成域名指向、准备随机数据库密码后：
+TRUSTED_PROXIES明确指定可信代理CIDR；只有可信TCP对端的X-Forwarded-For/Proto有效，客户端IP用于限流、请求和登录日志，并由登录及GET /me返回自身connection信息。Nginx应覆盖XFF为remote_addr，不能把用户传入值原样当作真实IP。
 
-```bash
-cd deploy/linux
-cp .env.example .env
-# 编辑 .env：站点、PUBLIC_ORIGIN、数据库密码及匹配的连接串。
-docker compose build
-docker compose up -d db
-docker compose run --rm api migrate
-docker compose run --rm api seed
-export ADMIN_USERNAME=owner ADMIN_NICKNAME=管理员
-read -r -s -p '管理员密码: ' task_admin_password
-printf '\n'
-printf '%s\n' "$task_admin_password" | docker compose run --rm -T -e ADMIN_USERNAME -e ADMIN_NICKNAME api create-admin
-unset task_admin_password
-docker compose up -d api web
-```
+上传图片存于UPLOAD_DIR下的private/public，保留旧API和数据库兼容副本；assets-migrate负责哈希校验与重复迁移。backup/restore子命令调用已有pg_dump/pg_restore，密码不进入进程参数；restore必须显式confirm-data-loss，并在停止服务及保存目标备份后使用。
 
-反向代理提供同源的游戏、/admin/ 与 /api/；数据库和 API 没有宿主机公网端口映射。发布包中的游戏此时仍是单机版，后续实时房间与规则迁移完成后才能多人同局。
-
-数据库卷是唯一持久化账号数据来源，初始化命令不自动清库。内容导入重复执行不会覆盖现有发布指针；同一初始版本 ID 对应内容变化时拒绝覆盖。
+程序支持serve、migrate、seed、create-admin、assets-migrate、backup、restore。目标源码构建使用Go1.26.8、Node22.22.1；本地测试工具链信息见测试报告，不把交叉编译当成Linux实机验收。

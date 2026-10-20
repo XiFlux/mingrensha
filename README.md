@@ -4,7 +4,7 @@
 
 后端开发规划：[Go 后端与 Linux 部署开发任务规划](docs/Go后端与Linux部署开发任务规划.md)。该文档是待实施任务清单，覆盖账号、管理员卡牌与卡面设置、实时房间及自动卸载；游戏前端沿用现有样式。
 
-开发已开始：[当前进度](docs/Go后端开发进度.md) · [Go 后端启动说明](backend/README.md)。第一批提供注册登录、玩家管理和卡牌目录；管理端运行 `npm run dev:admin`，需同时启动 Go API。多人对局、卡面编辑与上传仍待后续实现。
+开发已开始：[当前进度](docs/Go后端开发进度.md) · [Go 后端启动说明](backend/README.md) · [宝塔部署说明](deploy/baota/DEPLOY.md)。已有账号、玩家和内容管理、图片上传及发布回滚；多人对局仍待实现。管理端运行 `npm run dev:admin`，需同时启动Go API；游戏开发站点由 `npm run dev` 单独提供。
 
 身份场基础规则见 [docs/rules.md](docs/rules.md)；2v2 与斗地主采用 [模式扩展实施记录](docs/模式扩展-实施与验收.md) 所列固定版本，数字版与补充纸模共用模式配置。
 
@@ -77,13 +77,13 @@ public/assets/       发布用美术（已按显示尺寸压缩）
 art-source/ui/       界面贴图高清原图归档，不随发布；重新压缩：powershell -File scripts/shrink-ui.ps1
 ```
 
-## 第一版 Linux 部署包
+## 宝塔单机部署 · v0.2.0
 
-当前源码已增加第二批内容管理：卡牌/角色/牌组草稿编辑、卡面上传、发布与回滚，使用方法见 [内容管理使用说明](docs/内容管理使用说明.md)。GitHub `v0.1.0` 原部署包仍为第一批账号基础版，不包含本次新增功能。
+正式路径为「git pull → 本机构建 → 迁移 → 切换版本 → 宝塔AI项目启停」。Nginx处理HTTPS与同源静态/API，Go只监听回环，PostgreSQL使用服务器现有实例。[部署说明](deploy/baota/DEPLOY.md)包含配置、真实IP、幂等启停、上传迁移、备份回滚和验收。脚本不安装系统软件、不修改Nginx/证书配置。
 
-服务器部署步骤见 [部署说明](deploy/release/部署说明.md)。提交源代码后运行 `npm run build:release`，生成 `output/releases/mingrensha-v0.1.0-linux.zip` 和 SHA-256 校验文件。包内包含生产静态网页、独立管理端、Linux amd64/arm64 Go 程序和 Docker Compose 配置，服务器无需安装 Go 或 Node.js。
+`npm run build:release`现生成无容器依赖的Linux amd64辅助ZIP与SHA-256文件；可通过GO_BINARY指定构建用Go。主站哈希资源在 `/_app/`，管理端资源在 `/admin/assets/`。上传文件进入应用目录的data/uploads；数据库兼容副本暂时保留，完整备份需包含两者。
 
-本版提供账号与玩家管理、只读卡牌目录和原单机游戏；多人房间、卡面上传与卡牌编辑仍待开发。容器及 Linux 实机部署需要在目标服务器验收。
+原v0.1.0发布包和旧deploy/linux、deploy/release文件仅为历史记录，不作为当前交付入口。现有单机游戏仍未读取后台发布目录，多人房间尚未实现；Linux/Nginx/宝塔实机验收待目标服务器完成。
 
 ## 美术资产
 

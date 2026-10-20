@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"mingrensha/backend/internal/auth"
 	"mingrensha/backend/internal/config"
 	"mingrensha/backend/internal/httpapi"
+	"mingrensha/backend/internal/media"
 	"mingrensha/backend/internal/store"
 	"mingrensha/backend/seed"
 )
@@ -30,28 +32,61 @@ func main() {
 func run() error {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(log)
-	c, err := config.Load()
+	command := "serve"
+	if len(os.Args) > 1 {
+		command = os.Args[1]
+	}
+	if runtime.GOOS == "linux" && os.Geteuid() == 0 {
+		return fmt.Errorf("run the application as the configured non-root user, not root")
+	}
+	c, err := config.LoadFor(command)
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if command == "backup" || command == "restore" {
+		return databaseTool(ctx, c, command, os.Args[2:])
+	}
 	startup, cancel := context.WithTimeout(ctx, 30*time.Second)
 	s, err := store.Open(startup, c.DatabaseURL)
 	cancel()
 	if err != nil {
 		return err
 	}
-	defer s.Pool.Close()
-	command := "serve"
-	if len(os.Args) > 1 {
-		command = os.Args[1]
+	defer func() {
+		done := make(chan struct{})
+		go func() { s.Pool.Close(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+			log.Error("database pool close timed out")
+		}
+	}()
+	if command == "serve" || command == "assets-migrate" {
+		disk, e := media.Open(c.AppRoot, c.UploadDir)
+		if e != nil {
+			return e
+		}
+		defer disk.Close()
+		s.Media = disk
+		if command == "assets-migrate" {
+			e = s.MigrateAssets(ctx)
+		} else {
+			e = s.ReconcileAssets(ctx)
+		}
+		if e != nil {
+			return fmt.Errorf("media initialization failed; run migrate and assets-migrate: %w", e)
+		}
 	}
 	switch command {
 	case "migrate":
 		return s.Migrate(ctx)
 	case "seed":
 		return s.ImportCatalog(ctx, seed.Catalog)
+	case "assets-migrate":
+		log.Info("media migration completed")
+		return nil
 	case "create-admin":
 		username := strings.ToLower(strings.TrimSpace(os.Getenv("ADMIN_USERNAME")))
 		nickname := strings.TrimSpace(os.Getenv("ADMIN_NICKNAME"))
@@ -74,14 +109,16 @@ func run() error {
 		return json.NewEncoder(os.Stdout).Encode(u)
 	case "serve":
 	default:
-		return fmt.Errorf("unknown command %q; use serve, migrate, seed or create-admin", command)
+		return fmt.Errorf("unknown command; use serve, migrate, seed, create-admin, assets-migrate, backup or restore")
 	}
 	a, err := httpapi.New(s, c, log)
 	if err != nil {
 		return err
 	}
 	srv := &http.Server{Addr: c.Addr, Handler: a.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 * 1024}
+	workersDone := make(chan struct{})
 	go func() {
+		defer close(workersDone)
 		ticker := time.NewTicker(time.Hour)
 		defer ticker.Stop()
 		for {
@@ -104,8 +141,19 @@ func run() error {
 		}
 		return nil
 	case <-ctx.Done():
+		a.Drain()
 		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		return srv.Shutdown(shutdown)
+		err := srv.Shutdown(shutdown)
+		if err != nil {
+			_ = srv.Close()
+		}
+		select {
+		case <-workersDone:
+		case <-time.After(time.Second):
+			log.Warn("worker shutdown timed out")
+		}
+		log.Info("HTTP server stopped")
+		return err
 	}
 }

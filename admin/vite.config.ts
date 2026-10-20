@@ -1,9 +1,27 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'node:path';
+import { resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createReadStream, statSync } from 'node:fs';
+
+const repo = fileURLToPath(new URL('../', import.meta.url));
+const artwork = resolve(repo, 'public/assets');
+const media: Plugin = { name: 'admin-artwork', configureServer(server) {
+  server.middlewares.use((req, res, next) => {
+    const match = (req.url?.split('?')[0] ?? '').match(/^\/(?:admin\/)?media\/(.+)$/);
+    if (!match) return next();
+    let path: string;
+    try { path = resolve(artwork, decodeURIComponent(match[1])); } catch { res.statusCode = 400; res.end(); return; }
+    if (!path.startsWith(artwork + sep)) { res.statusCode = 403; res.end(); return; }
+    try { if (!statSync(path).isFile()) return next(); } catch { res.statusCode = 404; res.end(); return; }
+    res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : path.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+    createReadStream(path).on('error', () => res.destroy()).pipe(res);
+  });
+} };
 
 export default defineConfig({
-  plugins: [react()],
-  server: { port: 5182, host: '127.0.0.1', fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/**', '**/backend/**'] }, proxy: { '/api': process.env.ADMIN_API_ORIGIN ?? 'http://127.0.0.1:8080', '/health': process.env.ADMIN_API_ORIGIN ?? 'http://127.0.0.1:8080' } },
-  build: { outDir: 'output/admin-dist', emptyOutDir: true, rollupOptions: { input: resolve(process.cwd(), 'admin/index.html') } },
+  root: resolve(repo, 'admin'), base: '/admin/', publicDir: false,
+  plugins: [react(), media],
+  server: { port: 5182, host: '127.0.0.1', fs: { allow: [repo], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/**', '**/backend/**', '**/data/**', '**/run/**', '**/backups/**', '**/.aiproject/**', '**/.cache/**', '**/releases/**', '**/current/**', '**/previous/**'] }, proxy: { '/api': process.env.ADMIN_API_ORIGIN ?? 'http://127.0.0.1:8080', '/health': process.env.ADMIN_API_ORIGIN ?? 'http://127.0.0.1:8080' } },
+  build: { outDir: resolve(repo, 'dist/admin'), assetsDir: 'assets', emptyOutDir: true },
 });

@@ -277,6 +277,37 @@ func (s *Store) PublishCatalog(ctx context.Context, actor string, revision int64
 			return d, err
 		}
 	}
+	// Commit the approved immutable release before exposing its files. The current pointer stays unchanged.
+	if err = auditContent(ctx, tx, actor, "catalog.prepare", d.Document.ID, reason, nil); err != nil {
+		return d, err
+	}
+	if err = tx.Commit(ctx); err != nil {
+		return d, err
+	}
+	if err = s.EnsureCatalogMedia(ctx, d.Document); err != nil {
+		return d, err
+	}
+	prepared := d.Document
+	tx, err = s.contentTx(ctx, actor)
+	if err != nil {
+		return d, err
+	}
+	defer tx.Rollback(ctx)
+	d, err = readDraft(ctx, tx)
+	if err != nil {
+		return d, err
+	}
+	if d.Revision != revision || d.BaseReleaseID != current {
+		return d, ErrConflict
+	}
+	var active string
+	if err = tx.QueryRow(ctx, "SELECT release_id FROM catalog_current WHERE singleton FOR UPDATE").Scan(&active); err != nil {
+		return d, err
+	}
+	if active != current {
+		return d, ErrConflict
+	}
+	d.Document = prepared
 	if _, err = tx.Exec(ctx, "UPDATE catalog_current SET release_id=$1 WHERE singleton", d.Document.ID); err != nil {
 		return d, err
 	}
@@ -319,6 +350,9 @@ func (s *Store) RollbackCatalog(ctx context.Context, actor string, revision int6
 		return d, fmt.Errorf("%w: 已经是当前版本", ErrInvalid)
 	}
 	if err = json.Unmarshal(raw, &d.Document); err != nil {
+		return d, err
+	}
+	if err = s.EnsureCatalogMedia(ctx, d.Document); err != nil {
 		return d, err
 	}
 	d.BaseReleaseID = id
@@ -386,6 +420,11 @@ func (s *Store) AddAsset(ctx context.Context, actor string, image content.Image)
 		return Asset{}, err
 	}
 	defer tx.Rollback(ctx)
+	if s.Media != nil {
+		if err = s.Media.Ensure(image.ID, image.MIME, image.Data, image.Thumbnail, false); err != nil {
+			return Asset{}, err
+		}
+	}
 	_, err = tx.Exec(ctx, "INSERT INTO media_assets(id,mime,width,height,data,thumbnail,created_by) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO NOTHING", image.ID, image.MIME, image.Width, image.Height, image.Data, image.Thumbnail, actor)
 	if err != nil {
 		return Asset{}, err
@@ -404,6 +443,14 @@ const assetColumns = "a.id,a.mime,a.width,a.height,octet_length(a.data),a.create
 func (s *Store) Asset(ctx context.Context, id string) (Asset, error) {
 	var a Asset
 	err := s.Pool.QueryRow(ctx, "SELECT "+assetColumns+",a.data,a.thumbnail FROM media_assets a WHERE a.id=$1", id).Scan(&a.ID, &a.MIME, &a.Width, &a.Height, &a.Bytes, &a.CreatedAt, &a.Published, &a.Data, &a.Thumbnail)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return a, err
+}
+func (s *Store) AssetMetadata(ctx context.Context, id string) (Asset, error) {
+	var a Asset
+	err := s.Pool.QueryRow(ctx, "SELECT "+assetColumns+" FROM media_assets a WHERE a.id=$1", id).Scan(&a.ID, &a.MIME, &a.Width, &a.Height, &a.Bytes, &a.CreatedAt, &a.Published)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -457,5 +504,93 @@ func (s *Store) DeleteAsset(ctx context.Context, actor, id, reason string) error
 	if err = auditContent(ctx, tx, actor, "asset.delete", id, reason, nil); err != nil {
 		return err
 	}
-	return tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return err
+	}
+	if s.Media != nil {
+		return s.Media.DeletePrivate(id)
+	}
+	return nil
+}
+
+func (s *Store) EnsureAssetMedia(ctx context.Context, a Asset) error {
+	if s.Media == nil {
+		return nil
+	}
+	if err := s.Media.Ensure(a.ID, a.MIME, a.Data, a.Thumbnail, a.Published); err != nil {
+		return fmt.Errorf("media persistence failed: %w", err)
+	}
+	sum := sha256.Sum256(a.Thumbnail)
+	_, err := s.Pool.Exec(ctx, "UPDATE media_assets SET disk_migrated_at=now(),thumbnail_checksum=$2 WHERE id=$1", a.ID, hex.EncodeToString(sum[:]))
+	return err
+}
+func (s *Store) EnsureCatalogMedia(ctx context.Context, d content.Document) error {
+	if s.Media == nil {
+		return nil
+	}
+	for _, id := range content.Assets(d) {
+		a, err := s.Asset(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err = s.EnsureAssetMedia(ctx, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+func (s *Store) MigrateAssets(ctx context.Context) error {
+	if s.Media == nil {
+		return fmt.Errorf("media storage is not configured")
+	}
+	rows, err := s.Pool.Query(ctx, "SELECT id FROM media_assets ORDER BY id")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if err = rows.Scan(&id); err != nil {
+			return err
+		}
+		a, err := s.Asset(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err = s.EnsureAssetMedia(ctx, a); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
+}
+
+// ReconcileAssets avoids loading all legacy blobs on each normal startup. Explicit assets-migrate verifies full checksums.
+func (s *Store) ReconcileAssets(ctx context.Context) error {
+	if s.Media == nil {
+		return nil
+	}
+	rows, err := s.Pool.Query(ctx, "SELECT "+assetColumns+",octet_length(a.thumbnail),a.disk_migrated_at IS NOT NULL FROM media_assets a ORDER BY a.id")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var a Asset
+		var thumbSize int
+		var migrated bool
+		if err = rows.Scan(&a.ID, &a.MIME, &a.Width, &a.Height, &a.Bytes, &a.CreatedAt, &a.Published, &thumbSize, &migrated); err != nil {
+			return err
+		}
+		if migrated && s.Media.Healthy(a.ID, a.MIME, a.Bytes, thumbSize, a.Published) {
+			continue
+		}
+		a, err = s.Asset(ctx, a.ID)
+		if err != nil {
+			return err
+		}
+		if err = s.EnsureAssetMedia(ctx, a); err != nil {
+			return err
+		}
+	}
+	return rows.Err()
 }
