@@ -6,28 +6,23 @@ import { useEffect, useState, type FormEvent } from 'react';
 import '../src/styles/tokens.css';
 import './style.css';
 import type { User, Session, UserListing as Listing } from '../contracts/account';
+import { api } from './api';
+import { CatalogManager } from './CatalogManager';
 
 type Catalog = { id: string; cards: { id: string; name: string; type: string; text: string }[]; characters: { id: string; name: string }[] };
 const roleNames = { player: '玩家', content_admin: '内容管理员', system_admin: '系统管理员' };
-
-async function api<T>(path: string, method = 'GET', body?: unknown, csrf?: string): Promise<T> {
-  const response = await fetch(`/api/v1${path}`, { method, credentials: 'same-origin', headers: { ...(method !== 'GET' ? { 'Content-Type': 'application/json' } : {}), ...(csrf ? { 'X-CSRF-Token': csrf } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(data.error?.message ?? `请求失败（${response.status}）`), { status: response.status });
-  return data as T;
-}
 
 function Admin() {
   const [session, setSession] = useState<Session | null>(null), [loading, setLoading] = useState(true);
   const [register, setRegister] = useState(false), [username, setUsername] = useState(''), [nickname, setNickname] = useState(''), [password, setPassword] = useState('');
   const [notice, setNotice] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<'players' | 'catalog'>('players'), [listing, setListing] = useState<Listing | null>(null), [catalog, setCatalog] = useState<Catalog | null>(null);
+  const [tab, setTab] = useState<'players' | 'catalog' | 'content'>('players'), [listing, setListing] = useState<Listing | null>(null), [catalog, setCatalog] = useState<Catalog | null>(null);
   const [search, setSearch] = useState(''), [appliedSearch, setAppliedSearch] = useState(''), [offset, setOffset] = useState(0), [refresh, setRefresh] = useState(0);
   const [editing, setEditing] = useState<User | null>(null), [editNickname, setEditNickname] = useState(''), [editRole, setEditRole] = useState<User['role']>('player'), [editStatus, setEditStatus] = useState<User['status']>('active'), [reason, setReason] = useState('');
 
   useEffect(() => { let active = true; api<Session>('/me').then(value => { if (active) setSession(value); }).catch(e => { if (active && e.status !== 401) setError(e.message); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, []);
   useEffect(() => {
-    if (!session) return;
+    if (!session || tab === 'content') return;
     let active = true; setError('');
     const request = tab === 'players' && session.user.role === 'system_admin'
       ? api<Listing>(`/admin/users?limit=25&offset=${offset}&q=${encodeURIComponent(appliedSearch)}`).then(value => { if (active) setListing(value); })
@@ -61,8 +56,8 @@ function Admin() {
       <label>密码<input required type="password" autoComplete={register ? 'new-password' : 'current-password'} minLength={register ? 10 : undefined} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>
       <p className="admin-muted">用户名为3至32位字母、数字或下划线；注册密码至少10字节。</p><button className="admin-primary" disabled={busy}>{busy ? '处理中…' : register ? '注册账号' : '登录'}</button>
     </form><button className="admin-link" disabled={busy} onClick={() => { setRegister(!register); setError(''); setNotice(''); }}>{register ? '已有账号，返回登录' : '注册玩家账号'}</button></section> : <>
-      <nav className="admin-tabs" aria-label="管理功能">{session.user.role === 'system_admin' && <button aria-current={tab === 'players' ? 'page' : undefined} onClick={() => setTab('players')}>玩家管理</button>}<button aria-current={tab === 'catalog' ? 'page' : undefined} onClick={() => setTab('catalog')}>卡牌目录</button></nav>
-      {tab === 'players' && session.user.role === 'system_admin' ? <section className="admin-paper"><div className="admin-section-head"><h2>注册玩家</h2><span>共 {listing?.total ?? '…'} 人</span></div><form className="admin-search" onSubmit={e => { e.preventDefault(); setAppliedSearch(search); setOffset(0); }}><label>搜索玩家<input placeholder="用户名或昵称" maxLength={128} value={search} onChange={e => setSearch(e.target.value)} /></label><button>搜索</button></form>
+      <nav className="admin-tabs" aria-label="管理功能">{session.user.role === 'system_admin' && <button aria-current={tab === 'players' ? 'page' : undefined} onClick={() => setTab('players')}>玩家管理</button>}<button aria-current={tab === 'catalog' ? 'page' : undefined} onClick={() => setTab('catalog')}>卡牌目录</button>{session.user.role !== 'player' && <button aria-current={tab === 'content' ? 'page' : undefined} onClick={() => { setEditing(null); setTab('content'); }}>卡牌配置</button>}</nav>
+      {tab === 'content' && session.user.role !== 'player' ? <CatalogManager key={session.user.id} session={session} /> : tab === 'players' && session.user.role === 'system_admin' ? <section className="admin-paper"><div className="admin-section-head"><h2>注册玩家</h2><span>共 {listing?.total ?? '…'} 人</span></div><form className="admin-search" onSubmit={e => { e.preventDefault(); setAppliedSearch(search); setOffset(0); }}><label>搜索玩家<input placeholder="用户名或昵称" maxLength={128} value={search} onChange={e => setSearch(e.target.value)} /></label><button>搜索</button></form>
         <div className="admin-table-wrap"><table><thead><tr><th>玩家</th><th>权限</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody>{listing?.items.map(user => <tr key={user.id}><td><strong>{user.nickname}</strong><small>{user.username}</small></td><td>{roleNames[user.role]}</td><td>{user.status === 'active' ? '正常' : '已封禁'}</td><td>{new Date(user.createdAt).toLocaleString('zh-CN')}</td><td><button onClick={() => edit(user)}>编辑</button></td></tr>)}</tbody></table></div>
         {listing && listing.items.length === 0 && <p>没有找到玩家。</p>}<div className="admin-pagination"><button disabled={offset === 0} onClick={() => setOffset(x => Math.max(0, x - 25))}>上一页</button><button disabled={!listing || offset + 25 >= listing.total} onClick={() => setOffset(x => x + 25)}>下一页</button></div>
       </section> : <section className="admin-paper"><div className="admin-section-head"><h2>当前卡牌目录</h2><span>{catalog?.cards.length ?? '…'} 类卡牌 · {catalog?.characters.length ?? '…'} 位名人</span></div><p className="admin-muted">已发布目录 · {catalog?.id ?? '正在加载'}</p><div className="admin-card-list">{catalog?.cards.map(card => <article key={card.id}><span>{card.type}</span><h3>{card.name}</h3><p>{card.text}</p></article>)}</div></section>}

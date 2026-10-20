@@ -1,8 +1,8 @@
-# Go 后端 · 第一批实现
+# Go 后端 · 账号与内容管理
 
 当前实现：Go HTTP 服务、PostgreSQL 迁移、初始卡牌目录导入、注册登录/登出/改密、可撤销会话、玩家查询与昵称/权限/封禁管理、操作记录、独立管理端。原游戏的 src、public 与样式没有修改，游戏仍运行现有单机规则。
 
-房间、WebSocket、Go 规则结算、卡面上传与卡牌编辑发布仍在后续任务中，当前目录接口只读。
+第二批已加入卡牌/角色草稿编辑、牌组配置、PNG/JPEG上传、数据库图片存储、目录发布与回滚。使用步骤和边界见 ../docs/内容管理使用说明.md。房间、WebSocket、Go 规则结算及游戏消费发布目录仍待后续开发。
 
 ## 本地启动
 
@@ -52,7 +52,8 @@ go vet ./...
 - cmd/server：serve、migrate、seed、create-admin。
 - internal/config：明确的环境配置、来源校验与公开监听约束。
 - internal/auth：Argon2id 密码、随机会话、哈希存储与 CSRF。
-- internal/store：事务、迁移校验、会话、管理变更与不可变初始目录。
+- internal/store：事务、迁移校验、会话、管理变更、共享草稿、不可变发布版本、图片与引用保护。
+- internal/content：配置模型、行为模板和引用校验、图片验证/规范化与预览图。
 - internal/httpapi：当前 HTTP v1 路由，字段、权限、速率与请求体限制。
 - migrations：已发布迁移内容不可修改，后续更改新增编号文件。
 - seed：从现有前端导出的不可变初始目录。

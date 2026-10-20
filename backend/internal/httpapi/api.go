@@ -44,6 +44,7 @@ type API struct {
 	mu            sync.Mutex
 	buckets       map[string]bucket
 	passwordSlots chan struct{}
+	uploadSlots   chan struct{}
 }
 
 func New(s *store.Store, c config.Config, log *slog.Logger) (*API, error) {
@@ -51,7 +52,7 @@ func New(s *store.Store, c config.Config, log *slog.Logger) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &API{Store: s, Config: c, Log: log, dummyHash: dummy, buckets: make(map[string]bucket), passwordSlots: make(chan struct{}, 4)}, nil
+	return &API{Store: s, Config: c, Log: log, dummyHash: dummy, buckets: make(map[string]bucket), passwordSlots: make(chan struct{}, 4), uploadSlots: make(chan struct{}, 2)}, nil
 }
 
 func (a *API) Handler() http.Handler {
@@ -61,7 +62,7 @@ func (a *API) Handler() http.Handler {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 		var initialized bool
-		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND EXISTS(SELECT 1 FROM schema_migrations WHERE name='001_foundation.sql')").Scan(&initialized); err != nil || !initialized {
+		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=2 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql'))").Scan(&initialized); err != nil || !initialized {
 			problem(w, 503, "NOT_READY", "数据库或初始卡牌目录尚未就绪")
 			return
 		}
@@ -75,6 +76,7 @@ func (a *API) Handler() http.Handler {
 	mux.Handle("GET /api/v1/admin/users", a.session(http.HandlerFunc(a.users), true))
 	mux.Handle("PATCH /api/v1/admin/users/{id}", a.session(http.HandlerFunc(a.updateUser), true))
 	mux.HandleFunc("GET /api/v1/catalog/current", a.catalog)
+	a.contentRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { problem(w, 404, "NOT_FOUND", "接口不存在") })
 	return a.middleware(mux)
 }
@@ -102,7 +104,8 @@ func (a *API) middleware(next http.Handler) http.Handler {
 				return
 			}
 			content, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			if err != nil || content != "application/json" {
+			isUpload := r.Method == "POST" && r.URL.Path == "/api/v1/admin/assets" && content == "multipart/form-data"
+			if err != nil || (content != "application/json" && !isUpload) {
 				problem(w, 415, "JSON_REQUIRED", "请使用 JSON 请求")
 				return
 			}

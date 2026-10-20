@@ -79,6 +79,8 @@ art-source/ui/       界面贴图高清原图归档，不随发布；重新压�
 
 ## 第一版 Linux 部署包
 
+当前源码已增加第二批内容管理：卡牌/角色/牌组草稿编辑、卡面上传、发布与回滚，使用方法见 [内容管理使用说明](docs/内容管理使用说明.md)。GitHub `v0.1.0` 原部署包仍为第一批账号基础版，不包含本次新增功能。
+
 服务器部署步骤见 [部署说明](deploy/release/部署说明.md)。提交源代码后运行 `npm run build:release`，生成 `output/releases/mingrensha-v0.1.0-linux.zip` 和 SHA-256 校验文件。包内包含生产静态网页、独立管理端、Linux amd64/arm64 Go 程序和 Docker Compose 配置，服务器无需安装 Go 或 Node.js。
 
 本版提供账号与玩家管理、只读卡牌目录和原单机游戏；多人房间、卡面上传与卡牌编辑仍待开发。容器及 Linux 实机部署需要在目标服务器验收。

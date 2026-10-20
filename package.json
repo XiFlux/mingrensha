@@ -8,6 +8,7 @@
     "export:backend": "node scripts/export-backend.mjs",
     "dev:admin": "vite --config admin/vite.config.ts --open /admin/",
     "build:admin": "tsc --noEmit --project admin/tsconfig.json && vite build --config admin/vite.config.ts",
+    "check:content-admin": "node scripts/content-admin-check.mjs",
     "dev": "vite --port 5180",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 5181",
