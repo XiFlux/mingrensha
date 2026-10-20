@@ -1,0 +1,25 @@
+.seat-marks { position: absolute; top: 39px; left: 7px; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; pointer-events: none; }
+.seat-marks > span { font: 500 12px var(--sans); padding: 3px 6px; border: 1px solid #c8b17caa; box-shadow: 0 2px 4px #0008; color: var(--ivory); }
+.mark-meng { background: #224d42f2; }
+.mark-disaster { background: #792e29f2; }
+.skill-schedule { position: absolute; left: var(--gutter); top: calc(var(--top-h) + 14px); display: flex; flex-direction: column; gap: 5px; max-width: 175px; padding: 10px 12px; background: #161c16e6; border-left: 2px solid var(--vermilion); font-size: 12px; pointer-events: none; }
+.skill-schedule strong { color: var(--ivory); font: 600 15px var(--serif); }
+.skill-schedule span { color: #b9b3a3; }
+.skill-schedule .current { color: #eedaa2; }
+.btn-skill { background: #4d2421e6; border: 1px solid #be7964; color: #f2d4bc; margin-left: 10px; }
+.btn-skill:hover:not(:disabled) { background: #71312a; }
+.flood-panel { position: absolute; z-index: 50; top: 44%; left: 50%; transform: translate(-50%, -50%); width: min(580px, 54vw); max-height: 53vh; overflow-y: auto; background: url('/assets/ui/codex-paper.jpg') center / 100% 100%; color: var(--ink); padding: 28px 32px 34px; box-shadow: 0 12px 35px #0009; }
+.flood-panel h2 { margin: 0 0 8px; font: 900 24px var(--serif); color: #294638; }
+.flood-panel h2 small { margin-left: 16px; font: 13px var(--sans); color: #6a573c; }
+.flood-panel p { margin: 0 0 14px; font: 13px/1.6 var(--sans); color: #544733; }
+.flood-area { margin-bottom: 12px; }
+.flood-area h3 { margin: 0 0 7px; font: 600 15px var(--serif); }
+.flood-cards { display: flex; flex-wrap: wrap; gap: 8px; }
+.flood-cards button { min-height: 44px; padding: 6px 10px; background: #eee1c5; color: #382e24; border: 1px solid #8d7653; font: 13px var(--sans); cursor: pointer; transition: background var(--t-fast), border-color var(--t-fast); }
+.flood-cards button[aria-pressed=true] { border-color: #234e3a; outline: 2px solid #234e3a; background: #bfd0b8; }
+.flood-cards button strong { margin-left: 8px; }
+.flood-cards > span { font-size: 13px; color: #67583e; }
+.flood-panel > .btn-primary { margin-top: 4px; background: #294638; color: var(--ivory); }
+.flood-cards button:focus-visible { outline: 2px solid #234e3a; outline-offset: 3px; }
+.btn-row [aria-pressed=true].btn-secondary { border-color: var(--ivory); }
+@media (max-height: 800px) { .skill-schedule { padding: 7px 9px; gap: 3px; top: calc(var(--top-h) + 8px); max-width: 148px; } .flood-panel { padding: 22px 26px 28px; } .seat-marks { top: 34px; gap: 4px; } }

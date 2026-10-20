@@ -1,0 +1,27 @@
+﻿// 卡牌图鉴验收：入口页、选中锦囊、术语页、对局内打开
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+const OUT = process.env.OUT ?? 'docs/screenshots/cards';
+const [W, H] = (process.env.SIZE ?? '1920x1080').split('x').map(Number);
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch({ channel: process.env.CHANNEL ?? 'msedge' });
+const page = await browser.newPage({ viewport: { width: W, height: H } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+await page.goto('http://localhost:5180/?mode=cards');
+await page.waitForTimeout(1800);
+await page.screenshot({ path: `${OUT}/${W}x${H}-1-sha.png` });
+await page.getByRole('button', { name: '查看暗杀' }).click();
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${OUT}/${W}x${H}-2-ansha.png` });
+await page.getByRole('button', { name: '术语', exact: true }).click();
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${OUT}/${W}x${H}-3-terms.png` });
+await page.goto('http://localhost:5180/?mode=demo6');
+await page.waitForTimeout(2500);
+await page.getByRole('button', { name: '卡牌图鉴' }).click();
+await page.waitForTimeout(800);
+await page.screenshot({ path: `${OUT}/${W}x${H}-4-ingame.png` });
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth);
+console.log(JSON.stringify({ errors, overflow }));
+await browser.close();

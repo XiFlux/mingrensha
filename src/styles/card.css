@@ -1,0 +1,186 @@
+/* ---------------- 翻面容器（摸牌动画时由牌背翻到牌面） ---------------- */
+.card-flip {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+.card-flip > .card-face,
+.card-back2d {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.card-back2d {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  transform: rotateY(180deg);
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 14%, rgba(181, 152, 96, 0.55) 14.5% 15.5%, transparent 16% 24%, rgba(181, 152, 96, 0.35) 24.5% 25.5%, transparent 26%),
+    linear-gradient(#1b4438, #163a30);
+  border: 5px solid #e8dcc5;
+  box-shadow:
+    inset 0 0 0 2px #b59860,
+    0 8px 16px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------------- 卡牌正面：宣纸、水墨剪影、毛笔牌名、朱印 ---------------- */
+.card-face {
+  container-type: inline-size;
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 30% 18%, rgba(255, 250, 238, 0.55), transparent 60%),
+    radial-gradient(circle at 80% 92%, rgba(120, 96, 60, 0.14), transparent 55%),
+    #e8dcc5;
+  box-shadow:
+    0 1px 0 #c9b998,
+    0 2px 0 #b6a482,
+    0 8px 16px rgba(0, 0, 0, 0.5);
+  color: #1d1916;
+  overflow: hidden;
+  transition: box-shadow var(--t-fast);
+}
+/* 插画：边缘以水墨状自然化开 */
+.card-art {
+  position: absolute;
+  left: 2cqw;
+  right: 0;
+  top: 2cqw;
+  height: 104cqw;
+  -webkit-mask-image: var(--ink-mask);
+  mask-image: var(--ink-mask);
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  overflow: hidden;
+}
+.card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
+}
+.card-inner {
+  position: absolute;
+  inset: 3.5cqw;
+  border: 1.5px solid rgba(181, 152, 96, 0.85);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.card-inner::before {
+  content: '';
+  position: absolute;
+  inset: 1.8cqw;
+  border: 0.5px solid rgba(156, 127, 72, 0.45);
+  border-radius: 2px;
+}
+.card-index {
+  position: absolute;
+  left: 6cqw;
+  top: 6cqw;
+  width: 17cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  z-index: 2;
+  padding: 2cqw 0 4cqw;
+  /* 宣纸色衬底：插画再暗，点数、花色与牌名也清楚可读 */
+  background: linear-gradient(180deg, rgba(236, 225, 204, 0.96) 70%, rgba(236, 225, 204, 0));
+  border-radius: 1.5cqw 1.5cqw 0 0;
+  box-shadow: 0 0 3cqw 1cqw rgba(236, 225, 204, 0.55);
+}
+.card-index.red {
+  color: var(--vermilion);
+}
+.card-rank {
+  font-family: var(--serif);
+  font-weight: 900;
+  font-size: 16cqw;
+  letter-spacing: -0.06em;
+}
+.card-suit {
+  font-size: 13cqw;
+  margin-top: 1cqw;
+}
+.card-vname {
+  margin-top: 3cqw;
+  writing-mode: vertical-rl;
+  font-family: var(--brush);
+  font-size: 15cqw;
+  color: #1d1916;
+}
+.card-vname.long {
+  font-size: 11.5cqw;
+}
+/* 毛笔牌名 */
+.card-title {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5cqw;
+  text-align: center;
+  font-family: var(--brush);
+  font-size: 36cqw;
+  line-height: 1;
+  color: #16120f;
+  text-shadow:
+    0 0 5cqw rgba(232, 220, 197, 0.95),
+    0 0 2.5cqw rgba(232, 220, 197, 0.95),
+    0.4cqw 0.6cqw 0 rgba(22, 18, 15, 0.18);
+  z-index: 2;
+}
+.card-title.long {
+  font-size: 19cqw;
+  bottom: 9cqw;
+  letter-spacing: -0.03em;
+}
+.kind-sha .card-title {
+  color: #7a2620;
+}
+/* 装备牌：射程或类型 */
+.card-equip {
+  position: absolute;
+  top: 7cqw;
+  right: 7cqw;
+  z-index: 2;
+  padding: 1cqw 2.5cqw;
+  font-family: var(--deco);
+  font-size: 8cqw;
+  line-height: 1.2;
+  color: #f3e6d6;
+  background: rgba(29, 25, 22, 0.82);
+  border: 0.6cqw solid rgba(181, 152, 96, 0.8);
+  border-radius: 1cqw;
+}
+/* 朱印：基本 / 锦囊 */
+.card-seal {
+  position: absolute;
+  right: 7cqw;
+  bottom: 9cqw;
+  width: 13cqw;
+  height: 13cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  font-family: var(--deco);
+  font-size: 5.6cqw;
+  line-height: 1.05;
+  color: #f3e6d6;
+  background: var(--vermilion);
+  border-radius: 1.2cqw;
+  box-shadow:
+    inset 0 0 0 0.7cqw var(--vermilion),
+    inset 0 0 0 1.1cqw rgba(243, 230, 214, 0.65);
+  opacity: 0.9;
+  transform: rotate(-4deg);
+  z-index: 2;
+}
+.card-title.long ~ .card-seal {
+  bottom: 27cqw;
+}

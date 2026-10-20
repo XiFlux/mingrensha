@@ -1,0 +1,47 @@
+/* 目标牌区与二维转移共用现有卡牌正面；牌背不含真实牌面。 */
+.target-picker-overlay { position: absolute; inset: 0; z-index: 80; display: flex; justify-content: center; align-items: center; padding: 28px; background: #030b088c; }
+.target-card-picker { --zone-card: clamp(76px, 5vw, 96px); display: flex; flex-direction: column; width: min(960px, 100%); max-height: calc(100dvh - 56px); min-height: 0; color: #e8dcc5; background: linear-gradient(#11281eea,#10241cf5), #153d33 url('/assets/ui/codex/leather-grain-v1.webp') center / 384px repeat; border: 1px solid #b59860; box-shadow: 0 16px 60px #0009, inset 0 0 0 3px #0a1b11; }
+.target-picker-head { display: flex; flex-shrink: 0; gap: 16px; padding: 20px 26px 18px; border-bottom: 1px solid #b598604a; align-items: center; }
+.target-picker-head > img { width: 50px; height: 66px; object-fit: cover; object-position: 50% 18%; border: 1px solid #947c4d; }
+.target-picker-head > div > span { color: #dbc28e; font: 12px var(--sans); letter-spacing: .08em; }
+.mode-chai .target-picker-head > div > span { color: #f2b7a4; }
+.target-picker-head h2 { font: 600 24px var(--serif); letter-spacing: .08em; margin: 5px 0 7px; }
+.target-picker-head p { font: 13px/1.6 var(--sans); color: #c7c2aa; margin: 0; }
+.target-picker-body { overflow-y: auto; min-height: 0; padding: 4px 26px 16px; scrollbar-width: thin; scrollbar-color: #a88b55 #0a1a11; overscroll-behavior: contain; }
+.target-picker-body h3 { display: flex; align-items: baseline; gap: 14px; font: 600 17px var(--serif); margin: 16px 0 16px; color: #eee1bf; }
+.target-picker-body h3 small { font: 12px var(--sans); color: #b8b89f; }
+.target-hand-grid { display: grid; grid-template-columns: repeat(auto-fill, var(--zone-card)); gap: 18px; padding: 8px 4px 12px; }
+.target-choice-card { position: relative; width: var(--zone-card); aspect-ratio: 5 / 7; border: 0; border-radius: 4px; background: #e8dcc5; padding: 0; cursor: pointer; transition: transform 180ms ease, box-shadow 180ms ease; box-shadow: 0 4px 8px #0006; }
+.target-choice-card:hover { transform: translateY(-3px); }
+.target-choice-card[aria-pressed=true] { transform: translateY(-8px); outline: 2px solid #f2d18d; outline-offset: 3px; box-shadow: 0 8px 15px #0008; }
+.target-selected-mark { position: absolute; z-index: 4; top: 6px; right: 4px; padding: 3px 5px; font: 11px var(--sans); color: #fff1d8; background: #8d3d31; }
+.target-card-picker button:focus-visible { outline: 2px dashed #f2e5c2; outline-offset: 5px; }
+.target-equip-zone { margin-top: 6px; border-top: 1px solid #b5986040; }
+.target-equip-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 18px; padding-bottom: 8px; }
+.target-equip-slot { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.target-equip-slot h4 { font: 12px var(--sans); color: #bcb89f; margin: 0; }
+.target-equip-empty { width: var(--zone-card); aspect-ratio: 5 / 7; display: grid; place-items: center; border: 1px dashed #b5986045; color: #9b9d87; font-size: 12px; }
+.target-equip-caption { color: #e1cda3; font-size: 12px; text-align: center; }
+.target-empty-hand { font: 13px var(--sans); color: #9fa58e; padding: 8px 0 14px; margin: 0; }
+.target-equipment-description { min-height: 42px; font: 13px/1.7 var(--sans); color: #ccc6ad; margin: 10px 0 0; padding: 10px 12px; background: #07180c60; }
+.target-picker-footer { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 26px 20px; border-top: 1px solid #b598604a; }
+.target-picker-footer > div:first-child { display: flex; flex-direction: column; gap: 7px; }
+.target-picker-footer strong { font: 500 14px var(--sans); color: #f2dfb5; }
+.target-picker-footer small { font: 12px var(--sans); color: #adae94; }
+.target-picker-actions { display: flex; gap: 16px; }
+.target-picker-actions .btn { min-height: 46px; }
+.neutral-card-back { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; background: radial-gradient(circle, transparent 0 15%, #b598605c 16% 17%, transparent 18% 23%, #b5986040 24% 25%, transparent 26%), linear-gradient(#1b4438, #163a30); border: 4px solid #e8dcc5; box-shadow: inset 0 0 0 1px #b59860; }
+.neutral-card-back::before { content: ''; position: absolute; inset: 5px; border: 1px solid #b59860b3; }
+.neutral-card-back i { position: absolute; width: 27px; height: 27px; left: 50%; top: 50%; border: 1px solid #b59860a8; transform: translate(-50%,-50%) rotate(45deg); }
+.neutral-card-back b { position: absolute; inset: 0; display: grid; place-items: center; font: 600 20px var(--serif); color: #b59860; }
+.card-transfer-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.card-transfer-flight { position: absolute; left: 0; top: 0; width: 80px; height: 112px; visibility: hidden; will-change: transform; filter: drop-shadow(0 6px 7px #0008); }
+.hand-card[data-arriving=true] { visibility: hidden; pointer-events: none; }
+.target-picker-overlay ~ .card-transfer-layer { pointer-events: none; }
+.target-picker-overlay.is-closing { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.target-picker-overlay.is-closing .target-choice-card[aria-pressed=true] { visibility: hidden; }
+.is-zone-target .seat-frame { outline: 2px solid #d8bc7c; outline-offset: 4px; }
+@media (max-height: 800px) { .target-picker-head { padding: 14px 22px; } .target-picker-head > img { width: 42px; height: 55px; } .target-picker-head h2 { font-size: 22px; } .target-picker-body { padding-inline: 22px; } .target-picker-footer { padding: 14px 22px 18px; } .target-picker-body h3 { margin-top: 12px; margin-bottom: 10px; } }
+@media (max-width: 700px) { .target-picker-overlay { padding: 10px; } .target-card-picker { --zone-card: 76px; max-height: calc(100dvh - 20px); } .target-picker-head { gap: 12px; padding: 14px 16px; } .target-picker-head p { font-size: 12px; } .target-picker-body { padding-inline: 16px; } .target-hand-grid { gap: 18px 14px; justify-content: start; } .target-equip-grid { grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: 18px; } .target-picker-footer { padding: 14px 16px 16px; flex-wrap: wrap; } .target-picker-actions { margin-left: auto; gap: 10px; } .target-picker-actions .btn { min-width: 100px; font-size: 13px; padding: 0 12px; } }
+.reduced .target-choice-card { transition: none; }
+@media (prefers-reduced-motion: reduce) { .target-choice-card { transition: none; } }

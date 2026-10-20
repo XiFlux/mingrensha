@@ -1,0 +1,89 @@
+# 名人杀 · 海上暗局（本地卡牌对战原型）
+
+1930 年代上海私人赌场题材的卡牌对战原型：三维牌桌（React Three Fiber）＋二维战斗界面（React）。最终目标是实体桌游，数字版用于规则验证与美术方向。
+
+后端开发规划：[Go 后端与 Linux 部署开发任务规划](docs/Go后端与Linux部署开发任务规划.md)。该文档是待实施任务清单，覆盖账号、管理员卡牌与卡面设置、实时房间及自动卸载；游戏前端沿用现有样式。
+
+身份场基础规则见 [docs/rules.md](docs/rules.md)；2v2 与斗地主采用 [模式扩展实施记录](docs/模式扩展-实施与验收.md) 所列固定版本，数字版与补充纸模共用模式配置。
+
+## 启动
+
+```bash
+npm install
+npm run dev        # 打开 http://localhost:5180/
+```
+
+或双击 `启动游戏.bat`。生产构建：`npm run build`，产物在 `dist/`。
+
+## 模式
+
+- **身份场 · 五人**：司令（主公）、参谋（忠臣）、特务（内奸）、叛徒（反贼）×2，使用军争牌堆（99 张）。规则见 [docs/rules.md](docs/rules.md)。
+- **六人演示局**：六人白板快打，基础牌堆，无身份与距离，用于熟悉出牌流程。
+- **名人图鉴**：16 位名人的立绘、简介与技能。
+- 图鉴已采用书房环境、墨绿皮面与象牙纸分层排版，基础体力为无框横排；实施与素材记录见 [名人图鉴改版方案](docs/名人图鉴改版方案.md)。
+- **技能试演**：`?mode=jiang`（蒋介石）、`?mode=jiang&seat=ally`（参谋视角）、`?mode=daili`（戴笠）、`?mode=song`（宋美龄）、`?mode=song&seat=other`（其他角色视角）。宋美龄规则与操作见 [docs/song-skills.md](docs/song-skills.md)。
+- **双人协作 · 2v2**：四人公开分队，一四甲队、二三乙队；公开将池依二、一、四、三选将，包含先后手与队友阵亡补偿。
+- **斗地主 · 1v2**：地主与两名农民，身份公开；含地主初值加成、跋扈、农民补偿与阵营结算，可指定练习身份。
+- **模式大厅**：三张入局请柬、规则摘要和一个「进入选角」入口。学习玩法与自由练习为辅助入口。
+- [A4 模式补充牌](output/print/模式补充牌.html)：两页阵营／模式卡与一页主持参考，浏览器原尺寸打印。
+
+地址栏测试参数：`?mode=demo6`、`?mode=identity5&seed=123`、`&fxslow=5`（特效放慢）、`&equipdemo=1`（开局随机发装备，检查装备区排版）。
+
+新增入口：`?mode=team4&seed=8`、`?mode=landlord3&role=landlord`、`?mode=landlord3&role=farmer`。模式检查：`npm run check:modes`；启动开发服务后运行 `npm run check:modes-ui`。纸模复现：`npm run export:modes-paper`。
+
+## 查阅规则的地方（玩家视角）
+
+- **卡牌详情**：悬停、键盘聚焦或选中手牌，右下角显示牌名、时机、目标、效果和当前修正（如攻击范围、酒的加伤、不能使用的原因）。
+- **角色技能与装备**：点击任意角色头像（包括自己）展开技能卡，列出技能全文与已装备的牌。
+- **选将**：点击或用Enter/空格选择人物后切换技能详情；悬停及仅聚焦不会更换选择。候选和司令采用横排体力，底栏常驻显示已选姓名、返回与确认出战。实施与检查见 [选角界面改版方案](docs/选角界面改版方案.md)。
+- **对局内规则摘要**：顶栏左侧的模式标签。
+- **目标牌区**：过河拆桥、顺手牵羊和二级危安展开目标手牌／装备。手牌保持匿名牌背；点击单选、再次点击或Esc清除，确认后才处理。顺手获得的牌从原玩家牌区飞入手牌，拆桥进入弃牌堆，开启减少动态效果后直接落位。详见 [牌区与转移动效验收](docs/战斗牌区选择与转移动效方案.md#12-实施结果与验收记录)。
+- **技能演出**：逢共与毁堤采用 LibTV 生成的花瓣／巨浪透明素材，均为3秒。逢共同步遮罩切换蓝萍→江青；毁堤包含压暗、卷浪、卡片震动及水色淡出。[预览、素材与验收记录](docs/技能演出-LibTV.md)。
+
+## 检查与测试
+
+```bash
+# 规则回归（无需启动浏览器）：群体牌濒死、联谋目标条件、酒的时效、护心镜、判定牌堆耗尽等
+npx esbuild scripts/rules-check.ts --bundle --platform=node --outfile=scripts/.rules.cjs && node scripts/.rules.cjs
+
+# 电脑对局模拟：统计轮数与胜负分布，检查卡死
+npx esbuild scripts/sim.ts --bundle --platform=node --outfile=scripts/.sim.cjs && node scripts/.sim.cjs 300
+```
+
+已有检查：`npm run check:rules`（同上，规则回归）、`npm run check:skills`（蒋介石技能 19 项）、`npm run check:song`（宋美龄规则与混合对局）、`npm run check:song-ui`（宋美龄四种窗口尺寸交互）、`check:codex`、`check:ui`、`check:polish`、`check:pick-art`。
+
+牌区改版检查：`npm run check:card-zones`（请求、匿名映射、转移规则与权限）；启动开发服务后运行 `npm run check:card-zone-ui`（四种桌面尺寸、窄屏／大量手牌、真实飞牌来源、键盘、墨水与电脑视角、减少动态效果）。截图在 `output/playwright/card-zone-redesign/`，结果在 `output/checks/card-zone*-report.json`。
+
+浏览器截图验收（需先 `npm run dev`，使用本机 Edge）：`npm run shots`、`node scripts/identity.mjs`、`node scripts/daili.mjs`、`node scripts/fxcheck.mjs`、`node scripts/flow.mjs`、`node scripts/discard.mjs`。截图保存在 `docs/screenshots/`。
+
+注意：电脑对手会读取真实身份行动，自动模拟只能证明流程能走完，不能证明身份博弈与阵营平衡；后者需要五人真人盲测。
+
+## 目录
+
+```
+src/
+  game/        规则与状态：reducer（唯一结算入口）、cards / cardRules（牌数据与详情文字）、characters、skills、roles
+  scene/       三维场景：牌桌、桌面卡牌飞入与弃牌动画、牌堆、筹码
+  ui/          二维界面：角色框、手牌、牌面、卡牌详情、技能卡、选将、图鉴、结算
+  styles/      tokens.css（颜色、字号、间距、层级）与各界面样式；seat-v2.css 为当前角色框样式
+docs/
+  rules.md           纸模规则 v0.1（规则唯一依据）
+  skills-draft.md    其余名人的技能草案（未定稿）
+  song-skills.md     宋美龄已确认规则、试演入口与检查记录
+  art-prompts.md     立绘与牌面的生成提示词
+public/assets/       发布用美术（已按显示尺寸压缩）
+art-source/ui/       界面贴图高清原图归档，不随发布；重新压缩：powershell -File scripts/shrink-ui.ps1
+```
+
+## 美术资产
+
+- 人物立绘（12 张）与牌面插画由 tripo CLI 的 Image 2.5 生成，提示词见 `docs/art-prompts.md`。
+- 体力白日、“盟”徽章、身份章外圈等界面图标同样由 Image 2.5 生成；图鉴边框、档案纸、身份名牌与按钮边框的来源与提示词见 `docs/jiang-skills.md`、`docs/ui-polish-assets.md`、`docs/pick-art.md`。
+
+## 尚未完成
+
+- 角色：16 人中 9 人已接入技能，正式模式使用已测试技能人物白名单；其余保持白板。模式试玩尚不能证明真人平衡性。
+- 规则：尚无延时锦囊、无懈可击、判定区。
+- 实体化：已提供模式补充牌；行动牌印刷模板、实物试印与桌测仍需后续完成。
+- 平台：战斗界面以桌面 1280 宽以上为准；主页与新模式选角支持窄屏纵向滚动，手机战斗布局未适配。
+- 其他：电脑策略简单且读取真实身份；尚无联网、竞赛积分。斗地主飞扬待判定区与延时锦囊接入后启用。

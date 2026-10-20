@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState } from 'react';
+import { handLimit, HUMAN, nameOf } from '../game/reducer';
+import type { GameState } from '../game/types';
+
+type Step = { no: number | null; title: string; text: string };
+
+/** 新手教学：按正式身份场规则，跟随对局状态提示下一步该做什么。教学局与正式局使用同一套结算 */
+export function TutorialCoach({ state, onExit }: { state: GameState; onExit: () => void }) {
+  const done = useRef({ played: false, discarded: false, responded: false });
+  const [closed, setClosed] = useState(false);
+  const me = state.players[HUMAN];
+  const myTurn = state.turn === HUMAN && state.phase === 'play';
+  const sel = me.hand.find((c) => c.id === state.selectedCardId);
+
+  useEffect(() => {
+    if (state.shaUsed && state.turn === HUMAN) done.current.played = true;
+    if (state.turn !== HUMAN && done.current.played) done.current.discarded = true;
+  }, [state.shaUsed, state.turn]);
+  const wasResponding = useRef(false);
+  useEffect(() => {
+    if (state.phase === 'respond') wasResponding.current = true;
+    else if (wasResponding.current) {
+      wasResponding.current = false;
+      done.current.responded = true;
+    }
+  }, [state.phase]);
+
+  if (closed || state.phase === 'over') return null;
+  const d = done.current;
+  let step: Step | null = null;
+  if (d.responded) {
+    step = {
+      no: null,
+      title: '教学完成',
+      text: `你是公开身份的【司令】，目标是消灭两名叛徒和特务；参谋与你同一阵营，但身份隐藏。座位越远距离越大，无武器时【杀】只能打相邻的人。之后就是正式对局，可以继续打完这局。`,
+    };
+  } else if (state.phase === 'respond') {
+    step = { no: 5, title: '响应', text: `${nameOf(state, state.pending && 'source' in state.pending ? state.pending.source : 1)} 对你出【杀】。选中一张【闪】，再点「响应」抵消；不打出就承受伤害。` };
+  } else if (state.phase === 'discard') {
+    step = { no: 4, title: '弃牌', text: `回合结束时，手牌上限等于体力值（现在是 ${handLimit(state, HUMAN)}），多出的要弃掉。建议留下【闪】应对别人的杀，留下【桃】回复体力。选好后点「确认弃牌」。` };
+  } else if (myTurn && d.played) {
+    step = { no: 4, title: '结束回合', text: '【杀】每回合只能用一次。现在点「结束回合」，进入弃牌阶段。' };
+  } else if (myTurn && sel?.kind === 'sha' && state.selectedTargets.length) {
+    step = { no: 3, title: '确认出牌', text: `目标已选好：${nameOf(state, state.selectedTargets[0])}。点「出牌」。对方可以打出【闪】抵消，没有闪就会掉 1 点体力。` };
+  } else if (myTurn && sel?.kind === 'sha') {
+    step = { no: 2, title: '选目标', text: '亮起边框的角色在你的攻击范围内。你没有武器，攻击范围为 1，只能打左右相邻的两人。点其中一位。' };
+  } else if (myTurn) {
+    step = { no: 1, title: '选牌', text: '点手牌里的一张【杀】。暂时不能用的牌会变暗，把鼠标停在上面可以看原因。' };
+  } else if (state.turn !== HUMAN) {
+    step = { no: null, title: '对手行动中', text: `现在是 ${nameOf(state, state.turn)} 的回合，稍等片刻。` };
+  }
+  if (!step) return null;
+  return (
+    <aside className={`tutorial-coach ${step.no === null && d.responded ? 'is-done' : ''}`} role="status" aria-live="polite">
+      <header>
+        <span className="tutorial-kicker">学习玩法{step.no ? ` · 第 ${step.no} / 5 步` : ''}</span>
+        <h2>{step.title}</h2>
+      </header>
+      <p>{step.text}</p>
+      <ol className="tutorial-dots" aria-hidden>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <li key={n} className={step!.no !== null && n <= step!.no ? 'on' : d.responded ? 'on' : ''} />
+        ))}
+      </ol>
+      <footer>
+        {d.responded ? (
+          <>
+            <button type="button" className="btn btn-primary" onClick={() => setClosed(true)}>
+              继续这局
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={onExit}>
+              回主菜单
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn btn-ghost" onClick={onExit}>
+            退出教学
+          </button>
+        )}
+      </footer>
+    </aside>
+  );
+}
