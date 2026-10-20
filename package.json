@@ -5,6 +5,9 @@
   "type": "module",
   "description": "名人杀 · 海上暗局：六人民国赌场卡牌对战原型",
   "scripts": {
+    "export:backend": "node scripts/export-backend.mjs",
+    "dev:admin": "vite --config admin/vite.config.ts --open /admin/",
+    "build:admin": "tsc --noEmit --project admin/tsconfig.json && vite build --config admin/vite.config.ts",
     "dev": "vite --port 5180",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 5181",
@@ -28,7 +31,8 @@
     "check:song-ui": "node scripts/song-ui-check.mjs",
     "check:modes": "esbuild scripts/modes-check.ts --bundle --platform=node --format=esm --outfile=output/checks/modes-check.mjs --log-level=warning && node output/checks/modes-check.mjs",
     "check:modes-ui": "node scripts/modes-ui-check.mjs",
-    "export:modes-paper": "esbuild scripts/export-modes-paper.ts --bundle --platform=node --format=esm --outfile=output/checks/export-modes-paper.mjs --log-level=warning && node output/checks/export-modes-paper.mjs"
+    "export:modes-paper": "esbuild scripts/export-modes-paper.ts --bundle --platform=node --format=esm --outfile=output/checks/export-modes-paper.mjs --log-level=warning && node output/checks/export-modes-paper.mjs",
+    "build:release": "node scripts/build-release.mjs"
   },
   "dependencies": {
     "@fontsource/ma-shan-zheng": "^5.3.1",

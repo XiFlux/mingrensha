@@ -1,0 +1,14 @@
+node_modules
+dist
+output
+.git
+.tools
+.claude
+.tripo
+.playwright-cli
+art-source
+docs/screenshots
+**/.env
+**/.env.*
+!**/.env.example
+backend/bin

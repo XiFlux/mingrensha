@@ -4,6 +4,8 @@
 
 后端开发规划：[Go 后端与 Linux 部署开发任务规划](docs/Go后端与Linux部署开发任务规划.md)。该文档是待实施任务清单，覆盖账号、管理员卡牌与卡面设置、实时房间及自动卸载；游戏前端沿用现有样式。
 
+开发已开始：[当前进度](docs/Go后端开发进度.md) · [Go 后端启动说明](backend/README.md)。第一批提供注册登录、玩家管理和卡牌目录；管理端运行 `npm run dev:admin`，需同时启动 Go API。多人对局、卡面编辑与上传仍待后续实现。
+
 身份场基础规则见 [docs/rules.md](docs/rules.md)；2v2 与斗地主采用 [模式扩展实施记录](docs/模式扩展-实施与验收.md) 所列固定版本，数字版与补充纸模共用模式配置。
 
 ## 启动
@@ -74,6 +76,12 @@ docs/
 public/assets/       发布用美术（已按显示尺寸压缩）
 art-source/ui/       界面贴图高清原图归档，不随发布；重新压缩：powershell -File scripts/shrink-ui.ps1
 ```
+
+## 第一版 Linux 部署包
+
+服务器部署步骤见 [部署说明](deploy/release/部署说明.md)。提交源代码后运行 `npm run build:release`，生成 `output/releases/mingrensha-v0.1.0-linux.zip` 和 SHA-256 校验文件。包内包含生产静态网页、独立管理端、Linux amd64/arm64 Go 程序和 Docker Compose 配置，服务器无需安装 Go 或 Node.js。
+
+本版提供账号与玩家管理、只读卡牌目录和原单机游戏；多人房间、卡面上传与卡牌编辑仍待开发。容器及 Linux 实机部署需要在目标服务器验收。
 
 ## 美术资产
 
