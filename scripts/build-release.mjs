@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,6 +36,7 @@ for (const file of ['Caddyfile', '.env.example']) copyFileSync(join(root, 'deplo
 const go = process.env.GO_BINARY || (existsSync(join(root, '.tools', 'go', 'bin', 'go.exe')) ? join(root, '.tools', 'go', 'bin', 'go.exe') : 'go');
 const sha = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 for (const arch of ['amd64', 'arm64']) {
+  console.log(`Compiling linux/${arch}`);
   const dir = join(stage, 'bin', `linux-${arch}`);
   mkdirSync(dir, { recursive: true });
   const binary = join(dir, 'mingrensha');
@@ -45,9 +46,14 @@ for (const arch of ['amd64', 'arm64']) {
   const bytes = readFileSync(binary);
   if (bytes.subarray(0, 4).toString('hex') !== '7f454c46' || bytes.readUInt16LE(18) !== (arch === 'amd64' ? 62 : 183)) throw new Error(`Invalid ELF binary for ${arch}`);
 }
-cpSync(join(root, 'dist'), join(stage, 'web'), { recursive: true });
 function files(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)]);
+}
+console.log('Collecting production web assets');
+for (const file of files(join(root, 'dist'))) {
+  const target = join(stage, 'web', relative(join(root, 'dist'), file));
+  mkdirSync(dirname(target), { recursive: true });
+  copyFileSync(file, target);
 }
 // Both Vite builds emit the same public assets. Reject conflicting copies.
 for (const file of files(join(root, 'output', 'admin-dist'))) {
@@ -68,6 +74,7 @@ const manifest = files(stage).sort().map(file => `${sha(file)}  ${relative(stage
 writeFileSync(join(stage, 'SHA256SUMS'), manifest);
 const zip = join(output, `${label}-linux.zip`);
 if (existsSync(zip)) throw new Error(`Archive already exists: ${zip}; move it aside before rebuilding`);
+console.log('Creating deployment archive');
 run(process.platform === 'win32' ? 'tar.exe' : 'zip', process.platform === 'win32'
   ? ['-a', '-cf', zip, '-C', dirname(stage), label]
   : ['-r', zip, label], process.platform === 'win32' ? {} : { cwd: dirname(stage) });
