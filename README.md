@@ -77,7 +77,7 @@ public/assets/       发布用美术（已按显示尺寸压缩）
 art-source/ui/       界面贴图高清原图归档，不随发布；重新压缩：powershell -File scripts/shrink-ui.ps1
 ```
 
-## 宝塔单机部署 · v0.2.0
+## 宝塔单机部署 · v0.1.1
 
 正式路径为「git pull → 本机构建 → 迁移 → 切换版本 → 宝塔AI项目启停」。Nginx处理HTTPS与同源静态/API，Go只监听回环，PostgreSQL使用服务器现有实例。[部署说明](deploy/baota/DEPLOY.md)包含配置、真实IP、幂等启停、上传迁移、备份回滚和验收。脚本不安装系统软件、不修改Nginx/证书配置。
 
