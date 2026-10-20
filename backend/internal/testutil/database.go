@@ -3,6 +3,8 @@ package testutil
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"net/url"
 	"os"
 	"strings"
@@ -10,9 +12,16 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"mingrensha/backend/internal/store"
+	"mingrensha/backend/migrations"
 )
 
 func Database(t *testing.T) *store.Store {
+	return database(t, false)
+}
+
+func LegacyDatabase(t *testing.T) *store.Store { return database(t, true) }
+
+func database(t *testing.T, legacy bool) *store.Store {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -49,8 +58,27 @@ func Database(t *testing.T) *store.Store {
 		}
 		_ = conn.Close(context.Background())
 	})
-	if err = s.Migrate(ctx); err != nil {
-		t.Fatal(err)
+	if !legacy {
+		if err = s.Migrate(ctx); err != nil {
+			t.Fatal(err)
+		}
+	} else {
+		if _, err = s.Pool.Exec(ctx, "CREATE TABLE schema_migrations(name text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())"); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"001_foundation.sql", "002_content_management.sql", "003_asset_files.sql"} {
+			data, e := migrations.Files.ReadFile(name)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if _, e = s.Pool.Exec(ctx, string(data)); e != nil {
+				t.Fatal(e)
+			}
+			sum := sha256.Sum256(data)
+			if _, e = s.Pool.Exec(ctx, "INSERT INTO schema_migrations(name,checksum) VALUES($1,$2)", name, hex.EncodeToString(sum[:])); e != nil {
+				t.Fatal(e)
+			}
+		}
 	}
 	return s
 }

@@ -61,7 +61,7 @@ func (s *Store) contentTx(ctx context.Context, actor string) (pgx.Tx, error) {
 	}
 	var role, status string
 	err = tx.QueryRow(ctx, "SELECT role,status FROM users WHERE id=$1 FOR SHARE", actor).Scan(&role, &status)
-	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (status != "active" || (role != "system_admin" && role != "content_admin"))) {
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && (status != "active" || role != "system_admin")) {
 		return nil, ErrForbidden
 	}
 	if err != nil {

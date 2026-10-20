@@ -1,6 +1,6 @@
-# 宝塔单机部署 · v0.1.2
+# 宝塔单机部署 · v0.1.3
 
-本版本按宝塔 AI 项目托管一个 Go 进程设计：Nginx 出静态文件并终结 HTTPS，接口反代回环地址，使用服务器已有 PostgreSQL。应用不安装运行时、不修改 Nginx/证书/系统服务，不以 root 运行。主页在“设置”左侧增加登录/注册，沿用原游戏风格；登录后显示昵称、支持退出，管理员可进入同源管理端。本地试玩无需登录。游戏仍为单机，后台目录尚未接入实际对局，WebSocket 房间仍待开发。
+本版本按宝塔 AI 项目托管一个 Go 进程设计：Nginx 出静态文件并终结 HTTPS，接口反代回环地址，使用服务器已有 PostgreSQL。应用不安装运行时、不修改 Nginx/证书/系统服务，不以 root 运行。首次部署创建唯一管理员，完成后访问直接显示游戏；普通玩家仍从主页登录/注册，后台只允许管理员使用。本地试玩无需登录。游戏仍为单机，后台目录尚未接入实际对局，WebSocket 房间仍待开发。
 
 ## 1. 环境及路径
 
@@ -47,7 +47,8 @@ HTTP_ADDR='127.0.0.1:8080'
 PORT='8080'
 PUBLIC_ORIGIN='https://mingrensha.snoweven.com'
 COOKIE_SECURE='true'
-REGISTRATION_OPEN='false'
+REGISTRATION_OPEN='true'
+INITIAL_SETUP_TOKEN=''
 TRUSTED_PROXIES='127.0.0.1/32'
 UPLOAD_DIR='data/uploads'
 RUN_USER='www'
@@ -96,15 +97,31 @@ curl -fsS https://mingrensha.snoweven.com/health/ready
 
 每条迁移/备份命令失败时停止后续步骤，处理错误再继续。构建阶段使用npm ci、go mod download及校验锁文件；缓存与临时文件在应用目录内，GOTOOLCHAIN=local防止自动下载工具链。构建不会覆盖current。先构建主站，再构建管理端；其资源分别位于 `/_app/` 与 `/admin/assets/`，管理端不复制公共目录。
 
-首次管理员没有默认密码，初始化后执行：
+### 首次访问创建管理员
+
+默认不运行create-admin。空数据库启动时生成私密文件data/initial-setup.key（0600），日志仅记录路径。运行用户在服务器应用根目录的私有终端读取：
 
 ```bash
-export ADMIN_USERNAME=owner ADMIN_NICKNAME=管理员
-read -r -s -p '管理员密码（10至128 UTF-8字节）: ' task_admin_password
-printf '\n'
-printf '%s\n' "$task_admin_password" | "$candidate/bin/mingrensha" create-admin
-unset task_admin_password ADMIN_USERNAME ADMIN_NICKNAME
+cat data/initial-setup.key
 ```
+
+访问网站，在首次初始化窗口填写密钥、管理员用户名、昵称和密码。INITIAL_SETUP_TOKEN可选，用于运维预设32至128字节且无首尾空白的密钥；配置后使用该值，不生成文件。无默认管理员密码。公共玩家注册开关不影响管理员初始化。
+
+创建后数据库永久记录管理员ID；并发请求也只能成功一次，密钥文件自动删除，旧密钥不能再次创建账号。清Cookie、换浏览器或重启服务都不会重新初始化。后续访问显示游戏；管理员登录后进入/admin/，在「账号设置」修改密码。改密撤销该管理员所有设备会话，其他玩家会话保留。账号不能删除、替换、降权或封禁，也不能提升其他玩家为管理员。create-admin命令同样遵守一次初始化限制。
+
+### 从旧版本升级
+
+004迁移保留单个既有系统管理员的ID、用户名和密码，不弹出首次窗口。原内容管理员转为普通玩家并撤销旧会话，账号及业务数据保留。旧库如有多个系统管理员，迁移会回滚并明确报错；先在原管理后台确认要保留的用户名，再由运维明确选择：
+
+```bash
+# 服务保持停止，配置已加载；填写确实要保留的既有管理员
+export ADMIN_USERNAME='实际管理员用户名'
+"$candidate/bin/mingrensha" select-admin --confirm-role-changes
+unset ADMIN_USERNAME
+"$candidate/bin/mingrensha" migrate
+```
+
+其余旧系统管理员保留为玩家，旧会话撤销。选择命令只在004迁移之前有效，之后不能替换管理员。迁移失败时不能继续activate/start新版本；处理完再继续原部署步骤。
 
 宝塔AI项目：运行用户www，端口8080；start_cmd填 `bash <实际应用根目录>/start.sh`，stop_cmd填 `bash <实际应用根目录>/stop.sh`。不要同时再托管一份Go/Node开发服务器。脚本共用flock，精确检查/proc中的二进制路径与serve参数；正常PID还核对启动时间。后台进程关闭锁fd9。stop为TERM→等待→KILL，未运行也成功。服务器重启后可重复调用start，开机调用由面板或运维触发。
 
@@ -185,6 +202,7 @@ curl -fsS https://mingrensha.snoweven.com/admin/ >/dev/null
 curl -fsS https://mingrensha.snoweven.com/health/live
 curl -fsS https://mingrensha.snoweven.com/health/ready
 curl -fsS https://mingrensha.snoweven.com/api/v1/catalog/current >/dev/null
+curl -fsS https://mingrensha.snoweven.com/api/v1/setup
 curl -sS -o /dev/null -w '%{http_code}\n' https://mingrensha.snoweven.com/api/v1/me
 curl -sS -o /dev/null -w '%{http_code}\n' https://mingrensha.snoweven.com/.env
 ss -ltnp 'sport = :8080'
@@ -198,6 +216,8 @@ bash start.sh
 预期：HTTP跳转HTTPS，页面/健康/目录200，未登录me为401，.env为404；仅回环监听，重复启动不增加进程。登录后用浏览器同源请求 `/api/v1/me` 查看connection.ip，检查登录响应Cookie的HttpOnly/Secure/SameSite。再检查日志client_ip和登录user_id关联；经公网Nginx发伪造XFF时不能把IP改为伪造值。
 
 浏览器逐项确认主站/管理端JS、CSS、字体加载正常，管理端资源不引用根/assets；不存在资源404而非HTML。上传图片并发布、重启后仍可读；匿名不能访问草稿图。检查HEAD缓存：HTML不长期缓存，哈希资源和已发布图片immutable。
+
+全新库初始化前GET /api/v1/setup应返回required=true，完成后为false，重启和清Cookie仍为false；健康检查200表示服务可用，初始化前不代表已经创建管理员。用两个独立浏览器检查首次页面只在未初始化时出现；完成后普通玩家能注册/登录游戏、访问/admin/被拒绝。管理员在后台「账号设置」修改密码后，所有管理员旧会话和旧密码失效，新密码可登录；其他玩家会话保留，不能删除或重新创建管理员。
 
 尚无真实房间接口，不能把代理头已配置当成WebSocket已实现。后续房间心跳、断线和重启丢内存的边界仍需专门实现，重要对局状态需落库。
 

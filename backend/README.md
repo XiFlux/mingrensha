@@ -1,6 +1,6 @@
 # Go 后端 · 账号与内容管理
 
-当前实现：Go HTTP 服务、PostgreSQL 迁移、初始卡牌目录导入、注册登录/登出/改密、可撤销会话、玩家查询与昵称/权限/封禁管理、操作记录、独立管理端。游戏主页新增账号入口，沿用原有风格，游戏仍运行现有单机规则。
+当前实现：Go HTTP服务、PostgreSQL迁移、首次部署唯一管理员、注册登录/登出/改密、可撤销会话、玩家查询与昵称/封禁管理、操作记录及独立管理端。主页账号入口和初始化窗口沿用原有风格，游戏仍运行现有单机规则。
 
 第二批已加入卡牌/角色草稿编辑、牌组配置、PNG/JPEG上传、数据库图片存储、目录发布与回滚。使用步骤和边界见 ../docs/内容管理使用说明.md。房间、WebSocket、Go 规则结算及游戏消费发布目录仍待后续开发。
 
@@ -25,15 +25,10 @@ $env:UPLOAD_DIR = 'data/uploads'
 Set-Location backend
 go run ./cmd/server migrate
 go run ./cmd/server seed
-$env:ADMIN_USERNAME = 'owner'
-$env:ADMIN_NICKNAME = '管理员'
-$taskAdminPassword = Read-Host '管理员密码' -MaskInput
-$taskAdminPassword | go run ./cmd/server create-admin
-Remove-Variable taskAdminPassword
 go run ./cmd/server serve
 ```
 
-另开终端，在项目根目录运行 `npm run dev`，主站访问 `http://localhost:5180/`，管理端访问 `http://localhost:5180/admin/`。同一个Vite站点代理访问8080的API，无需跨域。首次管理员没有默认密码；通过维护命令创建。密码不从命令行参数读取，也不写入仓库。
+另开终端，在项目根目录运行 `npm run dev`，主站访问 `http://localhost:5180/`，管理端访问 `http://localhost:5180/admin/`。同一个Vite站点代理访问8080的API，无需跨域。首次访问填写服务器私有文件 `data/initial-setup.key` 的密钥并创建唯一管理员；也可在INITIAL_SETUP_TOKEN环境变量中指定32至128字节密钥。完成后不再弹出初始化。普通玩家从主站注册登录，后台只允许管理员使用；在「账号设置」改密会使管理员旧会话全部失效。
 
 此次开发机器的 Go 工具链位于项目忽略目录 `.tools/go/`。本机专用数据库、启动参数和随机生成的管理账号也只放在忽略目录。可用 `scripts/backend.ps1 -Local -Command serve` 启动这套本地环境，账号见 `.tools/local-admin.json`。其他机器按上面通用流程初始化，不依赖这些本机文件。
 
@@ -56,6 +51,7 @@ go vet ./...
 ## 当前模块
 
 - cmd/server：serve、migrate、seed、create-admin。
+- internal/bootstrap：私有的一次性部署密钥，不写入日志，初始化完成后删除。
 - internal/config：明确的环境配置、来源校验与公开监听约束。
 - internal/auth：Argon2id 密码、随机会话、哈希存储与 CSRF。
 - internal/store：事务、迁移校验、会话、管理变更、共享草稿、不可变发布版本、图片与引用保护。
@@ -75,4 +71,4 @@ TRUSTED_PROXIES明确指定可信代理CIDR；只有可信TCP对端的X-Forwarde
 
 上传图片存于UPLOAD_DIR下的private/public，保留旧API和数据库兼容副本；assets-migrate负责哈希校验与重复迁移。backup/restore子命令调用已有pg_dump/pg_restore，密码不进入进程参数；restore必须显式confirm-data-loss，并在停止服务及保存目标备份后使用。
 
-程序支持serve、migrate、seed、create-admin、assets-migrate、backup、restore。目标源码构建使用Go1.26.8、Node22.22.1；本地测试工具链信息见测试报告，不把交叉编译当成Linux实机验收。
+程序支持serve、migrate、seed、create-admin、select-admin、assets-migrate、backup、restore。create-admin仅在尚未初始化时可用；select-admin --confirm-role-changes仅用于004迁移前的旧多管理员选择，不能替换已初始化的管理员。详细升级步骤见宝塔部署文档。目标源码构建使用Go1.26.8、Node22.22.1；本地测试工具链信息见测试报告，不把交叉编译当成Linux实机验收。

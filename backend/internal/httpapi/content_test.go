@@ -35,7 +35,7 @@ func TestContentPersistencePermissionsAndPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, u := range []struct{ name, role string }{{"editor", "content_admin"}, {"player", "player"}, {"owner", "system_admin"}} {
+	for _, u := range []struct{ name, role string }{{"editor", "system_admin"}, {"player", "player"}} {
 		if _, err = s.CreateUser(ctx, u.name, u.name, hash, u.role); err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +79,7 @@ func TestContentPersistencePermissionsAndPublication(t *testing.T) {
 	playerCSRF := login(player, "player")
 	request(anon, "GET", "/api/v1/admin/catalog/draft", nil, "", 401)
 	request(player, "GET", "/api/v1/admin/catalog/draft", nil, "", 403)
-	request(editor, "GET", "/api/v1/admin/users", nil, "", 403)
+	request(editor, "GET", "/api/v1/admin/users", nil, "", 200)
 	var draft store.Draft
 	_ = json.Unmarshal(request(editor, "GET", "/api/v1/admin/catalog/draft", nil, "", 200), &draft)
 	baseline := draft.BaseReleaseID
@@ -229,13 +229,13 @@ func TestContentPersistencePermissionsAndPublication(t *testing.T) {
 }
 func pathReplace(s, old, next string) string { return next + s[len(old):] }
 
-func TestConcurrentContentEditsAndRevokedRole(t *testing.T) {
+func TestConcurrentContentEditsAndPlayerPermissions(t *testing.T) {
 	s := testutil.Database(t)
 	ctx := context.Background()
 	if err := s.ImportCatalog(ctx, seed.Catalog); err != nil {
 		t.Fatal(err)
 	}
-	u, err := s.CreateUser(ctx, "concurrent_editor", "编辑", "unused", "content_admin")
+	u, err := s.CreateUser(ctx, "concurrent_editor", "编辑", "unused", "system_admin")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,10 +271,11 @@ func TestConcurrentContentEditsAndRevokedRole(t *testing.T) {
 	if success != 1 || conflicts != 1 {
 		t.Fatal("concurrent edits overwrote each other")
 	}
-	if _, err = s.Pool.Exec(ctx, "UPDATE users SET role='player' WHERE id=$1", u.ID); err != nil {
+	p, err := s.CreateUser(ctx, "unprivileged_player", "玩家", "unused", "player")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.CatalogDraft(ctx, u.ID); err != store.ErrForbidden {
-		t.Fatal("revoked editor retained permission", err)
+	if _, err = s.CatalogDraft(ctx, p.ID); err != store.ErrForbidden {
+		t.Fatal("player retained administrator permission", err)
 	}
 }

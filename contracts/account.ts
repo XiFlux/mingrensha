@@ -3,7 +3,7 @@ export type User = {
   id: string;
   username: string;
   nickname: string;
-  role: 'player' | 'content_admin' | 'system_admin';
+  role: 'player' | 'system_admin';
   status: 'active' | 'banned';
   createdAt: string;
 };
@@ -11,3 +11,5 @@ export type Session = { user: User; csrfToken: string; connection?: { ip: string
 export type UserListing = { items: User[]; total: number; limit: number; offset: number };
 export type APIError = { error: { code: string; message: string } };
 export type UserPatch = { nickname?: string; role?: User['role']; status?: User['status']; reason: string };
+export type SetupStatus = { required: boolean };
+export type SetupInput = { username: string; nickname: string; password: string; setupToken: string };

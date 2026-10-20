@@ -37,7 +37,7 @@ func (a *API) contentRoutes(mux *http.ServeMux) {
 func (a *API) contentAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := identity(r)
-		if p.user.Role != "content_admin" && p.user.Role != "system_admin" {
+		if p.user.Role != "system_admin" {
 			problem(w, 403, "FORBIDDEN", "没有内容管理权限")
 			return
 		}
@@ -274,7 +274,7 @@ func (a *API) asset(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		u, e := a.Store.SessionUser(r.Context(), auth.TokenHash(cookie.Value))
-		if e != nil || (u.Role != "content_admin" && u.Role != "system_admin") {
+		if e != nil || u.Role != "system_admin" {
 			problem(w, 404, "CONTENT_NOT_FOUND", "图片不存在")
 			return
 		}

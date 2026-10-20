@@ -3,6 +3,7 @@ import { WANGJW_DEMO_CONFIG, TUTORIAL_CONFIG, SHINJI_DEMO_CONFIG, LUXUN_DEMO_CON
 import type { GameConfig } from './game/types';
 import { Backdrop } from './ui/Backdrop';
 import { MenuScreen } from './ui/MenuScreen';
+import { InitialSetup } from './ui/InitialSetup';
 import { PickScreen } from './ui/PickScreen';
 import { CodexScreen } from './ui/CodexScreen';
 import { CardGallery } from './ui/CardGallery';
@@ -71,6 +72,7 @@ export default function App() {
   return (
     <div className={`app ${reduced ? 'reduced' : ''}`}>
       <Backdrop />
+      <InitialSetup />
       {screen.name === 'menu' && <MenuScreen mode={hallMode} onMode={selectMode} practice={practice} onPractice={setPractice} reduced={reduced} setReducedPref={setReducedPref} onCodex={() => setScreen({ name: 'codex' })} onCards={() => setScreen({ name: 'cards' })} onPick={(m) => (m === 'demo6' ? setScreen({ name: 'game', config: DEMO6_CONFIG, key: Date.now() }) : m === 'tutorial' ? setScreen({ name: 'game', config: TUTORIAL_CONFIG, key: Date.now() }) : m==='identity5'?setScreen({ name: 'pick', seed: newSeed() }):setScreen({name:'modePick',mode:m,seed:newSeed(),practice}))} />}
       {screen.name === 'codex' && <CodexScreen onBack={toMenu} onTry={(ally, charId) => setScreen({ name: 'game', config: charId === 'wangjw' ? WANGJW_DEMO_CONFIG : charId === 'shinji' ? SHINJI_DEMO_CONFIG : charId === 'luxun' ? LUXUN_DEMO_CONFIG : charId === 'zhangxl' ? ZHANGXL_DEMO_CONFIG : charId === 'wangyq' ? WANGYQ_DEMO_CONFIG : charId === 'lanping' ? LANPING_DEMO_CONFIG : charId === 'daili' ? DAILI_DEMO_CONFIG : charId === 'songml' ? ally ? SONG_OTHER_CONFIG : SONG_DEMO_CONFIG : ally ? JIANG_ALLY_CONFIG : JIANG_DEMO_CONFIG, key: Date.now() })} />}
       {screen.name === 'cards' && <CardGallery onBack={toMenu} />}

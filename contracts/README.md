@@ -6,24 +6,26 @@
 
 | 方法与路径 | 权限 | 请求/响应 |
 | --- | --- | --- |
+| GET /api/v1/setup | 公开 | required：是否尚未创建管理员；不返回部署密钥或管理员资料 |
+| POST /api/v1/setup | 未初始化且部署密钥正确 | setupToken、username、nickname、password；201创建唯一管理员，初始化后永久409 SETUP_COMPLETE |
 | POST /api/v1/auth/register | 未登录 | username、nickname、password；201 返回 user；不会自动登录 |
 | POST /api/v1/auth/login | 未登录 | username、password；返回 user、csrfToken，并设置 Cookie |
 | GET /api/v1/me | 已登录 | 当前 user、csrfToken、connection.ip/protocol（调用者自身连接信息） |
 | POST /api/v1/auth/logout | 已登录及 CSRF | 空对象；撤销当前会话并删除 Cookie |
 | POST /api/v1/auth/password | 已登录及 CSRF | currentPassword、newPassword；成功撤销该玩家全部会话 |
 | GET /api/v1/admin/users | 系统管理员 | q、limit=1..100、offset=0..100000；返回 items、total、limit、offset |
-| PATCH /api/v1/admin/users/{id} | 系统管理员及 CSRF | nickname/role/status 至少一项，reason 必填；返回 user；权限或状态变化撤销目标玩家会话 |
+| PATCH /api/v1/admin/users/{id} | 唯一管理员及CSRF | nickname/status和reason；兼容未变更的role，变更角色或封禁管理员返回409；状态变化撤销目标玩家会话 |
 | GET /api/v1/catalog/current | 公开 | 返回带 id、schemaVersion 的初始目录，支持 ETag 条件读取 |
 | GET /health/live | 公开 | 进程存活 |
-| GET /health/ready | 公开 | 数据库、001/002/003迁移和初始目录就绪；停机期间503，尚未覆盖未来房间/规则引擎 |
+| GET /health/ready | 公开 | 数据库、001—004迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
 
-用户名统一为小写，3—32 位 ASCII 字母数字或下划线；昵称 1—32 个 Unicode 字符；密码 10—128 UTF-8 字节。注册接口不接受 role/status 等额外字段。权限字段只允许 player、content_admin、system_admin；状态只允许 active、banned。
+用户名统一为小写，3—32位ASCII字母数字或下划线；昵称1—32个Unicode字符；密码10—128 UTF-8字节。普通注册只创建player，不接受role/status。只有首次初始化能创建唯一system_admin，之后不能增设管理员或更换身份；管理员不能删除、降权、封禁或修改用户名。昵称及密码仍可修改。状态只允许active/banned；玩家注册受REGISTRATION_OPEN控制，管理员初始化不受此开关影响，初始化前普通注册返回503 SETUP_REQUIRED。
 
-主要错误码：UNAUTHENTICATED、INVALID_CREDENTIALS、FORBIDDEN、CSRF_DENIED、ORIGIN_DENIED、INVALID_JSON、JSON_REQUIRED、INVALID_FIELDS、USERNAME_TAKEN、REGISTRATION_CLOSED、RATE_LIMITED、BUSY、USER_NOT_FOUND、LAST_ADMIN、STATE_CHANGED、CATALOG_NOT_READY、INTERNAL。客户端按错误码判断，message 用于显示。
+主要错误码：UNAUTHENTICATED、INVALID_CREDENTIALS、FORBIDDEN、CSRF_DENIED、ORIGIN_DENIED、INVALID_JSON、JSON_REQUIRED、INVALID_FIELDS、USERNAME_TAKEN、REGISTRATION_CLOSED、RATE_LIMITED、BUSY、USER_NOT_FOUND、ADMINISTRATOR_PROTECTED、SETUP_REQUIRED、SETUP_COMPLETE、INVALID_SETUP_TOKEN、STATE_CHANGED、CATALOG_NOT_READY、INTERNAL。客户端按错误码判断，message用于显示。
 
 ## 内容管理（第二批）
 
-类型定义见 content.ts。以下 admin 接口均要求 active 的 content_admin 或 system_admin；写操作还要求 CSRF。所有变更在事务中再次检查角色和状态。
+类型定义见content.ts。以下admin接口均只允许active的唯一system_admin，写操作还要求CSRF。所有变更在事务中再次检查角色和状态。004迁移将旧content_admin保留为普通玩家并撤销其旧会话。
 
 | 方法与路径 | 请求/响应 |
 | --- | --- |
@@ -39,7 +41,7 @@
 | GET /api/v1/admin/assets | 最近100个图片元数据，不返回二进制 |
 | POST /api/v1/admin/assets | multipart单个file字段，PNG/JPEG≤5 MB；201返回asset和path |
 | DELETE /api/v1/admin/assets/{sha256} | reason；任何草稿/历史版本引用时拒绝 |
-| GET /api/v1/assets/{sha256}（及 /thumbnail） | 发布图片307跳转到/uploads哈希文件，由Nginx直出；未发布图片仅内容管理员可读，其他人404 |
+| GET /api/v1/assets/{sha256}（及 /thumbnail） | 发布图片307跳转到/uploads哈希文件，由Nginx直出；未发布图片仅唯一管理员可读，其他人404 |
 
 保存草稿/发布/回滚以 revision 防止覆盖，冲突为409 REVISION_CONFLICT。格式错误400 INVALID_JSON；内容校验失败422 INVALID_CONTENT；图片无效422 INVALID_IMAGE；上传超限413 IMAGE_TOO_LARGE；图片引用保护409 ASSET_REFERENCED；不存在404 CONTENT_NOT_FOUND。图片处理最多并发2个请求，超出返回429 BUSY。
 

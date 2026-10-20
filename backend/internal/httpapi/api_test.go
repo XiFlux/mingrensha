@@ -108,7 +108,7 @@ func TestAccountWorkflowAndPermissions(t *testing.T) {
 	request(playerClient, "POST", "/api/v1/auth/logout", nil, playerCSRF, "", 200)
 	request(playerClient, "GET", "/api/v1/me", nil, "", "", 401)
 	var audits int
-	if err = s.Pool.QueryRow(ctx, "SELECT count(*) FROM admin_audit_logs").Scan(&audits); err != nil || audits != 2 {
+	if err = s.Pool.QueryRow(ctx, "SELECT count(*) FROM admin_audit_logs WHERE action='user.update'").Scan(&audits); err != nil || audits != 2 {
 		t.Fatal("invalid audit count", audits, err)
 	}
 }

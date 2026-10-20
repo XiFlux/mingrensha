@@ -30,7 +30,7 @@ func TestDiskMigrationAndPublicationFailureKeepsCurrent(t *testing.T) {
 	}
 	defer disk.Close()
 	s.Media = disk
-	actor, err := s.CreateUser(ctx, "file_editor", "编辑", "unused", "content_admin")
+	actor, err := s.CreateUser(ctx, "file_editor", "编辑", "unused", "system_admin")
 	if err != nil {
 		t.Fatal(err)
 	}

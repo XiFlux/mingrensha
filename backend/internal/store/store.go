@@ -20,9 +20,8 @@ import (
 )
 
 var (
-	ErrNotFound  = errors.New("not found")
-	ErrConflict  = errors.New("conflict")
-	ErrLastAdmin = errors.New("last active system administrator")
+	ErrNotFound = errors.New("not found")
+	ErrConflict = errors.New("conflict")
 )
 
 type Store struct {
@@ -146,6 +145,12 @@ func conflict(err error) error {
 	return err
 }
 func (s *Store) CreateUser(ctx context.Context, username, nickname, hash, role string) (User, error) {
+	if role == "system_admin" {
+		return s.InitializeAdministrator(ctx, username, nickname, hash)
+	}
+	if role != "player" {
+		return User{}, ErrAdministratorProtected
+	}
 	id, err := ID()
 	if err != nil {
 		return User{}, err
@@ -232,7 +237,7 @@ func (s *Store) UpdateUser(ctx context.Context, actor, target string, p UserPatc
 		return User{}, err
 	}
 	defer tx.Rollback(ctx)
-	// Serialize management changes to enforce the final-admin invariant across concurrent requests.
+	// Serialize management changes with setup and protect the permanent administrator identity.
 	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(73619202)"); err != nil {
 		return User{}, err
 	}
@@ -257,14 +262,8 @@ func (s *Store) UpdateUser(ctx context.Context, actor, target string, p UserPatc
 	if p.Status != nil {
 		u.Status = *p.Status
 	}
-	if before["role"] == "system_admin" && before["status"] == "active" && (u.Role != "system_admin" || u.Status != "active") {
-		var n int
-		if err = tx.QueryRow(ctx, "SELECT count(*) FROM users WHERE role='system_admin' AND status='active'").Scan(&n); err != nil {
-			return User{}, err
-		}
-		if n <= 1 {
-			return User{}, ErrLastAdmin
-		}
+	if u.Role != before["role"] || (before["role"] == "system_admin" && u.Status != "active") {
+		return User{}, ErrAdministratorProtected
 	}
 	if _, err = tx.Exec(ctx, "UPDATE users SET nickname=$2,role=$3,status=$4,updated_at=now() WHERE id=$1", target, u.Nickname, u.Role, u.Status); err != nil {
 		return User{}, err
@@ -295,6 +294,9 @@ func (s *Store) ChangePassword(ctx context.Context, id, previous, newHash string
 		return ErrConflict
 	}
 	if _, err = tx.Exec(ctx, "DELETE FROM sessions WHERE user_id=$1", id); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(ctx, "INSERT INTO admin_audit_logs(actor_id,action,target_id) SELECT id,'administrator.password_changed',id::text FROM users WHERE id=$1 AND role='system_admin'", id); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

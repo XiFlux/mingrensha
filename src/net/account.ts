@@ -1,7 +1,7 @@
-import type { Session } from '../../contracts/account';
+import type { Session, SetupInput, SetupStatus } from '../../contracts/account';
 
 export class AccountError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
 async function request<T>(path: string, body?: unknown, csrf?: string): Promise<T> {
@@ -14,7 +14,7 @@ async function request<T>(path: string, body?: unknown, csrf?: string): Promise<
     });
   } catch { throw new AccountError('账号服务暂时无法连接，请稍后重试。', 0); }
   const data = await response.json().catch(() => null);
-  if (!response.ok) throw new AccountError(data?.error?.message ?? '账号服务暂时不可用，请稍后重试。', response.status);
+  if (!response.ok) throw new AccountError(data?.error?.message ?? '账号服务暂时不可用，请稍后重试。', response.status, data?.error?.code);
   if (data === null) throw new AccountError('账号服务暂时不可用，请稍后重试。', response.status);
   return data as T;
 }
@@ -26,3 +26,5 @@ export async function readSession(): Promise<Session | null> {
 export const login = (username: string, password: string) => request<Session>('/auth/login', { username, password });
 export const register = (username: string, nickname: string, password: string) => request('/auth/register', { username, nickname, password });
 export const logout = (csrf: string) => request('/auth/logout', {}, csrf);
+export const readSetup = () => request<SetupStatus>('/setup');
+export const initializeAdministrator = (input: SetupInput) => request('/setup', input);

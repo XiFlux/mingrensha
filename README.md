@@ -77,9 +77,11 @@ public/assets/       发布用美术（已按显示尺寸压缩）
 art-source/ui/       界面贴图高清原图归档，不随发布；重新压缩：powershell -File scripts/shrink-ui.ps1
 ```
 
-## 宝塔单机部署 · v0.1.2
+## 宝塔单机部署 · v0.1.3
 
 正式路径为「git pull → 本机构建 → 迁移 → 切换版本 → 宝塔AI项目启停」。Nginx处理HTTPS与同源静态/API，Go只监听回环，PostgreSQL使用服务器现有实例。[部署说明](deploy/baota/DEPLOY.md)包含配置、真实IP、幂等启停、上传迁移、备份回滚和验收。脚本不安装系统软件、不修改Nginx/证书配置。
+
+首次访问会弹出管理员初始化窗口：运行用户从服务器 `data/initial-setup.key` 读取一次性密钥，创建唯一管理员；完成后密钥文件删除，再访问只显示游戏。普通玩家继续在主站注册/登录，后台仅管理员可用；后台「账号设置」可修改密码。管理员不能删除、替换、降权或封禁。旧库已有一个管理员时保留原账号和密码；多个管理员时需按部署文档明确选择，不删除其余账号。
 
 `npm run build:release`现生成无容器依赖的Linux amd64辅助ZIP与SHA-256文件；可通过GO_BINARY指定构建用Go。主站哈希资源在 `/_app/`，管理端资源在 `/admin/assets/`。上传文件进入应用目录的data/uploads；数据库兼容副本暂时保留，完整备份需包含两者。
 

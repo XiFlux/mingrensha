@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"mingrensha/backend/internal/auth"
+	"mingrensha/backend/internal/bootstrap"
 	"mingrensha/backend/internal/config"
 	"mingrensha/backend/internal/httpapi"
 	"mingrensha/backend/internal/media"
@@ -107,9 +108,29 @@ func run() error {
 			return err
 		}
 		return json.NewEncoder(os.Stdout).Encode(u)
+	case "select-admin":
+		if len(os.Args) != 3 || os.Args[2] != "--confirm-role-changes" || os.Getenv("ADMIN_USERNAME") == "" {
+			return fmt.Errorf("set ADMIN_USERNAME and run select-admin --confirm-role-changes before migration 004")
+		}
+		return s.SelectLegacyAdministrator(ctx, strings.ToLower(strings.TrimSpace(os.Getenv("ADMIN_USERNAME"))))
 	case "serve":
 	default:
-		return fmt.Errorf("unknown command; use serve, migrate, seed, create-admin, assets-migrate, backup or restore")
+		return fmt.Errorf("unknown command; use serve, migrate, seed, create-admin, select-admin, assets-migrate, backup or restore")
+	}
+	required, err := s.SetupRequired(ctx)
+	if err != nil {
+		return fmt.Errorf("initial setup state is unavailable; run migrate first")
+	}
+	if required && c.InitialSetupToken == "" {
+		c.InitialSetupToken, err = bootstrap.LoadOrCreate(c.AppRoot)
+		if err != nil {
+			return err
+		}
+		log.Info("initial administrator setup required", "credential_file", bootstrap.KeyFile)
+	} else if required {
+		log.Info("initial administrator setup required", "credential_source", "INITIAL_SETUP_TOKEN")
+	} else if err = bootstrap.Remove(c.AppRoot); err != nil {
+		log.Warn("unused setup credential cleanup failed")
 	}
 	a, err := httpapi.New(s, c, log)
 	if err != nil {

@@ -18,6 +18,7 @@ type Config struct {
 	SessionTTL                      time.Duration
 	AppRoot, UploadDir              string
 	TrustedProxies                  []netip.Prefix
+	InitialSetupToken               string
 }
 
 func Load() (Config, error) {
@@ -86,6 +87,10 @@ func LoadFor(command string) (Config, error) {
 	}
 	if command != "serve" {
 		return c, nil
+	}
+	c.InitialSetupToken = os.Getenv("INITIAL_SETUP_TOKEN")
+	if c.InitialSetupToken != "" && (len(c.InitialSetupToken) < 32 || len(c.InitialSetupToken) > 128 || strings.TrimSpace(c.InitialSetupToken) != c.InitialSetupToken) {
+		return c, fmt.Errorf("INITIAL_SETUP_TOKEN must be 32 to 128 bytes without surrounding whitespace")
 	}
 	if os.Getenv("COOKIE_SECURE") == "" || os.Getenv("REGISTRATION_OPEN") == "" || c.PublicOrigin == "" {
 		return c, fmt.Errorf("PUBLIC_ORIGIN, COOKIE_SECURE and REGISTRATION_OPEN are required for serve")

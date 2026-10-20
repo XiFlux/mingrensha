@@ -18,7 +18,7 @@ input, select, textarea { width: 100%; border: 1px solid #8a7757; border-radius:
 .admin-login .admin-primary { width: 100%; } .admin-muted { color: #655941; font-size: 13px; }
 .admin-link { padding-left: 0; border: 0; text-decoration: underline; text-underline-offset: 4px; margin-top: 14px; }
 .admin-message { padding: 14px 18px; border: 1px solid #b59860; background: #173f31; border-radius: 3px; line-height: 1.6; } .admin-message.is-error { border-color: #cb8979; background: #502b28; }
-.admin-tabs { display: flex; gap: 12px; } .admin-tabs [aria-current] { background: var(--brass); color: #1b1410; }
+.admin-tabs { display: flex; flex-wrap:wrap; gap: 12px; } .admin-tabs [aria-current] { background: var(--brass); color: #1b1410; }
 .admin-section-head h2 { margin: 0; } .admin-section-head span { font-size: 13px; color: #655941; }
 .admin-search { justify-content: flex-start; align-items: flex-end; margin: 20px 0; } .admin-search label { margin: 0; min-width: min(300px, 100%); }
 .admin-table-wrap { overflow-x: auto; } table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; } th, td { padding: 14px 10px; border-bottom: 1px solid #b5986066; white-space: nowrap; } th { color: #655941; font-weight: 500; } td small { display: block; margin-top: 6px; color: #655941; }

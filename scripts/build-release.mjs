@@ -35,7 +35,7 @@ function copy(from, to) { mkdirSync(dirname(to), { recursive: true }); copyFileS
 for (const file of files(join(root, 'dist'))) copy(file, join(release, 'web', relative(join(root, 'dist'), file)));
 for (const file of ['start.sh', 'stop.sh', '.env.example', 'scripts/lib/lifecycle.sh', 'scripts/activate.sh', 'scripts/rollback.sh', 'scripts/backup.sh', 'scripts/render-nginx.sh', 'deploy/baota/nginx.conf.example', 'deploy/baota/DEPLOY.md']) copy(join(root, file), join(stage, file));
 copy(join(root, 'deploy/baota/DEPLOY.md'), join(stage, 'DEPLOY.md'));
-const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 3, multiplayer: false, linuxRuntimeVerified: false };
+const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 4, multiplayer: false, linuxRuntimeVerified: false };
 writeFileSync(join(release, 'release.json'), JSON.stringify(metadata, null, 2) + '\n');
 mkdirSync(join(stage, 'run'), { recursive: true }); writeFileSync(join(stage, 'run/candidate'), releaseID + '\n');
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');

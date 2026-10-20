@@ -32,6 +32,11 @@ func TestSecureDefaults(t *testing.T) {
 	if _, err := Load(); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("INITIAL_SETUP_TOKEN", "too-short")
+	if _, err := Load(); err == nil {
+		t.Fatal("weak initialization credential accepted")
+	}
+	t.Setenv("INITIAL_SETUP_TOKEN", "")
 	t.Setenv("PUBLIC_ORIGIN", "https://game.example.test/admin")
 	if _, err := Load(); err == nil {
 		t.Fatal("accepted origin path")

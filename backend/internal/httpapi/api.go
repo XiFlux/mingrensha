@@ -67,13 +67,15 @@ func (a *API) Handler() http.Handler {
 			problem(w, 503, "NOT_READY", "服务正在停止")
 			return
 		}
-		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=3 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql'))").Scan(&initialized); err != nil || !initialized {
+		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=4 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql'))").Scan(&initialized); err != nil || !initialized {
 			problem(w, 503, "NOT_READY", "数据库或初始卡牌目录尚未就绪")
 			return
 		}
 		write(w, 200, map[string]string{"status": "ready"})
 	})
 	mux.HandleFunc("POST /api/v1/auth/register", a.register)
+	mux.HandleFunc("GET /api/v1/setup", a.setupStatus)
+	mux.HandleFunc("POST /api/v1/setup", a.setup)
 	mux.HandleFunc("POST /api/v1/auth/login", a.login)
 	mux.Handle("POST /api/v1/auth/logout", a.session(http.HandlerFunc(a.logout), false))
 	mux.Handle("GET /api/v1/me", a.session(http.HandlerFunc(a.me), false))
@@ -231,6 +233,15 @@ type credentials struct {
 func (a *API) register(w http.ResponseWriter, r *http.Request) {
 	if !a.Config.RegistrationOpen {
 		problem(w, 403, "REGISTRATION_CLOSED", "当前未开放注册")
+		return
+	}
+	required, err := a.Store.SetupRequired(r.Context())
+	if err != nil {
+		a.internal(w, err)
+		return
+	}
+	if required {
+		problem(w, 503, "SETUP_REQUIRED", "请先完成管理员初始化")
 		return
 	}
 	var in credentials
@@ -417,7 +428,7 @@ func (a *API) updateUser(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "INVALID_NICKNAME", "昵称需为1至32字")
 		return
 	}
-	if in.Role != nil && *in.Role != "player" && *in.Role != "content_admin" && *in.Role != "system_admin" {
+	if in.Role != nil && *in.Role != "player" && *in.Role != "system_admin" {
 		problem(w, 400, "INVALID_ROLE", "权限角色不受支持")
 		return
 	}
@@ -427,10 +438,10 @@ func (a *API) updateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := a.Store.UpdateUser(r.Context(), identity(r).user.ID, id, in)
 	switch {
+	case errors.Is(err, store.ErrAdministratorProtected):
+		problem(w, 409, "ADMINISTRATOR_PROTECTED", "唯一管理员不能删除、降权或封禁，也不能新增其他管理员")
 	case errors.Is(err, store.ErrNotFound):
 		problem(w, 404, "USER_NOT_FOUND", "玩家不存在")
-	case errors.Is(err, store.ErrLastAdmin):
-		problem(w, 409, "LAST_ADMIN", "至少保留一名可用的系统管理员")
 	case errors.Is(err, store.ErrConflict):
 		problem(w, 409, "STATE_CHANGED", "管理员状态已变化，请重新登录")
 	case err != nil:

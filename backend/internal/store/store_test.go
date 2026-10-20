@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"sync"
 	"testing"
 	"time"
 
@@ -47,46 +46,12 @@ func TestMigrationAndImmutableSeed(t *testing.T) {
 	}
 }
 
-func TestFinalAdminAndCredentialRotation(t *testing.T) {
+func TestCredentialRotation(t *testing.T) {
 	s := testutil.Database(t)
 	ctx := context.Background()
 	hash, err := auth.HashPassword("integration-password")
 	if err != nil {
 		t.Fatal(err)
-	}
-	u1, err := s.CreateUser(ctx, "admin_one", "一号", hash, "system_admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	u2, err := s.CreateUser(ctx, "admin_two", "二号", hash, "system_admin")
-	if err != nil {
-		t.Fatal(err)
-	}
-	role := "player"
-	var wg sync.WaitGroup
-	results := make(chan error, 2)
-	for _, u := range []store.User{u1, u2} {
-		wg.Add(1)
-		go func(u store.User) {
-			defer wg.Done()
-			_, err := s.UpdateUser(ctx, u.ID, u.ID, store.UserPatch{Role: &role, Reason: "concurrent demotion test"})
-			results <- err
-		}(u)
-	}
-	wg.Wait()
-	close(results)
-	var passed, protected int
-	for err := range results {
-		if err == nil {
-			passed++
-		} else if errors.Is(err, store.ErrLastAdmin) {
-			protected++
-		} else {
-			t.Fatal(err)
-		}
-	}
-	if passed != 1 || protected != 1 {
-		t.Fatalf("passed=%d protected=%d", passed, protected)
 	}
 	player, err := s.CreateUser(ctx, "player_one", "玩家", hash, "player")
 	if err != nil {

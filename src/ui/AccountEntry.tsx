@@ -87,7 +87,7 @@ function AccountDialog({ session, onSession, onDismiss }: { session: Session | n
     {notice && <p className="hall-account-message" role="status">{notice}</p>}
     {session ? <>
       <dl className="hall-account-details"><div><dt>昵称</dt><dd>{session.user.nickname}</dd></div><div><dt>用户名</dt><dd>{session.user.username}</dd></div></dl>
-      <div className="hall-account-actions">{session.user.role !== 'player' && <a className="btn btn-secondary" href="/admin/">管理后台</a>}<button className="btn btn-ghost" type="button" disabled={busy} onClick={leave}>{busy ? '正在退出…' : '退出登录'}</button></div>
+      <div className="hall-account-actions">{session.user.role === 'system_admin' && <a className="btn btn-secondary" href="/admin/">管理后台</a>}<button className="btn btn-ghost" type="button" disabled={busy} onClick={leave}>{busy ? '正在退出…' : '退出登录'}</button></div>
     </> : <>
       <p className="hall-account-note">{registering ? '登记一个账号，下次凭用户名入席。' : '以你的玩家账号入席。'}</p>
       <form onSubmit={submit} aria-busy={busy}>
