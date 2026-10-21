@@ -4,7 +4,7 @@
 
 后端开发规划：[Go 后端与 Linux 部署开发任务规划](docs/Go后端与Linux部署开发任务规划.md)。该文档是待实施任务清单，覆盖账号、管理员卡牌与卡面设置、实时房间及自动卸载；游戏前端沿用现有样式。
 
-开发已开始：[当前进度](docs/Go后端开发进度.md) · [Go 后端启动说明](backend/README.md) · [宝塔部署说明](deploy/baota/DEPLOY.md)。已有账号、玩家和内容管理、图片上传及发布回滚；v0.5提供本地对电脑/在线联机选择、公开房间列表、密码房、身份分配与选角，全员准备自动开始五人联网基础局；技能、装备与其他模式尚未迁移。参见[联网范围](deploy/baota/ONLINE.md)。运行Go API及 `npm run dev` 后，主站和管理端可同源访问 `http://localhost:5180/` 与 `/admin/`。首页“设置”左侧提供登录/注册；本地试玩无需登录。
+开发已开始：[当前进度](docs/Go后端开发进度.md) · [Go 后端启动说明](backend/README.md) · [宝塔部署说明](deploy/baota/DEPLOY.md)。已有账号、玩家和内容管理、图片上传及发布回滚；v0.1.5提供本地对电脑/在线联机选择、公开房间列表、密码房、身份分配与选角，全员准备自动开始五人联网基础局；技能、装备与其他模式尚未迁移。参见[联网范围](deploy/baota/ONLINE.md)。运行Go API及 `npm run dev` 后，主站和管理端可同源访问 `http://localhost:5180/` 与 `/admin/`。首页“设置”左侧提供登录/注册；本地试玩无需登录。
 
 身份场基础规则见 [docs/rules.md](docs/rules.md)；2v2 与斗地主采用 [模式扩展实施记录](docs/模式扩展-实施与验收.md) 所列固定版本，数字版与补充纸模共用模式配置。
 
@@ -91,7 +91,7 @@ art-source/ui/       界面贴图高清原图归档，不随发布；重新压�
 
 首次访问会弹出管理员初始化窗口：运行用户从服务器 `data/initial-setup.key` 读取一次性密钥，创建唯一管理员；完成后密钥文件删除，再访问只显示游戏。普通玩家继续在主站注册/登录，后台仅管理员可用；后台「账号设置」可修改密码。管理员不能删除、替换、降权或封禁。旧库已有一个管理员时保留原账号和密码；多个管理员时需按部署文档明确选择，不删除其余账号。
 
-`npm run build:release`生成Linux amd64辅助ZIP与SHA-256文件；通过GO_BIN指定构建用Go，未指定时使用PATH。主站哈希资源在 `/_app/`，管理端资源在 `/admin/assets/`。上传文件进入应用目录的data/uploads；数据库兼容副本暂时保留，完整备份需包含两者。产品发布号取package.json的releaseVersion；npm版本使用合法SemVer（本版0.1.4-2），发布标签和ZIP使用v0.1.4.2。
+`npm run build:release`生成Linux amd64辅助ZIP与SHA-256文件；通过GO_BIN指定构建用Go，未指定时使用PATH。主站哈希资源在 `/_app/`，管理端资源在 `/admin/assets/`。上传文件进入应用目录的data/uploads；数据库兼容副本暂时保留，完整备份需包含两者。产品发布号取package.json的releaseVersion；npm版本使用合法SemVer（本版0.1.5），发布标签和ZIP使用v0.1.5。
 
 部署入口统一为deploy/baota/，旧部署文件可在Git历史中查阅。联网房间创建时固定后台发布目录，单机练习继续使用原型目录。Linux/Nginx/宝塔实机验收及4核2GB主机容量测试仍待目标服务器完成。
 

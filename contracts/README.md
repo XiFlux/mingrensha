@@ -1,6 +1,6 @@
 # 当前已实现的 HTTP v1 契约
 
-账号类型见 account.ts，玩家名片与好友类型见 social.ts。联网个人视图、指令和回执见room.ts；后端通过真实PostgreSQL集成测试验证。v0.5只支持五人身份基础规则，完整边界见[联网说明](../deploy/baota/ONLINE.md)。
+账号类型见 account.ts，玩家名片与好友类型见 social.ts。联网个人视图、指令和回执见room.ts；后端通过真实PostgreSQL集成测试验证。v0.1.5只支持五人身份基础规则，完整边界见[联网说明](../deploy/baota/ONLINE.md)。
 
 除图片上传使用 multipart/form-data，其余写请求使用 application/json。浏览器使用同站 HttpOnly 会话 Cookie；登录和 GET /me 返回 csrfToken，已登录写操作必须在 X-CSRF-Token 请求头中携带该值。跨站 Origin 被拒绝，接口不开放跨站 CORS。错误体统一为 `{ "error": { "code": "...", "message": "..." } }`。
 
@@ -19,7 +19,7 @@
 | GET /health/live | 公开 | 进程存活 |
 | GET /health/ready | 公开 | 数据库、001—007迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
 
-## 联网房间（v0.5）
+## 联网房间（v0.1.5）
 
 所有路由要求有效会话；POST另需CSRF。房间号只是邀请定位符，不授予读取其他玩家私人状态的权限。自己的活动座位唯一。REST读取与SSE均返回同一个显式RoomView，客户端不接收完整Room快照。
 
