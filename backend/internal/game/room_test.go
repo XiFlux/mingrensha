@@ -194,3 +194,49 @@ func TestDuelAndCardConservation(t *testing.T) {
 		t.Fatal("cards lost during recycling")
 	}
 }
+
+func TestRescueSurvivesSourceAndResponderDisconnects(t *testing.T) {
+	for _, expired := range []int{1, 4} {
+		t.Run([]string{"", "source", "", "", "responder"}[expired], func(t *testing.T) {
+			r := fixture(t)
+			now := time.Unix(100000, 0)
+			for i, role := range []string{"commander", "staff", "agent", "rebel", "rebel"} {
+				r.Members[i].Role = role
+			}
+			r.Turn = 1
+			r.Members[3].HP = 0
+			r.Prompt = &Prompt{ID: RandomID(), Kind: "rescue", Victim: 3, Source: 1, Responder: 4, Asked: 1, Passed: []int{3}, Deadline: now.Add(2 * time.Minute).UnixMilli()}
+			r.Members[expired].OfflineAt = now.Add(-Grace).UnixMilli()
+			if !r.Tick(now) || r.Members[expired].Alive || r.Prompt == nil || r.Prompt.Kind != "rescue" || r.Prompt.Victim != 3 {
+				t.Fatal("disconnect prematurely removed rescue")
+			}
+			if r.Prompt.Responder == expired {
+				t.Fatal("departed responder retained")
+			}
+			asked := map[int]bool{3: true}
+			for r.Prompt != nil {
+				seat := r.Prompt.Responder
+				if asked[seat] || seat == expired {
+					t.Fatal("asked passed or departed seat again")
+				}
+				asked[seat] = true
+				r.pass(now)
+			}
+			if r.Members[3].Alive {
+				t.Fatal("zero-health victim survived all declines")
+			}
+			for i, p := range r.Members {
+				if p.Alive && !asked[i] {
+					t.Fatal("skipped a surviving rescuer")
+				}
+			}
+		})
+	}
+	r := fixture(t)
+	now := time.Unix(100000, 0)
+	r.Prompt = &Prompt{ID: RandomID(), Kind: "rescue", Victim: 0, Source: 4, Responder: 2, Asked: 2, Deadline: now.Add(ResponseTime).UnixMilli()}
+	r.normalizeRescue()
+	if len(r.Prompt.Passed) != 2 || r.Prompt.Passed[0] != 0 || r.Prompt.Passed[1] != 1 {
+		t.Fatal("legacy rescue snapshot not recovered")
+	}
+}

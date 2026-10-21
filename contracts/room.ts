@@ -27,6 +27,8 @@ export type RoomPrompt = {
     responder: number;
     source: number;
     victim: number;
+    asked: number;
+    passed?: number[];
     deadline: number;
 };
 /** Personal projection. Other hands, private roles, account IDs and deck order are absent. */

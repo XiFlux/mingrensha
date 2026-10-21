@@ -61,6 +61,7 @@ type Prompt struct {
 	Source    int    `json:"source"`
 	Victim    int    `json:"victim"`
 	Asked     int    `json:"asked"`
+	Passed    []int  `json:"passed,omitempty"`
 	Deadline  int64  `json:"deadline"`
 }
 type Room struct {
@@ -234,6 +235,7 @@ func (r *Room) View(user string, now time.Time) View {
 	return v
 }
 func (r *Room) Apply(actor int, c Command, now time.Time) error {
+	r.normalizeRescue()
 	if r.Engine != Engine {
 		return invalid("房间规则版本不兼容")
 	}
@@ -534,15 +536,9 @@ func (r *Room) pass(now time.Time) {
 	r.note(r.Members[q.Responder].Nickname + " 放弃响应")
 	if q.Kind == "rescue" {
 		q.Asked++
-		if q.Asked >= r.aliveCount() {
-			r.die(q.Victim, q.Source)
-			r.Prompt = nil
-			r.continueTurn(now)
-			return
-		}
-		q.Responder = r.nextAlive(q.Responder)
-		q.ID = RandomID()
-		q.Deadline = now.Add(ResponseTime).UnixMilli()
+		q.Passed = append(q.Passed, q.Responder)
+		r.advanceRescue(now)
+		r.continueTurn(now)
 		return
 	}
 	victim := q.Responder
@@ -552,6 +548,44 @@ func (r *Room) pass(now time.Time) {
 		r.Prompt = &Prompt{ID: RandomID(), Kind: "rescue", Responder: victim, Victim: victim, Source: q.Source, Deadline: now.Add(ResponseTime).UnixMilli()}
 	}
 	r.continueTurn(now)
+}
+
+// Keep the actual passed seats, since the living-player count can change during rescue.
+func (r *Room) advanceRescue(now time.Time) {
+	q := r.Prompt
+	passed := map[int]bool{}
+	for _, seat := range q.Passed {
+		passed[seat] = true
+	}
+	for n := 1; n <= 5; n++ {
+		seat := (q.Responder + n) % 5
+		if p := r.Members[seat]; p != nil && p.Alive && !passed[seat] {
+			q.Responder = seat
+			q.ID = RandomID()
+			q.Deadline = now.Add(ResponseTime).UnixMilli()
+			return
+		}
+	}
+	r.die(q.Victim, q.Source)
+	r.Prompt = nil
+}
+
+// Older basic-v1 snapshots stored only the count. Recover the prior clockwise passes.
+func (r *Room) normalizeRescue() {
+	q := r.Prompt
+	if q == nil || q.Kind != "rescue" || q.Asked == 0 || len(q.Passed) > 0 {
+		return
+	}
+	seat := q.Victim
+	for n := 0; n < 5 && len(q.Passed) < q.Asked; n++ {
+		if seat == q.Responder {
+			break
+		}
+		if p := r.Members[seat]; p != nil && p.Alive {
+			q.Passed = append(q.Passed, seat)
+		}
+		seat = (seat + 1) % 5
+	}
 }
 func (r *Room) aliveCount() int {
 	n := 0
@@ -653,6 +687,7 @@ func (r *Room) Tick(now time.Time) bool {
 	if r.Status != "playing" {
 		return false
 	}
+	r.normalizeRescue()
 	for i, p := range r.Members {
 		if !p.Departed && p.OfflineAt != 0 && now.UnixMilli() >= p.OfflineAt+Grace.Milliseconds() {
 			p.Departed = true
@@ -660,8 +695,16 @@ func (r *Room) Tick(now time.Time) bool {
 				r.die(i, -1)
 			}
 			r.note(p.Nickname + " 重连超时，离开对局")
-			if r.Prompt != nil && (r.Prompt.Responder == i || r.Prompt.Source == i || r.Prompt.Victim == i) {
-				r.Prompt = nil
+			if q := r.Prompt; q != nil {
+				if q.Kind == "rescue" {
+					if q.Victim == i {
+						r.Prompt = nil
+					} else if q.Responder == i {
+						r.advanceRescue(now)
+					}
+				} else if q.Responder == i || (q.Kind == "duel" && q.Source == i) {
+					r.Prompt = nil
+				}
 			}
 			r.continueTurn(now)
 			return true
