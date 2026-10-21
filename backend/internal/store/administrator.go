@@ -63,7 +63,7 @@ func (s *Store) SelectLegacyAdministrator(ctx context.Context, username string) 
 	if migrated {
 		return ErrSetupComplete
 	}
-	u, err := scanUser(tx.QueryRow(ctx, "SELECT "+columns+" FROM users WHERE username=$1 FOR UPDATE", username))
+	u, err := scanUser(tx.QueryRow(ctx, "SELECT "+legacyColumns+", ''::text FROM users WHERE username=$1 FOR UPDATE", username))
 	if err != nil {
 		return err
 	}

@@ -30,7 +30,7 @@ chmod 755 "$MRS_ROOT/releases" "$candidate" "$candidate/bin"
 find "$candidate/web" -type d -exec chmod 755 {} +
 find "$candidate/web" -type f -exec chmod 644 {} +
 "$node_bin" scripts/check-static-build.mjs "$candidate/web"
-"$node_bin" -e 'const fs=require("fs");const [p,commit,go,node]=process.argv.slice(1);fs.writeFileSync(p+"/release.json",JSON.stringify({commit,go,node,builtAt:new Date().toISOString(),schema:4,multiplayer:false},null,2)+"\n");' "$candidate" "$revision" "$go_version" "$node_version"
+"$node_bin" -e 'const fs=require("fs");const [p,commit,go,node]=process.argv.slice(1);fs.writeFileSync(p+"/release.json",JSON.stringify({commit,go,node,builtAt:new Date().toISOString(),schema:5,multiplayer:false},null,2)+"\n");' "$candidate" "$revision" "$go_version" "$node_version"
 printf '%s\n' "$release_id" > "$MRS_ROOT/run/candidate.pending"
 mv -f -- "$MRS_ROOT/run/candidate.pending" "$MRS_ROOT/run/candidate"
 printf 'Built candidate %s. Current service is unchanged.\n' "$release_id"

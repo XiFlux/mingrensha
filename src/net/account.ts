@@ -4,7 +4,7 @@ export class AccountError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
-async function request<T>(path: string, body?: unknown, csrf?: string): Promise<T> {
+export async function request<T>(path: string, body?: unknown, csrf?: string): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {

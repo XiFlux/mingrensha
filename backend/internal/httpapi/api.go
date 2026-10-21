@@ -67,7 +67,7 @@ func (a *API) Handler() http.Handler {
 			problem(w, 503, "NOT_READY", "服务正在停止")
 			return
 		}
-		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=4 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql'))").Scan(&initialized); err != nil || !initialized {
+		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=5 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql','005_player_social.sql'))").Scan(&initialized); err != nil || !initialized {
 			problem(w, 503, "NOT_READY", "数据库或初始卡牌目录尚未就绪")
 			return
 		}
@@ -84,6 +84,7 @@ func (a *API) Handler() http.Handler {
 	mux.Handle("PATCH /api/v1/admin/users/{id}", a.session(http.HandlerFunc(a.updateUser), true))
 	mux.HandleFunc("GET /api/v1/catalog/current", a.catalog)
 	a.contentRoutes(mux)
+	a.socialRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { problem(w, 404, "NOT_FOUND", "接口不存在") })
 	return a.requestLog(a.middleware(mux))
 }

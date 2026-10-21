@@ -4,7 +4,7 @@ import type { Session } from '../../contracts/account';
 import { AccountError, login, logout, readSession, register } from '../net/account';
 import '../styles/account.css';
 
-export function AccountEntry({ onOpen }: { onOpen: () => void }) {
+export function AccountEntry({ onOpen, onProfile }: { onOpen: () => void; onProfile?: () => void }) {
   const [session, setSession] = useState<Session | null>(null);
   const [open, setOpen] = useState(false);
   const revision = useRef(0);
@@ -24,11 +24,11 @@ export function AccountEntry({ onOpen }: { onOpen: () => void }) {
     <button className="hall-account-entry" aria-haspopup="dialog" aria-label={session ? `账号：${session.user.nickname}` : '登录 / 注册'} onClick={() => { onOpen(); setOpen(true); void refresh(); }}>
       <span>{session ? session.user.nickname : '登录 / 注册'}</span>
     </button>
-    {open && createPortal(<AccountDialog session={session} onSession={update} onDismiss={() => setOpen(false)} />, document.body)}
+    {open && createPortal(<AccountDialog session={session} onSession={update} onDismiss={() => setOpen(false)} onProfile={onProfile} />, document.body)}
   </>;
 }
 
-function AccountDialog({ session, onSession, onDismiss }: { session: Session | null; onSession: (value: Session | null) => void; onDismiss: () => void }) {
+export function AccountDialog({ session, onSession, onDismiss, onProfile }: { session: Session | null; onSession: (value: Session | null) => void; onDismiss: () => void; onProfile?: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null), id = useId();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState(''), [nickname, setNickname] = useState('');
@@ -86,8 +86,8 @@ function AccountDialog({ session, onSession, onDismiss }: { session: Session | n
     {error && <p className="hall-account-message is-error" role="alert">{error}</p>}
     {notice && <p className="hall-account-message" role="status">{notice}</p>}
     {session ? <>
-      <dl className="hall-account-details"><div><dt>昵称</dt><dd>{session.user.nickname}</dd></div><div><dt>用户名</dt><dd>{session.user.username}</dd></div></dl>
-      <div className="hall-account-actions">{session.user.role === 'system_admin' && <a className="btn btn-secondary" href="/admin/">管理后台</a>}<button className="btn btn-ghost" type="button" disabled={busy} onClick={leave}>{busy ? '正在退出…' : '退出登录'}</button></div>
+      <dl className="hall-account-details"><div><dt>昵称</dt><dd>{session.user.nickname}</dd></div><div><dt>UID</dt><dd>{session.user.uid}</dd></div><div><dt>用户名</dt><dd>{session.user.username}</dd></div></dl>
+      <div className="hall-account-actions">{onProfile && <button className="btn btn-secondary" type="button" onClick={() => { onDismiss(); onProfile(); }}>玩家主页</button>}{session.user.role === 'system_admin' && <a className="btn btn-secondary" href="/admin/">管理后台</a>}<button className="btn btn-ghost" type="button" disabled={busy} onClick={leave}>{busy ? '正在退出…' : '退出登录'}</button></div>
     </> : <>
       <p className="hall-account-note">{registering ? '登记一个账号，下次凭用户名入席。' : '以你的玩家账号入席。'}</p>
       <form onSubmit={submit} aria-busy={busy}>

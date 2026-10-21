@@ -16,12 +16,13 @@ import (
 )
 
 func Database(t *testing.T) *store.Store {
-	return database(t, false)
+	return database(t, 0)
 }
 
-func LegacyDatabase(t *testing.T) *store.Store { return database(t, true) }
+func LegacyDatabase(t *testing.T) *store.Store    { return database(t, 3) }
+func PreSocialDatabase(t *testing.T) *store.Store { return database(t, 4) }
 
-func database(t *testing.T, legacy bool) *store.Store {
+func database(t *testing.T, version int) *store.Store {
 	t.Helper()
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
@@ -58,7 +59,7 @@ func database(t *testing.T, legacy bool) *store.Store {
 		}
 		_ = conn.Close(context.Background())
 	})
-	if !legacy {
+	if version == 0 {
 		if err = s.Migrate(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -66,7 +67,7 @@ func database(t *testing.T, legacy bool) *store.Store {
 		if _, err = s.Pool.Exec(ctx, "CREATE TABLE schema_migrations(name text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())"); err != nil {
 			t.Fatal(err)
 		}
-		for _, name := range []string{"001_foundation.sql", "002_content_management.sql", "003_asset_files.sql"} {
+		for _, name := range []string{"001_foundation.sql", "002_content_management.sql", "003_asset_files.sql", "004_single_administrator.sql"}[:version] {
 			data, e := migrations.Files.ReadFile(name)
 			if e != nil {
 				t.Fatal(e)

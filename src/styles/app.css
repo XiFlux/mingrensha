@@ -194,9 +194,11 @@ button {
 }
 .pop-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 8px;
 }
+.settings .pop-actions .btn { white-space: nowrap; flex: 1 0 auto; padding-inline: 16px; }
 
 /* ---------------- 座位布局 ---------------- */
 .seat-slot {

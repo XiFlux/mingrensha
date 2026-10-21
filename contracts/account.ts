@@ -1,6 +1,7 @@
 /** HTTP API v1. Password hashes, session tokens and internal database fields are never returned. */
 export type User = {
   id: string;
+  uid: string;
   username: string;
   nickname: string;
   role: 'player' | 'system_admin';

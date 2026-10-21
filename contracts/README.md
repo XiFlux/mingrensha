@@ -1,6 +1,6 @@
 # 当前已实现的 HTTP v1 契约
 
-账号类型见 account.ts。管理端直接引用这些类型；后端响应通过真实 PostgreSQL 集成测试验证。实时房间与游戏命令协议尚待规则迁移阶段实现。
+账号类型见 account.ts，玩家名片与好友类型见 social.ts。管理端直接引用这些类型；后端响应通过真实 PostgreSQL 集成测试验证。实时房间与游戏命令协议尚待规则迁移阶段实现。
 
 除图片上传使用 multipart/form-data，其余写请求使用 application/json。浏览器使用同站 HttpOnly 会话 Cookie；登录和 GET /me 返回 csrfToken，已登录写操作必须在 X-CSRF-Token 请求头中携带该值。跨站 Origin 被拒绝，接口不开放跨站 CORS。错误体统一为 `{ "error": { "code": "...", "message": "..." } }`。
 
@@ -17,7 +17,22 @@
 | PATCH /api/v1/admin/users/{id} | 唯一管理员及CSRF | nickname/status和reason；兼容未变更的role，变更角色或封禁管理员返回409；状态变化撤销目标玩家会话 |
 | GET /api/v1/catalog/current | 公开 | 返回带 id、schemaVersion 的初始目录，支持 ETag 条件读取 |
 | GET /health/live | 公开 | 进程存活 |
-| GET /health/ready | 公开 | 数据库、001—004迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
+| GET /health/ready | 公开 | 数据库、001—005迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
+
+## 玩家与好友（v0.1.4）
+
+user新增uid（字符串，10000000—99999999），由数据库生成并永久绑定；内部id仍为原UUID。不接受客户端指定uid。已有玩家和管理员在005迁移中自动补齐，重复迁移不改变UID。公开名片与搜索结果刻意使用单独类型，不包含用户名、内部id、权限、状态、IP、密码或会话信息。
+
+| 方法与路径 | 权限 | 请求/响应 |
+| --- | --- | --- |
+| GET /api/v1/players/{uid} | 公开 | player: uid、nickname、createdAt；不存在/封禁账号404，IP限速120次/分钟 |
+| GET /api/v1/players | 已登录 | kind=nickname/uid、q=完整昵称/8位UID、limit=1..50（缺省20）、offset=0..100000；items含公开名片和relationship，另有total/limit/offset；每账号60次/分钟 |
+| GET /api/v1/friends | 已登录 | kind=accepted/incoming/outgoing（缺省accepted）；同上分页；items含公开名片、relationship及updatedAt，隐藏封禁玩家 |
+| POST /api/v1/friends/{uid} | 已登录及CSRF | action=request/accept/reject/cancel/remove；返回relationship；每账号30次/分钟 |
+
+relationship为self/none/outgoing/incoming/friends。request重复发送幂等；交叉申请仍保持原申请方向，不自动同意；accept/reject只允许接收方，cancel只允许发起方，remove允许任一好友解除双向关系。唯一有序账号对约束防止并发重复，所有状态变更在数据库事务内完成。不能添加自己或封禁玩家。无关玩家不能处理他人申请。状态不符409 FRIEND_STATE_CHANGED；格式错误400 INVALID_UID/INVALID_SEARCH/INVALID_KIND/INVALID_ACTION/INVALID_PAGE；自己添加400 SELF_FRIEND；目标不可用404 PLAYER_NOT_FOUND。
+
+同源名片地址 `/?player={uid}` 只表达目标玩家，不包含凭据、不自动发送申请；访客登录后保留目标页面，再由本人明确发申请或同意。分享使用系统分享功能，不支持时复制链接；UID可单独复制。好友页提供刷新按钮，不引入WebSocket、推送服务或聊天。
 
 用户名统一为小写，3—32位ASCII字母数字或下划线；昵称1—32个Unicode字符；密码10—128 UTF-8字节。普通注册只创建player，不接受role/status。只有首次初始化能创建唯一system_admin，之后不能增设管理员或更换身份；管理员不能删除、降权、封禁或修改用户名。昵称及密码仍可修改。状态只允许active/banned；玩家注册受REGISTRATION_OPEN控制，管理员初始化不受此开关影响，初始化前普通注册返回503 SETUP_REQUIRED。
 

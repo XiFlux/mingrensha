@@ -30,6 +30,7 @@ type Store struct {
 }
 type User struct {
 	ID           string    `json:"id"`
+	UID          string    `json:"uid"`
 	Username     string    `json:"username"`
 	Nickname     string    `json:"nickname"`
 	Role         string    `json:"role"`
@@ -127,11 +128,12 @@ func ID() (string, error) {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
 }
 
-const columns = "id::text, username, nickname, role, status, created_at, password_hash"
+const legacyColumns = "id::text, username, nickname, role, status, created_at, password_hash"
+const columns = legacyColumns + ", uid"
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Username, &u.Nickname, &u.Role, &u.Status, &u.CreatedAt, &u.PasswordHash)
+	err := row.Scan(&u.ID, &u.Username, &u.Nickname, &u.Role, &u.Status, &u.CreatedAt, &u.PasswordHash, &u.UID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
 	}
@@ -181,7 +183,7 @@ func (s *Store) NewSession(ctx context.Context, userID, expectedPassword string,
 	return tx.Commit(ctx)
 }
 func (s *Store) SessionUser(ctx context.Context, hash []byte) (User, error) {
-	return scanUser(s.Pool.QueryRow(ctx, "SELECT u.id::text,u.username,u.nickname,u.role,u.status,u.created_at,u.password_hash FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.status='active'", hash))
+	return scanUser(s.Pool.QueryRow(ctx, "SELECT u.id::text,u.username,u.nickname,u.role,u.status,u.created_at,u.password_hash,u.uid FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token_hash=$1 AND s.expires_at>now() AND u.status='active'", hash))
 }
 func (s *Store) DeleteSession(ctx context.Context, hash []byte) error {
 	_, err := s.Pool.Exec(ctx, "DELETE FROM sessions WHERE token_hash=$1", hash)
