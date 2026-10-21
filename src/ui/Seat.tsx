@@ -6,6 +6,7 @@ import { currentSkills, JIANG_SKILLS } from '../game/skills';
 import { HealthRail } from './HealthRail';
 import { CUTIN_MS } from './skillTimeline';
 import { RoleBadge, type BadgeRole } from './RoleBadge';
+import {CharacterSkillCard} from './CharacterSkillCard';
 
 /** 立绘：加载失败时明确标注缺失，不用占位图冒充 */
 export function Portrait({ charId, dead = false, awakened = false }: { charId: string; dead?: boolean; awakened?: Form }) {
@@ -221,49 +222,9 @@ function EquipIcons({ player }: { player: Player }) {
   );
 }
 
-/** 点击头像展开的技能卡：名人简介、势力与技能说明 */
-function SkillCard({ player, skills, pos }: { player: Player; skills: { id: string; name: string; tag: string; text: string; derived?: boolean }[]; pos: string }) {
-  const ch = { ...charOf(player.charId), ...displayOf(player.charId, formOf(player)) };
-  const huidiUsed = player.huidiUsed;
-  const equips = (['weapon', 'armor', 'plus', 'minus'] as const).flatMap((slot) => (player.equips[slot] ? [player.equips[slot]!] : []));
-  return (
-    <div className={`skill-card skill-card-${pos}`} role="dialog" aria-label={`${ch.name}的技能`}>
-      <header>
-        <strong>{ch.name}</strong>
-        <span className="skill-card-faction">{ch.faction}</span>
-      </header>
-      <p className="skill-card-brief">{ch.brief}</p>
-      {skills.length ? (
-        <ul>
-          {skills.map((s) => (
-            <li key={s.id} className={s.derived ? 'derived' : ''}>
-              <div className="skill-card-name">
-                <b>{s.name}</b>
-                <em>{s.tag}</em>
-                {s.id === 'huidi' && huidiUsed && <em className="spent">已使用</em>}
-              </div>
-              <p>{s.text}</p>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="skill-card-empty">暂无技能（白板角色）</p>
-      )}
-      {player.alive && equips.length > 0 && (
-        <>
-          <h4 className="skill-card-sub">装备</h4>
-          <ul>
-            {equips.map((c) => (
-              <li key={c.id}>
-                <div className="skill-card-name">
-                  <b>{CARD_DEFS[c.kind].name}</b>
-                </div>
-                <p>{CARD_DEFS[c.kind].text}</p>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </div>
-  );
+/** Local and online modes share the same character information card. */
+function SkillCard({player,skills,pos}:{player:Player;skills:{id:string;name:string;tag:string;text:string;derived?:boolean}[];pos:string}){
+ const ch={...charOf(player.charId),...displayOf(player.charId,formOf(player))};
+ const equips=player.alive?(['weapon','armor','plus','minus'] as const).flatMap(slot=>player.equips[slot]?[player.equips[slot]!]:[]):[];
+ return <CharacterSkillCard name={ch.name} faction={ch.faction} brief={ch.brief} skills={skills} pos={pos} equips={equips} spent={player.huidiUsed?{huidi:'已使用'}:{}}/>;
 }

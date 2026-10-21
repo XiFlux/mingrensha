@@ -150,6 +150,10 @@ func (r *Room) playCardRules(actor, owner int, c Command, forcedFree bool, now t
 		p.Skills.Used["jiu"] = true
 	}
 	if slot := equipSlot(card.Kind); slot != "" {
+		// Empty equipment maps are omitted from persisted JSON snapshots.
+		if p.Equips == nil {
+			p.Equips = make(map[string]Card)
+		}
 		// Equipment is kept in its own zone; a virtual equipment card becomes a
 		// temporary equipment instance and disappears when replaced/end of turn.
 		if !original.Virtual {

@@ -1,8 +1,8 @@
 {
   "name": "mingrensha",
   "private": true,
-  "version": "0.1.5-2",
-  "releaseVersion": "0.1.5.2",
+  "version": "0.1.5-3",
+  "releaseVersion": "0.1.5.3",
   "type": "module",
   "description": "名人杀 · 海上暗局：六人民国赌场卡牌对战原型",
   "scripts": {

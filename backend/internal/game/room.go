@@ -38,6 +38,8 @@ type CardFace struct {
 type Character struct {
 	ID               string                  `json:"id"`
 	Name             string                  `json:"name"`
+	Faction          string                  `json:"faction,omitempty"`
+	Brief            string                  `json:"brief,omitempty"`
 	Portrait         string                  `json:"portrait"`
 	Focus            string                  `json:"focus"`
 	HP               int                     `json:"hp"`
@@ -212,7 +214,7 @@ func New(id, code, catalogID string, doc content.Document, host Member, now time
 			if ch.InitialHP != nil {
 				hp = *ch.InitialHP
 			}
-			r.Characters = append(r.Characters, Character{ID: ch.ID, Name: ch.Name, Portrait: ch.Portrait, Focus: ch.Focus, HP: hp, MaxHP: ch.MaxHP, Skills: ch.Skills, Forms: ch.Forms, AwakenedName: ch.AwakenedName, AwakenedPortrait: ch.AwakenedPortrait})
+			r.Characters = append(r.Characters, Character{ID: ch.ID, Name: ch.Name, Faction: ch.Faction, Brief: ch.Brief, Portrait: ch.Portrait, Focus: ch.Focus, HP: hp, MaxHP: ch.MaxHP, Skills: ch.Skills, Forms: ch.Forms, AwakenedName: ch.AwakenedName, AwakenedPortrait: ch.AwakenedPortrait})
 		}
 	}
 	enabled := map[string]bool{}

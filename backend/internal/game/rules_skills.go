@@ -5,6 +5,18 @@ import (
 	"time"
 )
 
+func (r *Room) canRespondCard(actor int, x Step, card Card) bool {
+	match := card.Kind == x.Mode || (x.Kind == "save" && actor == x.Index && card.Kind == "jiu")
+	if !match && !(card.Ink && !r.has(actor, "dafen")) {
+		return false
+	}
+	against := x.Source
+	if x.Kind == "save" {
+		against = x.Index
+	}
+	return !r.living(against) || !r.blocked(actor, against, x.Mode)
+}
+
 func (r *Room) activeSkill(actor int, c Command, now time.Time) error {
 	p := r.Members[actor]
 	if !r.has(actor, c.Skill) {
@@ -267,11 +279,7 @@ func (r *Room) decideRules(c Command, now time.Time) error {
 			if !allowed && !hidden {
 				return invalid("响应牌名不符合要求")
 			}
-			against := x.Source
-			if x.Kind == "save" {
-				against = x.Index
-			}
-			if r.living(against) && r.blocked(actor, against, x.Mode) {
+			if !r.canRespondCard(actor, x, card) {
 				return invalid("附敌禁止此类型的响应")
 			}
 			clear()

@@ -86,3 +86,6 @@ relationship为self/none/outgoing/incoming/friends。request重复发送幂等�
 
 
 v0.1.5.2：room.ts新增skills-v2引擎、个人技能decision、公开事件序号、桌面牌与装备/标记投影；skill/decide命令使用原commandId、expectedVersion、matchId和promptId验证。私密查看牌只发送给当前决策者；摸牌和暗置事件不带牌面/内部ID。旧basic-v1继续使用prompt，前端分支兼容。
+
+
+v0.1.5.3：个人decision新增可选的selectableCardIds，仅当前响应者可见，空数组表示没有合法牌；save的target表示实际濒死角色。角色快照可携带公开brief/faction供角色卡显示，旧快照缺省不补写。

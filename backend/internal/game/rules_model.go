@@ -57,19 +57,20 @@ type Decision struct {
 	Step     Step
 }
 type DecisionView struct {
-	ID        string   `json:"id"`
-	Kind      string   `json:"kind"`
-	Responder int      `json:"responder"`
-	Source    int      `json:"source"`
-	Target    int      `json:"target"`
-	Deadline  int64    `json:"deadline"`
-	Options   []string `json:"options"`
-	Cards     []Card   `json:"cards,omitempty"`
-	Top       []Card   `json:"top,omitempty"`
-	Targets   []int    `json:"targets,omitempty"`
-	Count     int      `json:"count"`
-	Required  string   `json:"required,omitempty"`
-	Card      *Card    `json:"card,omitempty"`
+	ID                string    `json:"id"`
+	Kind              string    `json:"kind"`
+	Responder         int       `json:"responder"`
+	Source            int       `json:"source"`
+	Target            int       `json:"target"`
+	Deadline          int64     `json:"deadline"`
+	Options           []string  `json:"options"`
+	Cards             []Card    `json:"cards,omitempty"`
+	Top               []Card    `json:"top,omitempty"`
+	Targets           []int     `json:"targets,omitempty"`
+	Count             int       `json:"count"`
+	Required          string    `json:"required,omitempty"`
+	Card              *Card     `json:"card,omitempty"`
+	SelectableCardIDs *[]string `json:"selectableCardIds,omitempty"`
 }
 type VisualEvent struct {
 	Seq     int64  `json:"seq"`
@@ -186,8 +187,20 @@ func (r *Room) projectRules(v *View, self int) {
 	}
 	x := d.Step
 	v.Decision = &DecisionView{ID: d.ID, Kind: x.Kind, Responder: x.Target, Source: x.Source, Target: x.Target, Deadline: d.Deadline, Options: x.Options, Count: x.Count, Required: x.Mode}
+	if x.Kind == "save" {
+		v.Decision.Target = x.Index
+	}
 	if self != x.Target {
 		return
+	}
+	if x.Kind == "response" || x.Kind == "save" {
+		ids := []string{}
+		for _, card := range r.Members[self].Hand {
+			if r.canRespondCard(self, x, card) {
+				ids = append(ids, card.ID)
+			}
+		}
+		v.Decision.SelectableCardIDs = &ids
 	}
 	if validKind(x.Card.Kind) {
 		c := x.Card

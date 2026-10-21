@@ -671,3 +671,98 @@ func TestSkillsForfeitCompletesNextPreparationBeforeAcceptingActions(t *testing.
 		t.Fatal("skipped mandatory preparation")
 	}
 }
+
+func TestFirstEquipmentAfterSnapshotReload(t *testing.T) {
+	for _, kind := range []string{"tommy", "browning", "mauser", "sniper", "vest", "mirror", "car", "moto", "shinjibag"} {
+		t.Run(kind, func(t *testing.T) {
+			r := rulesFixture(t)
+			clearRules(r)
+			r.Members[0].Hand = []Card{testCard("first-equipment", kind), testCard("sha", "sha")}
+			blob, e := json.Marshal(r)
+			if e != nil {
+				t.Fatal(e)
+			}
+			var restored Room
+			if e = json.Unmarshal(blob, &restored); e != nil {
+				t.Fatal(e)
+			}
+			if restored.Members[0].Equips != nil {
+				t.Fatal("fixture did not reproduce the omitted empty equipment map")
+			}
+			rulesApply(t, &restored, 0, Command{Kind: "play", CardID: "first-equipment"})
+			if restored.Members[0].Equips[equipSlot(kind)].ID != "first-equipment" || len(restored.Rules.Pending) != 0 {
+				t.Fatal("first equipment not moved into its slot")
+			}
+			blob, _ = json.Marshal(restored)
+			if e = json.Unmarshal(blob, &r); e != nil {
+				t.Fatal(e)
+			}
+			if r.View("u1", rulesNow).Members[0].Equips[equipSlot(kind)].Kind != kind {
+				t.Fatal("equipment did not persist or project publicly")
+			}
+			if kind == "mauser" {
+				rulesApply(t, r, 0, Command{Kind: "play", CardID: "sha", Targets: []int{2}})
+				decision(t, r, "response", Command{Kind: "pass"})
+				if r.Members[2].HP != 2 {
+					t.Fatal("mauser range or empty-hand damage bonus failed")
+				}
+			}
+		})
+	}
+}
+func TestNanmanResponseChoicesAndForgedEquipment(t *testing.T) {
+	r := rulesFixture(t)
+	clearRules(r)
+	r.Members[0].Hand = []Card{testCard("aoe", "nanman")}
+	r.Members[1].Hand = []Card{testCard("gun", "mauser"), testCard("peach", "tao"), testCard("assassination", "ansha"), testCard("wine", "jiu"), testCard("attack", "sha"), {ID: "virtual-attack", Kind: "sha", Virtual: true}, {ID: "unknown-ink", Kind: "tao", Ink: true}}
+	rulesApply(t, r, 0, Command{Kind: "play", CardID: "aoe"})
+	v := r.View("u1", rulesNow)
+	if v.Decision == nil || v.Decision.Required != "sha" || v.Decision.SelectableCardIDs == nil {
+		t.Fatal("missing authoritative response choices")
+	}
+	ids := *v.Decision.SelectableCardIDs
+	if len(ids) != 3 || !subsetIDs([]Card{{ID: "attack"}, {ID: "virtual-attack"}, {ID: "unknown-ink"}}, ids) {
+		t.Fatal("known wrong cards were enabled as responses", ids)
+	}
+	if r.View("u2", rulesNow).Decision.SelectableCardIDs != nil {
+		t.Fatal("response hand IDs leaked to another player")
+	}
+	for _, id := range []string{"gun", "peach", "assassination", "wine"} {
+		before, _ := json.Marshal(r)
+		if e := r.Apply(1, Command{Kind: "respond", PromptID: r.Rules.Decision.ID, CardID: id}, rulesNow); e == nil {
+			t.Fatalf("accepted %s as sha", id)
+		}
+		after, _ := json.Marshal(r)
+		if string(before) != string(after) {
+			t.Fatal("rejected response mutated state")
+		}
+	}
+	decision(t, r, "response", Command{CardID: "attack"})
+	if r.Members[1].HP != 4 || r.cardIndex(1, "gun") < 0 {
+		t.Fatal("legal sha response consumed equipment or dealt damage")
+	}
+	for r.Rules.Decision != nil {
+		decision(t, r, "response", Command{Kind: "pass"})
+	}
+}
+func TestResponseChoicesRespectSelfWineAndFudi(t *testing.T) {
+	r := rulesFixture(t)
+	clearRules(r)
+	r.Members[1].Hand = []Card{testCard("self-wine", "jiu"), testCard("self-peach", "tao")}
+	r.Members[2].Hand = []Card{testCard("other-wine", "jiu"), testCard("other-peach", "tao")}
+	r.ask(Step{Kind: "save", Source: 0, Target: 1, Index: 1, Mode: "tao"}, rulesNow)
+	v := r.View("u1", rulesNow)
+	if v.Decision.Target != 1 || len(*v.Decision.SelectableCardIDs) != 2 {
+		t.Fatal("self-rescue wine disabled")
+	}
+	r.ask(Step{Kind: "save", Source: 0, Target: 2, Index: 1, Mode: "tao"}, rulesNow)
+	v = r.View("u2", rulesNow)
+	if v.Decision.Target != 1 || len(*v.Decision.SelectableCardIDs) != 1 || (*v.Decision.SelectableCardIDs)[0] != "other-peach" {
+		t.Fatal("wine allowed to rescue another player")
+	}
+	r.Members[1].Skills.Fudi = []FudiLock{{Actor: 2, Type: "基本牌"}}
+	v = r.View("u2", rulesNow)
+	if v.Decision.SelectableCardIDs == nil || len(*v.Decision.SelectableCardIDs) != 0 {
+		t.Fatal("fudi-blocked response enabled")
+	}
+}
