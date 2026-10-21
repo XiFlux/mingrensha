@@ -65,29 +65,30 @@ type Prompt struct {
 	Deadline  int64  `json:"deadline"`
 }
 type Room struct {
-	ID         string              `json:"id"`
-	Code       string              `json:"code"`
-	Engine     string              `json:"engine"`
-	CatalogID  string              `json:"catalogId"`
-	Host       int                 `json:"host"`
-	Version    int64               `json:"version"`
-	MatchID    string              `json:"matchId"`
-	Status     string              `json:"status"`
-	Members    []*Member           `json:"members"`
-	Characters []Character         `json:"characters"`
-	CardFaces  map[string]CardFace `json:"cardFaces"`
-	Template   []Card              `json:"template"`
-	Deck       []Card              `json:"deck"`
-	Discard    []Card              `json:"discard"`
-	Turn       int                 `json:"turn"`
-	Round      int                 `json:"round"`
-	Turns      int                 `json:"turns"`
-	ShaUsed    bool                `json:"shaUsed"`
-	Discarding bool                `json:"discarding"`
-	Deadline   int64               `json:"deadline"`
-	Prompt     *Prompt             `json:"prompt"`
-	Result     string              `json:"result"`
-	Log        []string            `json:"log"`
+	ID          string              `json:"id"`
+	Code        string              `json:"code"`
+	Engine      string              `json:"engine"`
+	CatalogID   string              `json:"catalogId"`
+	Host        int                 `json:"host"`
+	Version     int64               `json:"version"`
+	MatchID     string              `json:"matchId"`
+	Status      string              `json:"status"`
+	Preparation string              `json:"preparation"`
+	Members     []*Member           `json:"members"`
+	Characters  []Character         `json:"characters"`
+	CardFaces   map[string]CardFace `json:"cardFaces"`
+	Template    []Card              `json:"template"`
+	Deck        []Card              `json:"deck"`
+	Discard     []Card              `json:"discard"`
+	Turn        int                 `json:"turn"`
+	Round       int                 `json:"round"`
+	Turns       int                 `json:"turns"`
+	ShaUsed     bool                `json:"shaUsed"`
+	Discarding  bool                `json:"discarding"`
+	Deadline    int64               `json:"deadline"`
+	Prompt      *Prompt             `json:"prompt"`
+	Result      string              `json:"result"`
+	Log         []string            `json:"log"`
 }
 type Command struct {
 	ID       string `json:"commandId"`
@@ -123,6 +124,7 @@ type View struct {
 	Version      int64               `json:"version"`
 	MatchID      string              `json:"matchId"`
 	Status       string              `json:"status"`
+	Preparation  string              `json:"preparation"`
 	Self         int                 `json:"self"`
 	Members      []PublicMember      `json:"members"`
 	Characters   []Character         `json:"characters"`
@@ -207,7 +209,7 @@ func New(id, code, catalogID string, doc content.Document, host Member, now time
 	host.Seat = 0
 	host.OfflineAt = now.UnixMilli()
 	host.Alive = true
-	host.CharID = r.Characters[0].ID
+	r.Preparation = "gathering"
 	r.Members[0] = &host
 	r.note(host.Nickname + " 创建了房间")
 	return r, nil
@@ -215,6 +217,7 @@ func New(id, code, catalogID string, doc content.Document, host Member, now time
 func (r *Room) View(user string, now time.Time) View {
 	self := r.Seat(user)
 	v := View{Code: r.Code, Engine: r.Engine, CatalogID: r.CatalogID, Host: r.Host, Version: r.Version, MatchID: r.MatchID, Status: r.Status, Self: self, Characters: r.Characters, CardFaces: r.CardFaces, Hand: []Card{}, Members: []PublicMember{}, DeckCount: len(r.Deck), DiscardCount: len(r.Discard), Turn: r.Turn, Round: r.Round, ShaUsed: r.ShaUsed, Discarding: r.Discarding, Deadline: r.Deadline, Prompt: r.Prompt, Result: r.Result, Log: r.Log, ServerTime: now.UnixMilli()}
+	v.Preparation = r.Preparation
 	for i, p := range r.Members {
 		if p == nil {
 			continue
@@ -249,6 +252,16 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 			return nil
 		}
 		r.Members[actor] = nil
+		occupied := false
+		for _, m := range r.Members {
+			if m != nil && !m.Departed {
+				occupied = true
+				break
+			}
+		}
+		if !occupied {
+			r.Status = "closed"
+		}
 		if actor == r.Host {
 			for i, m := range r.Members {
 				if m != nil {
@@ -258,9 +271,13 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 			}
 		}
 		r.note(p.Nickname + " 离开了房间")
+		r.Prepare()
 		return nil
 	}
 	if r.Status == "waiting" {
+		if r.Preparation != "choosing" {
+			return invalid("等待五人到齐后分配身份并选角")
+		}
 		switch c.Kind {
 		case "choose":
 			for _, ch := range r.Characters {
@@ -277,7 +294,11 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 			}
 			return invalid("角色不可用")
 		case "ready":
+			if p.CharID == "" {
+				return invalid("请先选择角色")
+			}
 			p.Ready = !p.Ready
+			r.MaybeStart(now)
 			return nil
 		case "start":
 			if actor != r.Host {
@@ -410,17 +431,13 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	return invalid("不支持的操作")
 }
 func (r *Room) start(now time.Time) error {
-	r.MatchID = RandomID()
 	r.Status = "playing"
 	r.Deck = append([]Card(nil), r.Template...)
 	for i := range r.Deck {
 		r.Deck[i].ID = RandomID()
 	}
 	shuffle(r.Deck)
-	roles := []string{"commander", "staff", "agent", "rebel", "rebel"}
-	shuffle(roles)
 	for i, p := range r.Members {
-		p.Role = roles[i]
 		p.Hand = []Card{}
 		p.Alive = true
 		for _, ch := range r.Characters {
@@ -442,6 +459,57 @@ func (r *Room) start(now time.Time) error {
 	r.draw(r.Turn, 2)
 	r.note("五人身份局开始 · 基础规则，无人物技能")
 	return nil
+}
+
+// Prepare assigns identities once the roster is full. A changed roster invalidates
+// the previous allocation and every selection; reconnecting preserves them.
+// It also upgrades waiting snapshots created before the preparation workflow.
+func (r *Room) Prepare() bool {
+	if r.Status != "waiting" {
+		return false
+	}
+	full := true
+	for _, p := range r.Members {
+		if p == nil {
+			full = false
+		}
+	}
+	if r.Preparation == "choosing" && full {
+		return false
+	}
+	if r.Preparation == "gathering" && !full {
+		return false
+	}
+	r.Preparation, r.MatchID = "gathering", ""
+	for _, p := range r.Members {
+		if p != nil {
+			p.Role, p.CharID, p.Ready = "", "", false
+		}
+	}
+	if full {
+		roles := []string{"commander", "staff", "agent", "rebel", "rebel"}
+		shuffle(roles)
+		for i, p := range r.Members {
+			p.Role = roles[i]
+		}
+		r.Preparation, r.MatchID = "choosing", RandomID()
+		r.note("五人到齐，身份已分配；请选角并准备")
+	}
+	return true
+}
+
+// MaybeStart is called both after readiness changes and after reconnecting.
+func (r *Room) MaybeStart(now time.Time) bool {
+	if r.Status != "waiting" || r.Preparation != "choosing" {
+		return false
+	}
+	for _, p := range r.Members {
+		if p == nil || !p.Ready || p.CharID == "" || p.Role == "" || p.OfflineAt != 0 {
+			return false
+		}
+	}
+	_ = r.start(now)
+	return true
 }
 func (r *Room) cardIndex(seat int, id string) int {
 	for i, c := range r.Members[seat].Hand {
@@ -682,7 +750,7 @@ func (r *Room) Tick(now time.Time) bool {
 				}
 			}
 		}
-		return changed
+		return r.Prepare() || changed
 	}
 	if r.Status != "playing" {
 		return false

@@ -85,6 +85,15 @@ func run() error {
 		return s.Migrate(ctx)
 	case "seed":
 		return s.ImportCatalog(ctx, seed.Catalog)
+	case "rooms-empty":
+		var count int
+		if err := s.Pool.QueryRow(ctx, "SELECT count(*) FROM game_rooms WHERE NOT closed").Scan(&count); err != nil {
+			return err
+		}
+		if count != 0 {
+			return fmt.Errorf("cannot downgrade while %d rooms remain active; let players leave and keep this version running until grace periods expire", count)
+		}
+		return json.NewEncoder(os.Stdout).Encode(map[string]int{"activeRooms": 0})
 	case "assets-migrate":
 		log.Info("media migration completed")
 		return nil
@@ -115,7 +124,7 @@ func run() error {
 		return s.SelectLegacyAdministrator(ctx, strings.ToLower(strings.TrimSpace(os.Getenv("ADMIN_USERNAME"))))
 	case "serve":
 	default:
-		return fmt.Errorf("unknown command; use serve, migrate, seed, create-admin, select-admin, assets-migrate, backup or restore")
+		return fmt.Errorf("unknown command; use serve, migrate, seed, create-admin, select-admin, assets-migrate, rooms-empty, backup or restore")
 	}
 	required, err := s.SetupRequired(ctx)
 	if err != nil {

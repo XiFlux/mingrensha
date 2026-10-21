@@ -83,22 +83,29 @@ func TestRoomPersistenceSerializationReconnectAndPrivacy(t *testing.T) {
 			}
 		}
 	}
-	for _, u := range users[:5] {
+	for i, u := range users[:5] {
 		v, e := s.Room(ctx, code, u.ID)
 		if e != nil {
 			t.Fatal(e)
 		}
-		_, e = s.Execute(ctx, u, code, game.Command{ID: game.RandomID(), Kind: "ready", Version: v.Version})
+		choice, e := s.Execute(ctx, u, code, game.Command{ID: game.RandomID(), Kind: "choose", CharID: v.Characters[i].ID, Version: v.Version, MatchID: v.MatchID})
 		if e != nil {
 			t.Fatal(e)
 		}
+		_, e = s.Execute(ctx, u, code, game.Command{ID: game.RandomID(), Kind: "ready", Version: choice.View.Version, MatchID: choice.View.MatchID})
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, sub := range subs {
+			for len(sub.Views) > 0 {
+				<-sub.Views
+			}
+		}
 	}
 	v, _ = s.Room(ctx, code, users[0].ID)
-	ack, err := s.Execute(ctx, users[0], code, game.Command{ID: game.RandomID(), Kind: "start", Version: v.Version})
-	if err != nil {
-		t.Fatal(err)
+	if v.Status != "playing" {
+		t.Fatal("last ready did not start automatically")
 	}
-	v = ack.View
 	for i, u := range users[:5] {
 		view, e := s.Room(ctx, code, u.ID)
 		if e != nil {
@@ -279,7 +286,7 @@ func TestRoomAdmissionAndDatabaseFailureRollback(t *testing.T) {
 		<-first.Views
 	}
 	before := ack.View.Version
-	if _, e = s.Execute(ctx, b, v.Code, game.Command{ID: game.RandomID(), Kind: "ready", Version: before}); e == nil {
+	if _, e = s.Execute(ctx, b, v.Code, game.Command{ID: game.RandomID(), Kind: "leave", Version: before}); e == nil {
 		t.Fatal("accepted failed commit")
 	}
 	after, e := s.Room(ctx, v.Code, b.ID)
@@ -320,6 +327,10 @@ func TestCompletedMatchResultCommittedOnceAndRetained(t *testing.T) {
 		}
 		for i, u := range users {
 			r.Members[i] = &game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname, Seat: i, CharID: r.Characters[i].ID, Ready: true, Alive: true}
+		}
+		r.Prepare()
+		for i, p := range r.Members {
+			p.CharID, p.Ready = r.Characters[i].ID, true
 		}
 		if e = r.Apply(0, game.Command{Kind: "start"}, time.Now()); e != nil {
 			return nil, e

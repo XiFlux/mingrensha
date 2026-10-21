@@ -10,6 +10,7 @@ const output='output/playwright/online-room';mkdirSync(output,{recursive:true});
 const browser=await chromium.launch({channel:'msedge',headless:true});
 const contexts=[],pages=[],users=[],sessions=[],checks=[],errors=[];
 const record=s=>{checks.push(s);console.log(s);};
+const roomPassword=randomBytes(12).toString('hex');
 async function data(response,want=200){assert.equal(response.status(),want,await response.text());return response.json();}
 async function view(i,code){return data(await contexts[i].request.get(`${root}/api/v1/rooms/${code}`));}
 async function command(i,code,kind,extra={}){const v=await view(i,code);return data(await contexts[i].request.post(`${root}/api/v1/rooms/${code}/commands`,{headers:{'X-CSRF-Token':sessions[i].csrfToken},data:{commandId:randomUUID(),expectedVersion:v.version,matchId:v.matchId,kind,...extra}}));}
@@ -21,29 +22,50 @@ try{
   sessions.push(await data(await context.request.post(`${root}/api/v1/auth/login`,{data:{username,password}})));
   const page=await context.newPage();page.setDefaultTimeout(45000);page.on('pageerror',e=>errors.push(e.message));pages.push(page);
  }
- await pages[0].goto(`${root}/?view=online`,{waitUntil:'domcontentloaded'});
+ await pages[0].goto(root,{waitUntil:'domcontentloaded'});
+ await pages[0].getByRole('radio',{name:/本地对电脑/}).check();
+ await pages[0].screenshot({path:`${output}/home-modes.png`,fullPage:true});
+ await pages[0].getByRole('button',{name:/进入选角/}).click();await pages[0].locator('.pick-screen').waitFor();
+ await pages[0].goto(root,{waitUntil:'domcontentloaded'});await pages[0].getByRole('radio',{name:/在线联机/}).check();await pages[0].getByRole('button',{name:/进入联机大厅/}).click();
+ await pages[0].getByRole('heading',{name:'在线联机',exact:true}).waitFor();
+ await pages[0].getByLabel('创建房间密码',{exact:true}).fill(roomPassword);
  await pages[0].getByRole('button',{name:'创建房间',exact:true}).click();
  await pages[0].getByRole('heading',{name:/房间 [1-9][0-9]{5}/}).waitFor();
  const code=(await pages[0].getByRole('heading',{name:/房间 [1-9][0-9]{5}/}).innerText()).match(/[1-9][0-9]{5}/)[0];
  await pages[0].getByRole('status').filter({hasText:'已连接'}).waitFor();
  for(let i=1;i<5;i++){
-  await pages[i].goto(`${root}/?room=${code}`,{waitUntil:'domcontentloaded'});await pages[i].getByRole('button',{name:'加入房间',exact:true}).click();
-  await pages[i].getByRole('heading',{name:`房间 ${code}`,exact:true}).waitFor();await pages[i].getByRole('status').filter({hasText:'已连接'}).waitFor();
+  await pages[i].goto(`${root}/?room=${code}`,{waitUntil:'domcontentloaded'});
+  if(i===1){await pages[i].getByRole('button',{name:`加入房间 ${code} 需要密码`,exact:true}).click();}
+  else await pages[i].getByRole('button',{name:'加入房间',exact:true}).click();
+  const dialog=pages[i].getByRole('dialog',{name:'输入房间密码'});await dialog.waitFor();
+  if(i===1){
+   await dialog.getByLabel('加入房间密码',{exact:true}).fill('wrong-secret');await dialog.getByRole('button',{name:'确认加入',exact:true}).click();
+   await dialog.getByRole('alert').filter({hasText:'正确的房间密码'}).waitFor();assert.equal((await data(await contexts[i].request.get(`${root}/api/v1/rooms/current`))).code,'');
+   await pages[i].screenshot({path:`${output}/password-prompt.png`,fullPage:true});
+  }
+  await dialog.getByLabel('加入房间密码',{exact:true}).fill(roomPassword);await dialog.getByRole('button',{name:'确认加入',exact:true}).click();
+  await pages[i].locator('.online-lobby').waitFor();await pages[i].getByRole('status').filter({hasText:'已连接'}).waitFor();
  }
  await pages[0].locator('.online-lobby-seat').filter({hasText:'联网牌友5'}).waitFor();
- await pages[0].screenshot({path:`${output}/lobby-desktop.png`,fullPage:true});record('five independent accounts create and join the same numbered room; lobby streams update without polling');
- for(let i=0;i<5;i++){await pages[i].getByRole('button',{name:'准备',exact:true}).click();await pages[i].getByRole('button',{name:'取消准备',exact:true}).waitFor();}
- await pages[0].getByRole('button',{name:'开始牌局',exact:true}).click();
+ const prepared=await Promise.all(users.map((_,i)=>view(i,code)));
+ for(let i=0;i<5;i++){assert.equal(prepared[i].preparation,'choosing');assert.equal(prepared[i].status,'waiting');assert.equal(prepared[i].hand.length,0);assert.ok(prepared[i].members[i].role);for(const p of prepared[i].members)if(p.seat!==i)assert.ok(!p.role||p.role==='commander');}
+ await pages[0].screenshot({path:`${output}/lobby-desktop.png`,fullPage:true});record('local AI and online choices work; protected public room joins through list or room code; wrong password leaves no seat; identities allocated privately before selection');
+ for(let i=0;i<5;i++){
+  await pages[i].getByLabel('选择角色',{exact:true}).selectOption(prepared[i].characters[i].id);
+  await pages[i].getByRole('button',{name:'准备',exact:true}).click();
+  if(i<4)await pages[i].getByRole('button',{name:'取消准备',exact:true}).waitFor();
+ }
  for(const page of pages)await page.locator('.online-playing').waitFor();
  const views=await Promise.all(users.map((_,i)=>view(i,code)));
  assert.equal(new Set(views.map(v=>v.matchId)).size,1);
  for(let i=0;i<5;i++){
   assert.equal(views[i].self,i);assert.ok(views[i].hand.length>=4);
+  assert.equal(views[i].members[i].role,prepared[i].members[i].role);assert.equal(views[i].matchId,prepared[i].matchId);
   for(const member of views[i].members)if(member.seat!==i)assert.ok(member.role===undefined||member.role==='commander');
   const serialized=JSON.stringify(views[i]);for(let j=0;j<5;j++)if(j!==i)for(const card of views[j].hand)assert.equal(serialized.includes(card.id),false,'opponent hand leaked');
   assert.equal(serialized.includes('userId'),false);assert.equal('deck' in views[i],false);
  }
- record('server starts one match and sends distinct personal hands; hidden roles, internal IDs and deck order never reach other accounts');
+ record('fifth ready starts automatically, preserving assigned identities; server sends personal hands without leaking hidden roles, internal IDs or deck order');
  const actor=views[0].turn;
  await pages[actor].screenshot({path:`${output}/table-desktop.png`});
  const before=await view(actor,code);await pages[actor].reload({waitUntil:'domcontentloaded'});await pages[actor].locator('.online-playing').waitFor();await pages[actor].getByRole('status').filter({hasText:'已连接'}).waitFor();

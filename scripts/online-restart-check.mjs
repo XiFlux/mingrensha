@@ -17,4 +17,4 @@ for(let i=0;i<p.users.length;i++){
  }finally{await context.dispose();}
 }
 const result={players:p.users.length,matchPreserved:true,seatsPreserved:true,privateHandsPreserved:true,rolesAndHealthPreserved:true};
-writeFileSync('output/checks/v0.1.4.2-process-restart.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));
+writeFileSync('output/checks/online-process-restart.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result));

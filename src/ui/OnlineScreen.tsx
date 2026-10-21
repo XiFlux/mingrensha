@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Session } from '../../contracts/account';
 import type { RoomCommand, RoomMember, RoomView } from '../../contracts/room';
 import { AccountDialog } from './AccountEntry';
 import { AccountError, readSession } from '../net/account';
 import { createRoom, currentRoom, roomCommand, roomPreview, roomView, watchRoom } from '../net/room';
+import { OnlineHall } from './OnlineHall';
+import { OnlineLobby } from './OnlineLobby';
 import { copyText } from '../net/social';
 import { Hand } from './Hand';
 import { HealthRail } from './HealthRail';
@@ -20,7 +22,7 @@ export function OnlineScreen({ initialCode, reduced, onBack }: {
     onBack: () => void;
 }) {
     const [session, setSession] = useState<Session | null>(null), [auth, setAuth] = useState(false), [loaded, setLoaded] = useState(false);
-    const [view, setView] = useState<RoomView | null>(null), [code, setCode] = useState(initialCode ?? ''), [connected, setConnected] = useState(false);
+    const [view, setView] = useState<RoomView | null>(null), [connected, setConnected] = useState(false);
     const [busy, setBusy] = useState(false), [message, setMessage] = useState(''), [selected, setSelected] = useState(''), [target, setTarget] = useState<number | null>(null);
     const [now, setNow] = useState(Date.now()), [resume, setResume] = useState('');
     const pending = useRef<RoomCommand | null>(null), createID = useRef(freshID()), latest = useRef<RoomView | null>(null), generation = useRef(0), clockOffset = useRef(0);
@@ -62,10 +64,11 @@ export function OnlineScreen({ initialCode, reduced, onBack }: {
         setConnected(false);
         setMessage('登录已失效，请重新登录。');
     } }).catch(() => { }); }; window.addEventListener('focus', focus); return () => window.removeEventListener('focus', focus); }, []);
-    const open = async (value: string) => { const v = await roomView(value); setCode(value); accept(v); history.replaceState(null, '', `?room=${value}`); };
+    const open = async (value: string) => { const v = await roomView(value); accept(v); history.replaceState(null, '', `?room=${value}`); };
     const run = async (task: () => Promise<void>) => { if (busy)
-        return; setBusy(true); setMessage(''); try {
+        return false; setBusy(true); setMessage(''); try {
         await task();
+        return true;
     }
     catch (e) {
         setMessage(e instanceof Error ? e.message : '操作失败');
@@ -84,7 +87,7 @@ export function OnlineScreen({ initialCode, reduced, onBack }: {
     }
     finally {
         setBusy(false);
-    } };
+    } return false; };
     const command = async (kind: RoomCommand['kind'], extra: Partial<RoomCommand> = {}) => {
         const v = latest.current;
         if (!v || !session)
@@ -103,19 +106,14 @@ export function OnlineScreen({ initialCode, reduced, onBack }: {
         setConnected(false);
         setMessage('已离开；对局中的座位保留60秒，超时视为退出。');
     } };
-    const join = (event: FormEvent) => { event.preventDefault(); void run(async () => { if (!session) {
-        setAuth(true);
-        return;
-    } if (!/^[1-9][0-9]{5}$/.test(code)) {
-        throw new Error('请输入6位房间号');
-    } try {
-        await open(code);
-        return;
-    }
-    catch (e) {
-        if (!(e instanceof AccountError) || e.status !== 404)
-            throw e;
-    } const p = await roomPreview(code); const ack = await roomCommand(code, { commandId: freshID(), expectedVersion: p.version, matchId: '', kind: 'join' }, session.csrfToken); accept(ack.view); history.replaceState(null, '', `?room=${code}`); }); };
+    const join = (code:string,password:string) => run(async () => {
+        if(!session){setAuth(true);throw new Error('请先登录');}
+        if(!/^[1-9][0-9]{5}$/.test(code))throw new Error('请输入6位房间号');
+        try { await open(code); return; } catch(e){ if(!(e instanceof AccountError)||e.status!==404)throw e; }
+        const p=await roomPreview(code);
+        const ack=await roomCommand(code,{commandId:freshID(),expectedVersion:p.version,matchId:p.matchId,kind:'join'},session.csrfToken,password);
+        accept(ack.view);setResume(code);history.replaceState(null,'',`?room=${code}`);
+    });
     const me = view?.members.find(p => p.seat === view.self), prompt = view?.prompt;
     const myResponse = !!prompt && prompt.responder === view?.self, myTurn = !!view && view.turn === view.self && !prompt && view.status === 'playing';
     const seconds = (deadline: number) => Math.max(0, Math.ceil((deadline - now - clockOffset.current) / 1000));
@@ -127,7 +125,10 @@ export function OnlineScreen({ initialCode, reduced, onBack }: {
         return null; const ch = view.characters.find(c => c.id === p.charId); return <div className={`seat-slot slot-${POS[(p.seat - view.self + 5) % 5]}`} key={p.seat}><button className={`seat online-seat ${view.turn === p.seat ? 'is-turn' : ''} ${target === p.seat ? 'is-target' : ''} ${!p.alive ? 'is-dead' : ''}`} aria-label={`选择目标 ${p.nickname}`} disabled={!canAct || !needsTarget || p.seat === view.self || !p.alive} onClick={() => setTarget(p.seat)}><span className="portrait"><img src={ch?.portrait} alt={ch?.name ?? p.charId} style={{ objectPosition: ch?.focus }} draggable={false}/></span><span className="seat-name">{ch?.name}</span><HealthRail hp={p.hp} maxHp={p.maxHp}/><span className="hand-chip"><b>{p.handCount}</b></span></button><div className="online-player-label"><strong>{p.nickname}{p.seat === view.self ? '（你）' : ''}</strong><span>{p.role ? ROLES[p.role] : '身份隐藏'} · {p.alive ? '在场' : '阵亡'}</span>{!p.online && <span>离线 · 等待 {seconds(p.reconnectUntil)} 秒</span>}</div></div>; }
     return <main className={`screen online-screen ${view?.status === 'playing' || view?.status === 'finished' ? 'online-playing' : ''}`}>
  {header}
- {(!view || view.status === 'closed' || view.self < 0) ? <section className="online-hall hall-modal"><h1>五人身份局</h1><p>邀请四位好友，凭房间号一起入席。</p><p className="online-rules">基础联网规则：杀、闪、桃、无中生有、决斗；身份胜负、距离、濒死救援。此版尚未启用人物技能和装备，其余模式可在大厅练习。</p>{notice}{view?.status === 'closed' && <p>房间已保存并卸载。请创建新房间。</p>}{session ? <><button className="btn btn-primary" disabled={busy} onClick={() => void run(async () => { const v = await createRoom(session.csrfToken, createID.current); createID.current = freshID(); accept(v); setCode(v.code); history.replaceState(null, '', `?room=${v.code}`); })}>创建房间</button>{resume && <button className="btn btn-secondary" disabled={busy} onClick={() => void run(() => open(resume))}>返回房间 {resume}</button>}<form onSubmit={join}><label>房间号<input aria-label="房间号" inputMode="numeric" pattern="[1-9][0-9]{5}" maxLength={6} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))}/></label><button className="btn btn-secondary" disabled={busy}>加入房间</button></form></> : <button className="btn btn-primary" disabled={!loaded} onClick={() => setAuth(true)}>登录后入席</button>}</section> : view.status === 'waiting' ? <section className="online-lobby"><div className="online-room-heading"><h1>房间 {view.code}</h1><button className="btn btn-secondary" onClick={() => void run(async () => { await copyText(`${location.origin}/?room=${view.code}`); setMessage('邀请链接已复制'); })}>复制邀请链接</button><button className="btn btn-ghost" disabled={busy} onClick={() => void run(() => command('leave'))}>离开房间</button></div><p>五人全部准备后，由房主开局。断线座位保留60秒。</p><p className="online-rules">基础规则 · 无人物技能 / 装备 · 响应20秒 · 回合90秒 · 杀的距离1 · 弃至体力上限再结束</p>{notice}<div className="online-lobby-seats">{Array.from({ length: 5 }, (_, i) => { const p = view.members.find(m => m.seat === i), ch = view.characters.find(c => c.id === p?.charId); return <article key={i} className="online-lobby-seat">{p ? <><img src={ch?.portrait} alt={ch?.name}/><h2>{p.nickname}{i === view.host ? ' · 房主' : ''}</h2><p>UID {p.uid}</p><p>{p.online ? (p.ready ? '已准备' : '选择角色中') : `等待重连 ${seconds(p.reconnectUntil)}秒`}</p></> : <><h2>虚席以待</h2><p>等待玩家入座</p></>}</article>; })}</div><label>选择角色<select aria-label="选择角色" value={me?.charId ?? ''} disabled={!connected || busy} onChange={e => void run(() => command('choose', { charId: e.target.value }))}>{view.characters.map(ch => <option key={ch.id} value={ch.id} disabled={view.members.some(p => p.seat !== view.self && p.charId === ch.id)}>{ch.name}</option>)}</select></label><div className="online-buttons"><button className="btn btn-primary" disabled={!connected || busy} onClick={() => void run(() => command('ready'))}>{me?.ready ? '取消准备' : '准备'}</button>{view.host === view.self && <button className="btn btn-secondary" disabled={!connected || busy || view.members.length < 5 || view.members.some(p => !p.ready || !p.online)} onClick={() => void run(() => command('start'))}>开始牌局</button>}</div></section> : <>
+ {(!view || view.status === 'closed' || view.self < 0) ? <OnlineHall signedIn={!!session} loaded={loaded} busy={busy} initialCode={initialCode} resume={resume} notice={notice} onLogin={()=>setAuth(true)} onJoin={join} onResume={()=>void run(()=>open(resume))} onCreate={options=>run(async()=>{
+   if(!session){setAuth(true);throw new Error('请先登录');}
+   const v=await createRoom(session.csrfToken,createID.current,options);createID.current=freshID();accept(v);setResume(v.code);history.replaceState(null,'',`?room=${v.code}`);
+ })}/> : view.status === 'waiting' ? <OnlineLobby view={view} connected={connected} busy={busy} notice={notice} seconds={seconds} onCommand={(kind,extra)=>void run(()=>command(kind,extra))} onInvite={()=>void run(async()=>{await copyText(`${location.origin}/?room=${view.code}`);setMessage('邀请链接已复制；密码请另行告知好友。');})}/> : <>
  <TableScene frameloop="demand" table={[]} seats={Object.fromEntries(view.members.map(p => [p.seat, POS[(p.seat - view.self + 5) % 5]]))} deckCount={view.deckCount} discardCount={view.discardCount} discard={[]} reduced={reduced} flyMs={0} names={view.members.map(p => p.nickname)} discardFx={null} lastDraw={null} turnSeat={POS[(view.turn - view.self + 5) % 5]}/>
  <div className="stage">{view.members.map(seat)}<section className="online-table-info"><p>房间 {view.code} · 第 {view.round} 轮 · 基础规则</p><p>{prompt ? `${view.members.find(p => p.seat === prompt.responder)?.nickname} ${prompt.kind === 'rescue' ? '救援濒死角色' : prompt.kind === 'attack' ? '响应【闪】' : '响应【杀】'} · ${seconds(prompt.deadline)}秒` : `${view.members.find(p => p.seat === view.turn)?.nickname} 出牌 · ${seconds(view.deadline)}秒`}</p><small>弃牌 {view.discardCount} · 人物技能 / 装备尚未开放</small>{notice}{!connected && <p role="status">连接中断，正在重连；恢复后才可操作。</p>}{view.status === 'finished' && <h2>对局结束 · {ROLES[view.result]}{view.result === 'commander' ? '阵营' : view.result === 'draw' ? '' : '获胜'}</h2>}<button className="btn btn-ghost" disabled={busy} onClick={() => void run(() => command('leave'))}>离开房间</button></section>
  <aside className="online-log" aria-label="牌局记录">{view.log.slice(-5).map((line, i) => <p key={i}>{line.replace(/sha|shan|tao|wuzhong|juedou/g, k => CARD_DEFS[k as keyof typeof CARD_DEFS].name)}</p>)}</aside>

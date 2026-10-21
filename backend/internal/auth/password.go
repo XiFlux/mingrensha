@@ -17,6 +17,17 @@ func HashPassword(password string) (string, error) {
 	if len(password) < 10 || len(password) > 128 {
 		return "", fmt.Errorf("password must contain 10 to 128 UTF-8 bytes")
 	}
+	return hashPassword(password)
+}
+
+func HashRoomPassword(password string) (string, error) {
+	if len(password) < 4 || len(password) > 64 {
+		return "", fmt.Errorf("room password must contain 4 to 64 UTF-8 bytes")
+	}
+	return hashPassword(password)
+}
+
+func hashPassword(password string) (string, error) {
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err

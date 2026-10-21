@@ -18,6 +18,17 @@ import (
 var roomCodePattern = regexp.MustCompile(`^[1-9][0-9]{5}$`)
 
 func (a *API) roomRoutes(mux *http.ServeMux) {
+	mux.Handle("GET /api/v1/rooms", a.session(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !a.roomAllowed(w, r) {
+			return
+		}
+		items, err := a.Rooms.List(r.Context())
+		if err != nil {
+			a.roomFailure(w, err)
+			return
+		}
+		write(w, 200, map[string]any{"rooms": items})
+	}), false))
 	mux.Handle("GET /api/v1/rooms/current", a.session(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		code, err := a.Rooms.Current(r.Context(), identity(r).user.ID)
 		if err != nil {
@@ -34,6 +45,8 @@ func (a *API) roomRoutes(mux *http.ServeMux) {
 }
 func (a *API) roomFailure(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, online.ErrPassword):
+		problem(w, 403, "ROOM_PASSWORD", "请输入正确的房间密码")
 	case errors.Is(err, online.ErrUnauthenticated):
 		problem(w, 401, "UNAUTHENTICATED", "登录已失效，请重新登录")
 	case errors.Is(err, online.ErrMissing):
@@ -96,7 +109,9 @@ func (a *API) createRoom(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		ID string `json:"commandId"`
+		ID       string `json:"commandId"`
+		Private  bool   `json:"private"`
+		Password string `json:"password"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -105,7 +120,10 @@ func (a *API) createRoom(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "INVALID_COMMAND", "commandId 必须为 UUID")
 		return
 	}
-	v, err := a.Rooms.Create(r.Context(), identity(r).user, body.ID)
+	if !a.socialAllowed(w, r, "room-create:"+identity(r).user.ID, 10) {
+		return
+	}
+	v, err := a.Rooms.Create(r.Context(), identity(r).user, body.ID, online.CreateOptions{Private: body.Private, Password: body.Password})
 	if err != nil {
 		a.roomFailure(w, err)
 		return
@@ -138,15 +156,22 @@ func (a *API) roomCommand(w http.ResponseWriter, r *http.Request) {
 	if !a.roomAllowed(w, r) {
 		return
 	}
-	var cmd game.Command
-	if !decode(w, r, &cmd) {
+	var body struct {
+		game.Command
+		Password string `json:"password"`
+	}
+	if !decode(w, r, &body) {
 		return
 	}
+	cmd := body.Command
 	if !uuidPattern.MatchString(cmd.ID) || len(cmd.CardID) > 64 || len(cmd.CharID) > 64 || len(cmd.Kind) > 16 || len(cmd.PromptID) > 64 || len(cmd.MatchID) > 64 {
 		problem(w, 400, "INVALID_COMMAND", "指令格式错误")
 		return
 	}
-	ack, err := a.Rooms.Execute(r.Context(), identity(r).user, r.PathValue("code"), cmd)
+	if cmd.Kind == "join" && (!a.socialAllowed(w, r, "room-join-user:"+identity(r).user.ID, 15) || !a.socialAllowed(w, r, "room-join-peer:"+infoOf(r).IP, 60)) {
+		return
+	}
+	ack, err := a.Rooms.Execute(r.Context(), identity(r).user, r.PathValue("code"), cmd, body.Password)
 	if err != nil {
 		a.roomFailure(w, err)
 		return

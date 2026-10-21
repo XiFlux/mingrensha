@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -46,6 +47,17 @@ func TestRoomHTTPAuthorizationStreamingAndRevocation(t *testing.T) {
 		t.Fatal(e)
 	}
 	path := "/api/v1/rooms/" + v.Code
+	for i := 1; i < 5; i++ {
+		other, err := db.CreateUser(ctx, fmt.Sprintf("stream_other_%d", i), "牌友", "unused", "player")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ack, err := a.Rooms.Execute(ctx, other, v.Code, game.Command{ID: game.RandomID(), Kind: "join", Version: v.Version, MatchID: v.MatchID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		v = ack.View
+	}
 	call := func(method, path, body, origin, csrf string, cookie bool) *http.Response {
 		t.Helper()
 		req, _ := http.NewRequest(method, server.URL+path, strings.NewReader(body))
@@ -66,6 +78,7 @@ func TestRoomHTTPAuthorizationStreamingAndRevocation(t *testing.T) {
 		cookie                           bool
 		status                           int
 	}{
+		{"GET", "/api/v1/rooms", "", "", "", false, 401},
 		{"GET", path, "", "", "", false, 401},
 		{"GET", path + "/events", "", "https://attacker.test", "", true, 403},
 		{"POST", path + "/commands", `{}`, "", "", true, 403},
@@ -104,7 +117,7 @@ func TestRoomHTTPAuthorizationStreamingAndRevocation(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	command, _ := json.Marshal(game.Command{ID: game.RandomID(), Version: latest.Version, Kind: "ready"})
+	command, _ := json.Marshal(game.Command{ID: game.RandomID(), Version: latest.Version, MatchID: latest.MatchID, Kind: "choose", CharID: latest.Characters[0].ID})
 	update := call("POST", path+"/commands", string(command), "", auth.CSRF(token), true)
 	if update.StatusCode != 200 {
 		t.Fatal("post-heartbeat command failed")

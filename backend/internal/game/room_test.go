@@ -18,6 +18,10 @@ func fixture(t *testing.T) *Room {
 	for i := 0; i < 5; i++ {
 		r.Members[i] = &Member{UserID: []string{"user0", "user1", "user2", "user3", "user4"}[i], UID: []string{"12345678", "22345678", "32345678", "42345678", "52345678"}[i], Seat: i, CharID: r.Characters[i].ID, Ready: true, Alive: true}
 	}
+	r.Prepare()
+	for i, p := range r.Members {
+		p.CharID, p.Ready = r.Characters[i].ID, true
+	}
 	if err = r.Apply(0, Command{Kind: "start"}, now); err != nil {
 		t.Fatal(err)
 	}

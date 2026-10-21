@@ -1,15 +1,18 @@
-import type { RoomAck, RoomCommand, RoomView } from '../../contracts/room';
+import type { CreateRoomOptions, RoomAck, RoomCommand, RoomListing, RoomView } from '../../contracts/room';
 import { request } from './account';
 export const currentRoom = () => request<{
     code: string;
 }>('/rooms/current');
-export const createRoom = (csrf: string, commandId: string) => request<RoomView>('/rooms', { commandId }, csrf);
+export const createRoom = (csrf: string, commandId: string, options:CreateRoomOptions) => request<RoomView>('/rooms', { commandId,...options }, csrf);
+export const listRooms = () => request<{rooms:RoomListing[]}>('/rooms');
 export const roomView = (code: string) => request<RoomView>(`/rooms/${code}`);
 export const roomPreview = (code: string) => request<{
     version: number;
     status: string;
+    matchId: string;
+    hasPassword: boolean;
 }>(`/rooms/${code}/preview`);
-export const roomCommand = (code: string, command: RoomCommand, csrf: string) => request<RoomAck>(`/rooms/${code}/commands`, command, csrf);
+export const roomCommand = (code: string, command: RoomCommand, csrf: string, password?:string) => request<RoomAck>(`/rooms/${code}/commands`, { ...command,...(password===undefined?{}:{password}) }, csrf);
 export function watchRoom(code: string, view: (v: RoomView) => void, status: (connected: boolean, reason?: string) => void) {
     const stream = new EventSource(`/api/v1/rooms/${code}/events`, { withCredentials: true });
     stream.onopen = () => status(true);

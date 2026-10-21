@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"mingrensha/backend/internal/auth"
 	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/game"
 	"mingrensha/backend/internal/store"
@@ -26,6 +27,7 @@ var ErrStale = errors.New("room version changed; refresh and retry")
 var ErrLimit = errors.New("room or connection limit reached")
 var ErrMembership = errors.New("already seated in another room")
 var ErrUnauthenticated = errors.New("session revoked")
+var ErrPassword = errors.New("room password required or incorrect")
 
 type authorizationKey struct{}
 type authorization struct {
@@ -51,6 +53,7 @@ type Service struct {
 	done                     chan struct{}
 	closeOnce                sync.Once
 	log                      *slog.Logger
+	passwordSlots            chan struct{}
 }
 
 func New(s *store.Store, rooms, connections int, log *slog.Logger) *Service {
@@ -60,7 +63,7 @@ func New(s *store.Store, rooms, connections int, log *slog.Logger) *Service {
 	if connections == 0 {
 		connections = 100
 	}
-	return &Service{store: s, maxRooms: rooms, maxConnections: connections, subs: map[string]*Subscription{}, done: make(chan struct{}), log: log}
+	return &Service{store: s, maxRooms: rooms, maxConnections: connections, subs: map[string]*Subscription{}, done: make(chan struct{}), log: log, passwordSlots: make(chan struct{}, 2)}
 }
 func (s *Service) isClosed() bool {
 	select {
@@ -72,6 +75,10 @@ func (s *Service) isClosed() bool {
 }
 func (s *Service) Done() <-chan struct{} { return s.done }
 func (s *Service) Initialize(ctx context.Context) error {
+	var ready bool
+	if err := s.store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name='007_room_lobby.sql')").Scan(&ready); err != nil || !ready {
+		return fmt.Errorf("online lobby unavailable; run migrate before serve (requires 007_room_lobby.sql)")
+	}
 	var active, incompatible int
 	if err := s.store.Pool.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE snapshot->>'engine'<>$1) FROM game_rooms WHERE NOT closed", game.Engine).Scan(&active, &incompatible); err != nil {
 		return fmt.Errorf("online rooms unavailable; run migrate before serve")
@@ -205,7 +212,34 @@ func (s *Service) Current(ctx context.Context, user string) (string, error) {
 	}
 	return code, err
 }
-func (s *Service) Create(ctx context.Context, u store.User, id string) (game.View, error) {
+
+type CreateOptions struct {
+	Private  bool
+	Password string
+}
+
+func (s *Service) Create(ctx context.Context, u store.User, id string, options ...CreateOptions) (game.View, error) {
+	var opt CreateOptions
+	if len(options) > 0 {
+		opt = options[0]
+	}
+	passwordHash := ""
+	if opt.Password != "" {
+		if len(opt.Password) < 4 || len(opt.Password) > 64 {
+			return game.View{}, fmt.Errorf("%w: 房间密码需要4—64个UTF-8字节", game.ErrRule)
+		}
+		select {
+		case s.passwordSlots <- struct{}{}:
+		default:
+			return game.View{}, ErrLimit
+		}
+		var err error
+		passwordHash, err = auth.HashRoomPassword(opt.Password)
+		<-s.passwordSlots
+		if err != nil {
+			return game.View{}, err
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.isClosed() {
@@ -275,7 +309,7 @@ func (s *Service) Create(ctx context.Context, u store.User, id string) (game.Vie
 			return nil, e
 		}
 		b, _ := json.Marshal(r)
-		if _, e = tx.Exec(ctx, "INSERT INTO game_rooms(id,code,creator,version,snapshot) VALUES($1,$2,$3,$4,$5)", r.ID, r.Code, u.ID, r.Version, b); e != nil {
+		if _, e = tx.Exec(ctx, "INSERT INTO game_rooms(id,code,creator,version,snapshot,is_public,password_hash) VALUES($1,$2,$3,$4,$5,$6,$7)", r.ID, r.Code, u.ID, r.Version, b, !opt.Private, passwordHash); e != nil {
 			return nil, e
 		}
 		return r, s.save(ctx, tx, r)
@@ -292,7 +326,20 @@ type Ack struct {
 	Duplicate      bool      `json:"duplicate"`
 }
 
-func (s *Service) Execute(ctx context.Context, u store.User, code string, c game.Command) (Ack, error) {
+func (s *Service) Execute(ctx context.Context, u store.User, code string, c game.Command, passwords ...string) (Ack, error) {
+	authorizedRoom := ""
+	// Hashing never holds the global room lock. Credentials never enter command
+	// hashes (which would provide a fast dictionary oracle) or persisted snapshots.
+	if c.Kind == "join" {
+		password := ""
+		if len(passwords) > 0 {
+			password = passwords[0]
+		}
+		var err error
+		if authorizedRoom, err = s.checkPassword(ctx, code, password); err != nil {
+			return Ack{}, err
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.isClosed() {
@@ -307,6 +354,9 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 		r, e := s.load(ctx, tx, code)
 		if e != nil {
 			return nil, e
+		}
+		if c.Kind == "join" && r.ID != authorizedRoom {
+			return nil, ErrStale
 		}
 		var old string
 		e = tx.QueryRow(ctx, "SELECT payload_hash,applied_version FROM game_commands WHERE room_id=$1 AND actor=$2 AND command_id=$3", r.ID, u.ID, c.ID).Scan(&old, &applied)
@@ -348,20 +398,8 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 			if seat < 0 {
 				return nil, ErrLimit
 			}
-			chosen := ""
-			for _, ch := range r.Characters {
-				taken := false
-				for _, m := range r.Members {
-					if m != nil && m.CharID == ch.ID {
-						taken = true
-					}
-				}
-				if !taken {
-					chosen = ch.ID
-					break
-				}
-			}
-			r.Members[seat] = &game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname, Seat: seat, CharID: chosen, Alive: true, OfflineAt: time.Now().UnixMilli()}
+			r.Members[seat] = &game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname, Seat: seat, Alive: true, OfflineAt: time.Now().UnixMilli()}
+			r.Prepare()
 		} else {
 			if actor < 0 {
 				return nil, ErrMissing
@@ -388,12 +426,13 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 // Preview reveals only the version needed to join, never membership or hidden game state.
 func (s *Service) Preview(ctx context.Context, code string) (map[string]any, error) {
 	var version int64
-	var status string
-	err := s.store.Pool.QueryRow(ctx, "SELECT version,snapshot->>'status' FROM game_rooms WHERE code=$1 AND NOT closed", code).Scan(&version, &status)
+	var status, matchID string
+	var protected bool
+	err := s.store.Pool.QueryRow(ctx, "SELECT version,snapshot->>'status',COALESCE(snapshot->>'matchId',''),password_hash<>'' FROM game_rooms WHERE code=$1 AND NOT closed", code).Scan(&version, &status, &matchID, &protected)
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrMissing
 	}
-	return map[string]any{"version": version, "status": status}, err
+	return map[string]any{"version": version, "status": status, "matchId": matchID, "hasPassword": protected}, err
 }
 func (s *Service) Subscribe(ctx context.Context, code, user, token string) (*Subscription, error) {
 	s.mu.Lock()
@@ -414,6 +453,7 @@ func (s *Service) Subscribe(ctx context.Context, code, user, token string) (*Sub
 			return nil, ErrMissing
 		}
 		r.Members[seat].OfflineAt = 0
+		r.MaybeStart(time.Now())
 		r.Version++
 		return r, s.save(ctx, tx, r)
 	})
@@ -498,6 +538,7 @@ func (s *Service) tick(parent context.Context, restart bool) {
 				return nil, e
 			}
 			if restart {
+				r.Prepare()
 				for _, p := range r.Members {
 					if p != nil && !p.Departed {
 						p.OfflineAt = time.Now().UnixMilli()

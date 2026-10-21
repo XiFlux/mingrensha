@@ -40,6 +40,7 @@ export type RoomView = {
     version: number;
     matchId: string;
     status: 'waiting' | 'playing' | 'finished' | 'closed';
+    preparation: 'gathering' | 'choosing' | '';
     self: number;
     members: RoomMember[];
     characters: OnlineCharacter[];
@@ -80,3 +81,5 @@ export type RoomAck = {
     appliedVersion: number;
     duplicate: boolean;
 };
+export type RoomListing = { code:string;host:string;members:number;status:RoomView['status'];hasPassword:boolean };
+export type CreateRoomOptions = { private:boolean;password:string };
