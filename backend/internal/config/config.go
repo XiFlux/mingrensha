@@ -19,6 +19,7 @@ type Config struct {
 	AppRoot, UploadDir              string
 	TrustedProxies                  []netip.Prefix
 	InitialSetupToken               string
+	MaxRooms, MaxConnections        int
 }
 
 func Load() (Config, error) {
@@ -87,6 +88,17 @@ func LoadFor(command string) (Config, error) {
 	}
 	if command != "serve" {
 		return c, nil
+	}
+	for _, item := range []struct {
+		key               string
+		target            *int
+		fallback, maximum int
+	}{{"MAX_ACTIVE_ROOMS", &c.MaxRooms, 20, 100}, {"MAX_REALTIME_CONNECTIONS", &c.MaxConnections, 100, 500}} {
+		n, e := strconv.Atoi(value(item.key, strconv.Itoa(item.fallback)))
+		if e != nil || n < 1 || n > item.maximum {
+			return c, fmt.Errorf("%s must be between 1 and %d", item.key, item.maximum)
+		}
+		*item.target = n
 	}
 	c.InitialSetupToken = os.Getenv("INITIAL_SETUP_TOKEN")
 	if c.InitialSetupToken != "" && (len(c.InitialSetupToken) < 32 || len(c.InitialSetupToken) > 128 || strings.TrimSpace(c.InitialSetupToken) != c.InitialSetupToken) {

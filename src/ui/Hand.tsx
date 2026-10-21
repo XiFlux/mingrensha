@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Card } from '../game/types';
 import type { Usability } from '../game/reducer';
-import { CardFace } from './CardFace';
+import { CardFace, type CardAppearance } from './CardFace';
 
 interface Props {
   cards: Card[];
+  appearances?: Record<string,CardAppearance>;
   arriving?: Set<string>;
   selectedIds: string[];
   /** play：单选出牌；discard：多选弃牌 */
@@ -21,7 +22,7 @@ interface Props {
 }
 
 /** 弧形手牌：根据可用宽度重算间距，张数增加时收紧重叠而不溢出 */
-export function Hand({ cards, arriving, selectedIds, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden }: Props) {
+export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 900, cw: 132 });
 
@@ -92,7 +93,7 @@ export function Hand({ cards, arriving, selectedIds, mode, usable, interactive, 
                   <small>看不清</small>
                 </div>
               ) : (
-                <CardFace card={c} />
+                <CardFace card={c} appearance={appearances?.[c.kind]} />
               )}
               <div className="card-back2d" aria-hidden />
             </div>

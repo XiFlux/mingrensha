@@ -23,6 +23,9 @@ location /api/ {
     proxy_read_timeout 300s;
     proxy_send_timeout 60s;
     proxy_buffering off;
+    # SSE sends a heartbeat every 10 seconds; never cache or compress the event stream.
+    proxy_cache off;
+    gzip off;
 }
 location /health/ {
     proxy_pass http://__HTTP_ADDR__;

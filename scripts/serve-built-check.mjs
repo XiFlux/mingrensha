@@ -14,7 +14,8 @@ const server = http.createServer((req, res) => {
   if (path.split('/').some(p => p.startsWith('.')) || /^\/(?:backend|data|run|backups|releases)(?:\/|$)/.test(path)) { res.writeHead(404).end(); return; }
   if (path.startsWith('/api/') || path.startsWith('/health/')) {
     const headers = { ...req.headers, 'x-forwarded-for': process.env.STATIC_TEST_CLIENT_IP || req.socket.remoteAddress.replace(/^::ffff:/, ''), 'x-forwarded-proto': 'http' };
-    const upstream = http.request(new URL(req.url, backend), { method: req.method, headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+    const upstream = http.request(new URL(req.url, backend), { method: req.method, headers }, r => { res.writeHead(r.statusCode, r.headers); r.on('error', () => res.destroy()); r.pipe(res); });
+    res.on('close', () => upstream.destroy());
     upstream.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end(); }); req.pipe(upstream); return;
   }
   if (path === '/admin') { res.writeHead(308, { Location: '/admin/' }).end(); return; }

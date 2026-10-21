@@ -512,10 +512,12 @@ function CameraRig() {
 }
 
 export interface TableSceneProps {
+  frameloop?: 'always' | 'demand';
   table: TableCard[];
   seats: Record<number, SeatPos>;
   deckCount: number;
   discard: TableCard['card'][];
+  discardCount?: number;
   hiddenDiscardIds?: string[];
   reduced: boolean;
   flyMs: number;
@@ -580,10 +582,11 @@ function TurnGlow({ seat, reduced }: { seat: SeatPos | null; reduced: boolean })
   );
 }
 
-export function TableScene({ table, seats, deckCount, discard, hiddenDiscardIds = [], reduced, flyMs, names, discardFx, turnSeat }: TableSceneProps) {
+export function TableScene({ table, seats, deckCount, discard, discardCount, hiddenDiscardIds = [], reduced, flyMs, names, discardFx, turnSeat, frameloop = 'always' }: TableSceneProps) {
   return (
     <Canvas
       className="scene"
+      frameloop={frameloop}
       shadows
       dpr={[1, 1.5]}
       gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
@@ -615,7 +618,7 @@ export function TableScene({ table, seats, deckCount, discard, hiddenDiscardIds 
       <Ashtray position={[-5.2, 0, -1.55]} />
       <Pile position={DECK_POS} count={deckCount} label="牌堆" />
       <DeckProjector deckCount={deckCount} />
-      <DiscardPile position={DISCARD_POS} count={discard.length} top={discard.filter(c => !hiddenDiscardIds.includes(c.id)).slice(-1)[0] ?? null} />
+      <DiscardPile position={DISCARD_POS} count={discardCount ?? discard.length} top={discard.filter(c => !hiddenDiscardIds.includes(c.id)).slice(-1)[0] ?? null} />
       {table.map((tc, i) => (
         <FlyingCard key={tc.seq} tc={tc} index={i} total={table.length} seat={seats[tc.from]} reduced={reduced} duration={flyMs} label={`${names[tc.from]} ${tc.note}`.trim()} showLabel={table.length <= 4 || i >= table.length - 3} />
       ))}

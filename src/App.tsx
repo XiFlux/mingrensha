@@ -13,6 +13,7 @@ import type { FormalMode, PracticeRole } from './game/modes';
 
 // 对局界面含 three.js 场景，体积最大：按需加载，主菜单与图鉴不必等它下载
 const GameScreen = lazy(() => import('./ui/GameScreen').then((m) => ({ default: m.GameScreen })));
+const OnlineScreen = lazy(() => import('./ui/OnlineScreen').then(m => ({ default: m.OnlineScreen })));
 
 function usePrefersReduced() {
   const [v, setV] = useState(() => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -26,13 +27,14 @@ function usePrefersReduced() {
   return v;
 }
 
-type Screen = { name: 'menu' } | { name: 'profile'; uid?: string } | { name: 'friends' } | { name: 'codex' } | { name: 'cards' } | { name: 'pick'; seed: number } | { name:'modePick';mode:'team4'|'landlord3';seed:number;practice:PracticeRole } | { name: 'game'; config: GameConfig; key: number };
+type Screen = { name: 'menu' } | { name:'online';code?:string } | { name: 'profile'; uid?: string } | { name: 'friends' } | { name: 'codex' } | { name: 'cards' } | { name: 'pick'; seed: number } | { name:'modePick';mode:'team4'|'landlord3';seed:number;practice:PracticeRole } | { name: 'game'; config: GameConfig; key: number };
 
 const newSeed = () => Math.floor(Math.random() * 1e6);
 
 /** 地址栏 ?mode=demo6 / ?mode=identity5&seed=… 可直接进入对局（截图与测试用） */
 function initialScreen(): Screen {
   const q = new URLSearchParams(location.search);
+  if(q.get('view')==='online'||/^[1-9][0-9]{5}$/.test(q.get('room')??''))return {name:'online',code:q.get('room')??undefined};
   const player = q.get('player');
   if (player && /^[1-9][0-9]{7}$/.test(player)) return { name: 'profile', uid: player };
   if (q.get('view') === 'profile') return { name: 'profile' };
@@ -67,7 +69,8 @@ export default function App() {
   const selectMode=(mode:FormalMode)=>{setHallMode(mode);try{localStorage.setItem('mrs.mode',mode);}catch{/* 隐私模式沿用本次选择 */}};
 
   useEffect(() => { const onPop = () => setScreen(initialScreen()); window.addEventListener('popstate', onPop); return () => window.removeEventListener('popstate', onPop); }, []);
-  const toMenu = () => { if (screen.name === 'profile' || screen.name === 'friends') history.pushState(null, '', location.pathname); setScreen({ name: 'menu' }); };
+  const toMenu = () => { history.pushState(null, '', location.pathname); setScreen({ name: 'menu' }); };
+  const toOnline = () => {history.pushState(null,'','?view=online');setScreen({name:'online'});};
   const toProfile = (uid?: string) => { history.pushState(null, '', uid ? `?player=${encodeURIComponent(uid)}` : '?view=profile'); setScreen({ name: 'profile', uid }); };
   const toFriends = () => { history.pushState(null, '', '?view=friends'); setScreen({ name: 'friends' }); };
   const restart = (cfg: GameConfig) => {
@@ -81,7 +84,8 @@ export default function App() {
     <div className={`app ${reduced ? 'reduced' : ''}`}>
       <Backdrop />
       <InitialSetup />
-      {screen.name === 'menu' && <MenuScreen mode={hallMode} onMode={selectMode} practice={practice} onPractice={setPractice} reduced={reduced} setReducedPref={setReducedPref} onCodex={() => setScreen({ name: 'codex' })} onCards={() => setScreen({ name: 'cards' })} onFriends={toFriends} onProfile={() => toProfile()} onPick={(m) => (m === 'demo6' ? setScreen({ name: 'game', config: DEMO6_CONFIG, key: Date.now() }) : m === 'tutorial' ? setScreen({ name: 'game', config: TUTORIAL_CONFIG, key: Date.now() }) : m==='identity5'?setScreen({ name: 'pick', seed: newSeed() }):setScreen({name:'modePick',mode:m,seed:newSeed(),practice}))} />}
+      {screen.name === 'menu' && <MenuScreen mode={hallMode} onMode={selectMode} practice={practice} onPractice={setPractice} reduced={reduced} setReducedPref={setReducedPref} onCodex={() => setScreen({ name: 'codex' })} onCards={() => setScreen({ name: 'cards' })} onFriends={toFriends} onProfile={() => toProfile()} onPick={(m) => (m === 'demo6' ? setScreen({ name: 'game', config: DEMO6_CONFIG, key: Date.now() }) : m === 'tutorial' ? setScreen({ name: 'game', config: TUTORIAL_CONFIG, key: Date.now() }) : m==='identity5'?toOnline():setScreen({name:'modePick',mode:m,seed:newSeed(),practice}))} />}
+      {screen.name === 'online' && <Suspense fallback={<div className="screen-loading">连接牌局中…</div>}><OnlineScreen initialCode={screen.code} reduced={reduced} onBack={toMenu}/></Suspense>}
       {(screen.name === 'profile' || screen.name === 'friends') && <PlayerScreen view={screen.name} uid={screen.name === 'profile' ? screen.uid : undefined} onBack={toMenu} onProfile={toProfile} onFriends={toFriends} />}
       {screen.name === 'codex' && <CodexScreen onBack={toMenu} onTry={(ally, charId) => setScreen({ name: 'game', config: charId === 'wangjw' ? WANGJW_DEMO_CONFIG : charId === 'shinji' ? SHINJI_DEMO_CONFIG : charId === 'luxun' ? LUXUN_DEMO_CONFIG : charId === 'zhangxl' ? ZHANGXL_DEMO_CONFIG : charId === 'wangyq' ? WANGYQ_DEMO_CONFIG : charId === 'lanping' ? LANPING_DEMO_CONFIG : charId === 'daili' ? DAILI_DEMO_CONFIG : charId === 'songml' ? ally ? SONG_OTHER_CONFIG : SONG_DEMO_CONFIG : ally ? JIANG_ALLY_CONFIG : JIANG_DEMO_CONFIG, key: Date.now() })} />}
       {screen.name === 'cards' && <CardGallery onBack={toMenu} />}

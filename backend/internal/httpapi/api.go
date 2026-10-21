@@ -19,6 +19,7 @@ import (
 
 	"mingrensha/backend/internal/auth"
 	"mingrensha/backend/internal/config"
+	"mingrensha/backend/internal/online"
 	"mingrensha/backend/internal/store"
 )
 
@@ -46,6 +47,7 @@ type API struct {
 	passwordSlots chan struct{}
 	uploadSlots   chan struct{}
 	draining      atomic.Bool
+	Rooms         *online.Service
 }
 
 func New(s *store.Store, c config.Config, log *slog.Logger) (*API, error) {
@@ -53,7 +55,7 @@ func New(s *store.Store, c config.Config, log *slog.Logger) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &API{Store: s, Config: c, Log: log, dummyHash: dummy, buckets: make(map[string]bucket), passwordSlots: make(chan struct{}, 4), uploadSlots: make(chan struct{}, 2)}, nil
+	return &API{Store: s, Config: c, Log: log, dummyHash: dummy, buckets: make(map[string]bucket), passwordSlots: make(chan struct{}, 4), uploadSlots: make(chan struct{}, 2), Rooms: online.New(s, c.MaxRooms, c.MaxConnections, log)}, nil
 }
 
 func (a *API) Handler() http.Handler {
@@ -67,7 +69,7 @@ func (a *API) Handler() http.Handler {
 			problem(w, 503, "NOT_READY", "服务正在停止")
 			return
 		}
-		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=5 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql','005_player_social.sql'))").Scan(&initialized); err != nil || !initialized {
+		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=6 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql','005_player_social.sql','006_online_rooms.sql'))").Scan(&initialized); err != nil || !initialized {
 			problem(w, 503, "NOT_READY", "数据库或初始卡牌目录尚未就绪")
 			return
 		}
@@ -85,17 +87,20 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/catalog/current", a.catalog)
 	a.contentRoutes(mux)
 	a.socialRoutes(mux)
+	a.roomRoutes(mux)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { problem(w, 404, "NOT_FOUND", "接口不存在") })
 	return a.requestLog(a.middleware(mux))
 }
 
-func (a *API) Drain() { a.draining.Store(true) }
+func (a *API) Drain() { a.draining.Store(true); a.Rooms.Close() }
 
 func (a *API) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
-		defer cancel()
-		r = r.WithContext(ctx)
+		if !strings.HasSuffix(r.URL.Path, "/events") {
+			ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+			defer cancel()
+			r = r.WithContext(ctx)
+		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
 		defer func() {
@@ -148,7 +153,8 @@ func (a *API) session(next http.Handler, admin bool) http.Handler {
 			problem(w, 403, "CSRF_DENIED", "操作凭据已失效，请刷新后重试")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, principal{u, cookie.Value})))
+		ctx := online.AuthenticatedContext(r.Context(), u.ID, auth.TokenHash(cookie.Value))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, principalKey{}, principal{u, cookie.Value})))
 	})
 }
 
@@ -342,6 +348,7 @@ func (a *API) logout(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, err)
 		return
 	}
+	a.Rooms.Revoke(identity(r).user.ID, identity(r).token)
 	a.cookie(w, "", -1, time.Unix(1, 0))
 	write(w, 200, map[string]bool{"ok": true})
 }
@@ -379,6 +386,7 @@ func (a *API) password(w http.ResponseWriter, r *http.Request) {
 		a.internal(w, err)
 		return
 	}
+	a.Rooms.Revoke(p.user.ID, "")
 	a.cookie(w, "", -1, time.Unix(1, 0))
 	write(w, 200, map[string]bool{"ok": true})
 }
@@ -448,6 +456,9 @@ func (a *API) updateUser(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		a.internal(w, err)
 	default:
+		if u.Status == "banned" {
+			a.Rooms.Revoke(u.ID, "")
+		}
 		write(w, 200, map[string]any{"user": u})
 	}
 }

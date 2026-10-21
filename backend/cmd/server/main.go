@@ -137,6 +137,11 @@ func run() error {
 		return err
 	}
 	srv := &http.Server{Addr: c.Addr, Handler: a.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 * 1024}
+	if err = a.Rooms.Initialize(ctx); err != nil {
+		return err
+	}
+	realtimeDone := make(chan struct{})
+	go func() { defer close(realtimeDone); a.Rooms.Run(ctx) }()
 	workersDone := make(chan struct{})
 	go func() {
 		defer close(workersDone)
@@ -173,6 +178,11 @@ func run() error {
 		case <-workersDone:
 		case <-time.After(time.Second):
 			log.Warn("worker shutdown timed out")
+		}
+		select {
+		case <-realtimeDone:
+		case <-time.After(time.Second):
+			log.Warn("room worker shutdown timed out")
 		}
 		log.Info("HTTP server stopped")
 		return err

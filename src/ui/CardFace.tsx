@@ -33,20 +33,22 @@ export const ART_ZOOM: Record<CardKind, number> = {
 /** 牌面右下角的朱印：基本 / 锦囊 / 装备 */
 export const SEAL_TEXT: Record<string, string> = { 基本牌: '基本', 锦囊牌: '锦囊', 装备牌: '装备' };
 
+export type CardAppearance = { name:string;type:string;artwork:{path:string;zoom:number;focus:string} };
 interface Props {
   card: Card;
+  appearance?: CardAppearance;
 }
 
 /** 卡牌正面：宣纸底、水墨化开的剪影插画、毛笔牌名、朱印 */
-export const CardFace = memo(function CardFace({ card }: Props) {
-  const def = CARD_DEFS[card.kind];
+export const CardFace = memo(function CardFace({ card, appearance }: Props) {
+  const def = appearance ? {...CARD_DEFS[card.kind],name:appearance.name,type:appearance.type} : CARD_DEFS[card.kind];
   const red = isRed(card.suit);
   const long = def.name.length > 2;
   const eq = def.equip;
   return (
     <div className={`card-face kind-${card.kind}`} aria-label={`${SUIT_NAME[card.suit]}${RANK_TEXT[card.rank]} ${def.name}`}>
       <div className="card-art">
-        <img src={CARD_ART[card.kind]} alt="" draggable={false} style={{ transform: `scale(${ART_ZOOM[card.kind]})` }} />
+        <img src={appearance?.artwork.path ?? CARD_ART[card.kind]} alt="" draggable={false} style={{ transform: `scale(${appearance?.artwork.zoom ?? ART_ZOOM[card.kind]})`,...(appearance?{objectPosition:appearance.artwork.focus}:{}) }} />
       </div>
       <div className="card-inner" />
       <div className={`card-index ${red ? 'red' : ''}`}>

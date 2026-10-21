@@ -1,6 +1,6 @@
 # 当前已实现的 HTTP v1 契约
 
-账号类型见 account.ts，玩家名片与好友类型见 social.ts。管理端直接引用这些类型；后端响应通过真实 PostgreSQL 集成测试验证。实时房间与游戏命令协议尚待规则迁移阶段实现。
+账号类型见 account.ts，玩家名片与好友类型见 social.ts。联网个人视图、指令和回执见room.ts；后端通过真实PostgreSQL集成测试验证。v0.1.4.2只支持五人身份基础规则，完整边界见[联网说明](../deploy/baota/ONLINE.md)。
 
 除图片上传使用 multipart/form-data，其余写请求使用 application/json。浏览器使用同站 HttpOnly 会话 Cookie；登录和 GET /me 返回 csrfToken，已登录写操作必须在 X-CSRF-Token 请求头中携带该值。跨站 Origin 被拒绝，接口不开放跨站 CORS。错误体统一为 `{ "error": { "code": "...", "message": "..." } }`。
 
@@ -17,7 +17,22 @@
 | PATCH /api/v1/admin/users/{id} | 唯一管理员及CSRF | nickname/status和reason；兼容未变更的role，变更角色或封禁管理员返回409；状态变化撤销目标玩家会话 |
 | GET /api/v1/catalog/current | 公开 | 返回带 id、schemaVersion 的初始目录，支持 ETag 条件读取 |
 | GET /health/live | 公开 | 进程存活 |
-| GET /health/ready | 公开 | 数据库、001—005迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
+| GET /health/ready | 公开 | 数据库、001—006迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
+
+## 联网房间（v0.1.4.2）
+
+所有路由要求有效会话；POST另需CSRF。房间号只是邀请定位符，不授予读取其他玩家私人状态的权限。自己的活动座位唯一。REST读取与SSE均返回同一个显式RoomView，客户端不接收完整Room快照。
+
+| 方法与路径 | 请求 / 响应 |
+| --- | --- |
+| GET /api/v1/rooms/current | code：当前活动房号，无房间时空字符串 |
+| POST /api/v1/rooms | commandId(UUID)：创建；相同ID重试恢复同一房间；返回RoomView |
+| GET /api/v1/rooms/{code}/preview | version、status，仅供加入时进行版本校验 |
+| GET /api/v1/rooms/{code} | 仅已占座玩家可读取自己的RoomView |
+| POST /api/v1/rooms/{code}/commands | RoomCommand；返回view、appliedVersion、duplicate |
+| GET /api/v1/rooms/{code}/events | SSE：view事件携带完整个人视图，10秒心跳，原生EventSource重连；同账号后连接替换旧流 |
+
+指令类型join/choose/ready/start/leave/play/respond/pass/discard/end。每条带commandId、expectedVersion、matchId；响应须带promptId。身份来源为服务端会话，不能提交actor或手牌对象。409 ROOM_STALE需刷新；401需重新登录；429需等待。网络结果不确定时重试原commandId和原参数，不能重新生成ID冒充同一次操作。terminated事件的replaced/unauthenticated原因用于停止旧页面重连；普通网络断开仍自动重连并取完整视图，不依赖Last-Event-ID补齐历史。
 
 ## 玩家与好友（v0.1.4）
 
