@@ -1,3 +1,4 @@
+import {currentGameHint} from './game-ui-helpers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -10,7 +11,7 @@ const report = [];
 const base = 'http://127.0.0.1:5180/';
 const settle = async page => {
   await page.evaluate(() => document.fonts.ready);
-  await page.locator('.health-gun').first().waitFor();
+  await page.locator('.hp-sun-slot').first().waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.seat img')].every(i => i.complete && i.naturalWidth > 0));
   await page.waitForTimeout(500);
 };
@@ -24,29 +25,27 @@ const layout = page => page.evaluate(() => {
   }
   const health = [...document.querySelectorAll('.seat-slot .health-rail')].map(el => {
     const r = el.getBoundingClientRect(), frame = el.closest('.seat').querySelector('.seat-frame').getBoundingClientRect();
-    return { rightOfFrame: r.left >= frame.right + 3, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, count: el.children.length, text: el.textContent.trim() };
+    return { rightOfFrame: r.left >= frame.right - 1, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, count: el.querySelectorAll('.hp-sun-slot').length, text: el.querySelector('.hp-count').textContent.trim() };
   });
   const smallButtons = [...document.querySelectorAll('.btn-row button,.seat-role-button')].filter(el => el.getBoundingClientRect().height < 44).length;
   const nestedButtons = document.querySelectorAll('button button').length;
   const details = [...document.querySelectorAll('.seat')].map(el => {
     const frame = el.querySelector('.seat-frame'), f = frame.getBoundingClientRect();
-    const handStyle = getComputedStyle(el.querySelector('.seat-hand'));
-    const plate = el.querySelector('.seat-plate').getBoundingClientRect();
+
     const name = el.querySelector('.seat-name').getBoundingClientRect();
     const role = el.querySelector('.seat-role-button,.seat-role-static');
     const badge = role?.getBoundingClientRect();
-    const hand = el.querySelector('.seat-hand').getBoundingClientRect();
+    const hand = el.querySelector('.hand-chip').getBoundingClientRect();
     const skills = el.querySelector('.seat-skills')?.getBoundingClientRect();
-    const h = el.querySelector('.health-rail').getBoundingClientRect();
-    const equip = [...el.querySelectorAll('.seat-equips li')].map(x => x.getBoundingClientRect());
+    const equip = [...el.querySelectorAll('.equip-grid .eq-cell')].map(x => x.getBoundingClientRect());
     return {
       framed: parseFloat(getComputedStyle(frame).borderLeftWidth) > 0,
-      bareHandCount: handStyle.borderTopWidth === '0px' && handStyle.backgroundColor === 'rgba(0, 0, 0, 0)' && handStyle.boxShadow === 'none',
-      fourEquipSlots: equip.length === 4 && equip.every(r => r.left >= plate.left && r.right <= plate.right + 1 && r.top >= plate.top && r.bottom <= plate.bottom + 1),
-      nameAboveEquipment: name.bottom <= plate.top + 1,
-      outsideBadge: !badge || badge.x < f.x && badge.y < f.y && badge.width >= 90 && badge.height >= 44 && badge.x >= 0 && badge.y >= 0 && badge.right <= innerWidth && !(badge.left < hand.right && hand.left < badge.right && badge.top < hand.bottom && hand.top < badge.bottom),
+      handCount: /^\d+$/.test(el.querySelector('.hand-chip').textContent.trim()),
+      equipment: [0,2,4].includes(equip.length) && equip.every(r=>r.left>=f.left&&r.right<=f.right+1&&r.top>=f.top&&r.bottom<=f.bottom+1),
+      nameInsideFrame: name.left>=f.left&&name.right<=f.right+1&&name.bottom<=f.bottom+1,
+      outsideBadge: !badge || badge.height >= 44 && badge.x >= 0 && badge.y >= 0 && badge.right <= innerWidth && !(badge.left < hand.right && hand.left < badge.right && badge.top < hand.bottom && hand.top < badge.bottom),
       badgeAspect: !role || getComputedStyle(role.querySelector('img')).objectFit === 'contain',
-      sideSkills: !skills || skills.left > f.right && skills.top >= h.bottom + 3 && skills.bottom <= innerHeight,
+      skillStamps: !skills || skills.left>=f.left && skills.right<=f.right+1 && skills.top>=f.top && skills.bottom<=f.bottom+1,
     };
   });
   return { outside, overlaps, health, smallButtons, nestedButtons, details };
@@ -56,10 +55,10 @@ const checkLayout = data => {
   assert.deepEqual(data.overlaps, []);
   assert.equal(data.smallButtons, 0);
   assert.equal(data.nestedButtons, 0);
-  assert.ok(data.health.every(h => h.rightOfFrame && h.inside && h.text === '' && h.count >= 4));
+  assert.ok(data.health.every(h => h.rightOfFrame && h.inside && /^\d+\/\d+$/.test(h.text) && h.count >= 4));
   assert.ok(data.details.every(d => Object.values(d).every(Boolean)), JSON.stringify(data.details));
 };
-const phaseAndHand = async page => ({ phase: await page.locator('.tb-phase').innerText(), hand: await page.locator('.seat-hand').allTextContents(), selected: await page.locator('.seat.is-targeted').count() });
+const phaseAndHand = async page => ({ phase: await page.locator('.tb-phase').innerText(), hand: await page.locator('.hand-chip').allTextContents(), selected: await page.locator('.seat.is-targeted').count() });
 
 try {
   for (const [width, height] of sizes) {
@@ -69,10 +68,10 @@ try {
     await settle(page);
     const initial = await layout(page); checkLayout(initial);
     assert.equal(await page.locator('.seat-slot').count(), 6);
-    assert.equal(await page.locator('.seat .health-gun.full').count(), 24);
+    assert.equal(await page.locator('.seat .hp-sun-slot.full').count(), 24);
     assert.equal(await page.locator('.seat-hp,.hp-num').count(), 0);
     assert.deepEqual(await page.locator('.slot-self .seat-skill').allTextContents(), ['联谋', '毁堤']);
-    assert.equal(await page.locator('.seat:not(.seat-self) .seat-skill').count(), 0);
+    assert.equal(await page.locator('.seat-slot:not(.slot-self) .seat-skill').count(), 0);
     await page.screenshot({ path: `${out}/${width}x${height}-1-initial.png` });
     await page.locator('.hand-card', { has: page.locator('.kind-sha') }).first().press('Enter');
     await page.locator('[data-pid="2"] .seat-target').click();
@@ -80,21 +79,20 @@ try {
     await page.screenshot({ path: `${out}/${width}x${height}-2-target.png` });
     await page.getByRole('button', { name: '出牌', exact: true }).click();
     await page.waitForTimeout(1800);
-    assert.ok(await page.locator('.health-gun.empty').count() > 0);
+    assert.ok(await page.locator('.hp-sun-slot.empty').count() > 0);
     const resolved = await layout(page); checkLayout(resolved);
     await page.screenshot({ path: `${out}/${width}x${height}-3-resolved.png` });
-    await page.locator('.hand-card', { has: page.locator('.kind-sniper') }).press('Enter');
-    await page.getByRole('button', { name: '出牌', exact: true }).click();
-    await page.locator('.slot-self .seat-equips .eq-weapon.eq-filled').waitFor();
-    assert.equal(await page.locator('.slot-self .seat-equips .eq-weapon span').innerText(), '狙击枪');
-    assert.equal(await page.locator('.slot-self .seat-equips .eq-empty').count(), 3);
+    // Equipment layout uses the existing local fixture; the opening Jiang hand is not guaranteed a sniper.
+    await page.goto(`${base}?mode=jiang&equipdemo=1`);
+    await settle(page);
+    assert.ok(await page.locator('.equip-grid .eq-cell:not(.eq-empty)').count()>0);
     checkLayout(await layout(page));
     await page.screenshot({ path: `${out}/${width}x${height}-equipment.png` });
 
     await page.goto(`${base}?mode=jiang&seat=ally`);
     await page.getByRole('button', { name: '助摸一张 · 获得盟', exact: true }).waitFor();
     await settle(page);
-    assert.equal(await page.locator('[data-pid="1"] .health-gun.full').count(), 5);
+    assert.equal(await page.locator('[data-pid="1"] .hp-sun-slot.full').count(), 5);
     assert.equal(await page.locator('.seat-role-static').count(), 2);
     assert.equal(await page.locator('.seat-role-button').count(), 3);
     const allyLayout = await layout(page); checkLayout(allyLayout);
@@ -130,12 +128,12 @@ try {
     else await page.getByRole('button', { name: '移除目标', exact: true }).click();
     await page.locator('.seat.is-targetable .seat-target').first().click();
     const targetState = await phaseAndHand(page);
-    const hint = await page.locator('.hint').innerText();
+    const hint = await currentGameHint(page);
     assert.equal(targetState.selected, 1);
     await role.click();
     await page.getByRole('button', { name: '猜测为叛徒', exact: true }).click();
     assert.deepEqual(await phaseAndHand(page), targetState);
-    assert.equal(await page.locator('.hint').innerText(), hint);
+    assert.equal(await currentGameHint(page), hint);
     assert.ok(await page.getByRole('button', { name: '确认调整', exact: true }).isEnabled());
     await role.click();
     await page.keyboard.press('Escape');

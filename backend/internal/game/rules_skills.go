@@ -502,9 +502,12 @@ func (r *Room) decideRules(c Command, now time.Time) error {
 		}
 		clear()
 		r.takeOwned(actor, id)
-		r.Deck = append([]Card{card}, r.Deck...)
-		x.Count++
-		r.emit("put-deck", actor, nil, 1, nil, "wanzun")
+		// A temporary equipment instance cannot become a physical deck card.
+		if !card.Virtual {
+			r.Deck = append([]Card{card}, r.Deck...)
+			x.Count++
+			r.emit("put-deck", actor, nil, 1, nil, "wanzun")
+		}
 		r.prepend(x)
 	case "ciyou":
 		if pass {

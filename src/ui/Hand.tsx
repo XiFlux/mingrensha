@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { Card } from '../game/types';
 import type { Usability } from '../game/reducer';
 import { CardFace, type CardAppearance } from './CardFace';
+import {useGameNotices} from './GameNotices';
 
 interface Props {
   cards: Card[];
@@ -23,6 +24,7 @@ interface Props {
 
 /** 弧形手牌：根据可用宽度重算间距，张数增加时收紧重叠而不溢出 */
 export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden }: Props) {
+  const {notify}=useGameNotices();
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 900, cw: 132 });
 
@@ -74,7 +76,7 @@ export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, 
             type="button"
             className={`hand-card ${interactive ? '' : 'is-inert'} ${sel ? 'selected' : ''} ${u.ok ? 'usable' : 'unusable'} ${mode === 'discard' ? 'discard-mode' : ''} ${c.virtual ? 'is-virtual' : ''} ${c.ink ? 'is-ink' : ''}`}
             style={{ left: start + i * step, ['--rot' as string]: `${angle}deg`, ['--arc' as string]: `${lift}px`, ['--push-delay' as string]: '0ms', zIndex: sel && mode === 'play' ? 50 : i + 1 }}
-            onClick={() => interactive && onSelect(c.id)}
+            onClick={() => {if(interactive){if(!u.ok)notify(u.reason,{key:'hint'});onSelect(c.id);}}}
             // 不可操作时仍保持可聚焦、可悬停，以便查阅卡牌详情
             aria-disabled={!interactive}
             data-arriving={arriving?.has(c.id) || undefined}
@@ -97,7 +99,6 @@ export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, 
               )}
               <div className="card-back2d" aria-hidden />
             </div>
-            {!u.ok && interactive && <span className="card-reason">{u.reason}</span>}
             {c.virtual && <span className="virtual-tag" title="虚拟牌：鲁迅【活笔】生成，无距离与次数限制，回合结束时清除">虚</span>}
             {sel && mode === 'discard' && <span className="discard-tag">弃</span>}
           </button>

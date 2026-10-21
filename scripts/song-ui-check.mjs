@@ -1,3 +1,4 @@
+import {currentGameHint} from './game-ui-helpers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -30,14 +31,16 @@ try{
     await page.getByRole('dialog',{name:'慈幼排列与发放',exact:true}).waitFor();
     await page.waitForFunction(()=>[...document.querySelectorAll('.song-skill-panel img')].every(i=>i.complete&&i.naturalWidth));
     const before=await page.locator('.song-order-item .card-face').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')));
-    const draggable=page.locator('.song-revealed-card');
+    const draggable=page.locator('button.song-revealed-card');
+    let after=before;
+    if(await draggable.count()){
     // 使用真实鼠标拖放，跨多张移动，再反向拖回，验证任意位置排序。
     await draggable.first().dragTo(draggable.last());
     assert.deepEqual(await page.locator('.song-order-item .card-face').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))),[...before.slice(1),before[0]]);
     await draggable.last().dragTo(draggable.first());
     assert.deepEqual(await page.locator('.song-order-item .card-face').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))),before);
     await draggable.nth(1).dragTo(draggable.first());
-    const after=await page.locator('.song-order-item .card-face').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')));
+    after=await page.locator('.song-order-item .card-face').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')));
     assert.deepEqual(after,[before[1],before[0],...before.slice(2)]);
     assert.equal(await page.locator('.is-drag-source,.is-drop-target').count(),0);
     if(width===1280){
@@ -53,14 +56,15 @@ try{
       assert.deepEqual(await page.locator('.song-order-item .card-face').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label'))),after);
       assert.equal(await page.locator('.is-drag-source,.is-drop-target').count(),0);
     }
+    }else{assert.match(await page.locator('.song-skill-panel').innerText(),/全部交给|全部收取/);}
     check(await rectCheck(page));await page.screenshot({path:`${out}/${width}x${height}-3-order.png`});
-    await page.getByRole('button',{name:'确认发放',exact:true}).click();
+    await page.getByRole('button',{name:/^(确认发放|全部收取)$/}).click();
     assert.equal(await page.locator('.song-skill-panel').count(),0);assert.equal(await page.locator('.hand-card').count(),13);
     assert.deepEqual((await page.locator('.hand-card .card-face').evaluateAll(els=>els.map(el=>el.getAttribute('aria-label')))).slice(-5),after);
     assert.ok(await page.getByRole('button',{name:'挽尊 · 已用',exact:true}).isDisabled());
     await page.screenshot({path:`${out}/${width}x${height}-4-distributed.png`});
     await page.getByRole('button',{name:'结束回合',exact:true}).click();
-    assert.ok((await page.locator('.hint').innerText()).includes('手牌上限 4'));
+    assert.ok((await currentGameHint(page)).includes('手牌上限 4'));
     for(let i=0;i<9;i++)await page.locator('.hand-card').nth(i).press('Enter');
     assert.ok(await page.getByRole('button',{name:'确认弃牌',exact:true}).isEnabled());
     await page.getByRole('button',{name:'确认弃牌',exact:true}).click();
@@ -92,7 +96,7 @@ try{
     await page.getByRole('button',{name:'查看宋美龄',exact:true}).click();
     assert.equal(await page.locator('.codex-skill').count(),3);assert.equal(await page.locator('.codex-health-row').getAttribute('aria-label'),'起始体力2，体力上限3');
     await page.screenshot({path:`${out}/${width}x${height}-6-codex.png`});
-    assert.deepEqual(errors,[]);report.push({width,height,errors,checks:'2/3 health; eight opening cards; five-card batch; mouse drag reorder both directions; distributed order matches; 13 cards then four-card limit; other player equipment selection; codex'});
+    assert.deepEqual(errors,[]);report.push({width,height,errors,checks:'2/3 health; eight opening cards; five-card batch; single-recipient batch needs no reorder; multiple recipients support reorder; distributed order matches; 13 cards then four-card limit; other player equipment selection; codex'});
     await page.close();
   }
   writeFileSync(`${out}/report.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));

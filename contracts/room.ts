@@ -4,6 +4,7 @@ export type SkillState={used:Record<string,boolean>|null;flags:Record<string,boo
 export type RoomDecision={id:string;kind:string;responder:number;source:number;target:number;deadline:number;options:string[]|null;cards?:OnlineCard[];top?:OnlineCard[];targets?:number[];count:number;required?:string;card?:OnlineCard;selectableCardIds?:string[]};
 export type RoomEvent={seq:number;kind:string;actor:number;targets?:number[];count?:number;card?:OnlineCard;skill?:string};
 export type RoomTableCard={card:OnlineCard;from:number;seq:number;note:string};
+export type CardPlayOption={ok:boolean;reason?:string;targets:number[];maxTargets:number};
 export type OnlineCharacter = {
     id: string;
     name: string;
@@ -84,6 +85,7 @@ export type RoomView = {
     eventSeq:number;
     table:RoomTableCard[]|null;
     phase:string;
+    playOptions?:Record<string,Record<string,CardPlayOption>>;
 };
 export type RoomCommand = {
     commandId: string;

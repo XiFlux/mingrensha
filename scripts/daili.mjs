@@ -1,3 +1,4 @@
+import {currentGameHint,lastGameLog} from './game-ui-helpers.mjs';
 // 戴笠【暗流】验收：开启暗流 → 任选一张牌 → 选两名目标 → 出牌，检查两人各掉 1 点体力
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -22,7 +23,7 @@ const targets = page.locator('.seat-target');
 await targets.nth(0).click();
 await targets.nth(2).click();
 await page.waitForTimeout(250);
-const hint = await page.locator('.hint').innerText();
+const hint = await currentGameHint(page);
 await page.screenshot({ path: `${OUT}/${W}x${H}-1-targets.png` });
 await page.getByRole('button', { name: '出牌' }).click();
 await page.waitForTimeout(450);
@@ -31,6 +32,6 @@ await page.waitForTimeout(1800);
 await page.screenshot({ path: `${OUT}/${W}x${H}-3-resolved.png` });
 const after = await hp();
 const again = await page.getByRole('button', { name: /暗流/ }).first().innerText();
-const log = await page.locator('.log-last').innerText();
+const log = await lastGameLog(page);
 console.log(JSON.stringify({ hint, before, after, again, log, errors }, null, 1));
 await browser.close();

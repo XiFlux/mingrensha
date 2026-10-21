@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+
 import type { RoomCommand, RoomView } from '../../contracts/room';
 const ROLES:Record<string,string>={commander:'司令',staff:'参谋',agent:'特工',rebel:'叛徒'};
 const GOALS:Record<string,string>={commander:'与参谋一同消灭叛徒和特工。',staff:'保护司令，协助消灭叛徒和特工。',agent:'先消灭其他人，最后单独击败司令。',rebel:'击败司令，叛徒阵营获胜。'};
-type Props={view:RoomView;connected:boolean;busy:boolean;notice:ReactNode;seconds:(deadline:number)=>number;
+type Props={view:RoomView;connected:boolean;busy:boolean;seconds:(deadline:number)=>number;
   onCommand:(kind:RoomCommand['kind'],extra?:Partial<RoomCommand>)=>void;onInvite:()=>void};
 
 function Heading({view,busy,onCommand,onInvite}:Props){
@@ -25,10 +25,10 @@ function Seats({view,seconds,choosing=false}:{view:RoomView;seconds:Props['secon
 
 /** Waiting contains readiness only; no identity or character controls exist here. */
 export function OnlineLobby(props:Props){
- const {view,connected,busy,notice,seconds,onCommand}=props,me=view.members.find(p=>p.seat===view.self);
+ const {view,connected,busy,seconds,onCommand}=props,me=view.members.find(p=>p.seat===view.self);
  return <section className="online-lobby"><Heading {...props}/><Steps/>
   <p>已入席 {view.members.length} / 5。请先准备，五名玩家在线且全部准备后进入身份分配与选角。</p>
-  <p className="online-rules">断线座位保留60秒；等待阶段无需选择角色。</p>{notice}
+  <p className="online-rules">断线座位保留60秒；等待阶段无需选择角色。</p>
   <Seats view={view} seconds={seconds}/>
   <div className="online-lobby-controls"><button className="btn btn-primary" disabled={!connected||busy} onClick={()=>onCommand('ready')}>{me?.ready?'取消准备':'准备'}</button><span>{view.members.filter(p=>p.ready).length} / 5 已准备</span></div>
   <p className="online-rules">{view.engine==='identity5-skills-v2'?'人物技能规则 · 锦囊与装备已开放':'基础规则 · 无人物技能 / 装备'} · 响应20秒 · 回合90秒</p>
@@ -37,9 +37,9 @@ export function OnlineLobby(props:Props){
 
 /** A separate stage starts only after the server accepts readiness from all five. */
 export function OnlineCharacterSelection(props:Props){
- const {view,connected,busy,notice,seconds,onCommand}=props,me=view.members.find(p=>p.seat===view.self);
+ const {view,connected,busy,seconds,onCommand}=props,me=view.members.find(p=>p.seat===view.self);
  return <section className="online-lobby online-selection"><Heading {...props}/><Steps choosing/>
-  <h2 className="online-selection-title">身份已定 · 选择名人</h2><p>选择一位名人并确认，五人在线且全部确认角色后自动进入游戏。</p>{notice}
+  <h2 className="online-selection-title">身份已定 · 选择名人</h2><p>选择一位名人并确认，五人在线且全部确认角色后自动进入游戏。</p>
   {me?.role&&<section className="online-my-identity" aria-label="我的身份"><span>你的身份</span><strong>{ROLES[me.role]}</strong><p>{GOALS[me.role]}</p><small>{me.role==='commander'?'司令身份公开；体力与上限各加一。':'只有你能看到自己的身份；司令公开，其余玩家身份隐藏。'}</small></section>}
   <Seats view={view} seconds={seconds} choosing/>
   <section className="online-character-pool" aria-label="选择角色"><h2>名人请柬</h2><div className="online-character-grid">{view.characters.map(ch=>{

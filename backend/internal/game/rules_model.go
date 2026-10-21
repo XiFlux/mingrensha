@@ -174,6 +174,7 @@ func (r *Room) projectRules(v *View, self int) {
 	v.Events = s.Events
 	v.EventSeq = s.Seq
 	v.Table = s.Table
+	v.PlayOptions = r.playOptions(self)
 	// Ink hides actual kind, suit and rank even from the card's owner. Stable opaque
 	// IDs permit choosing a gamble without revealing its contents through the API.
 	for i, c := range v.Hand {

@@ -1,3 +1,4 @@
+import {currentGameHint} from './game-ui-helpers.mjs';
 // 五人身份场验收：主菜单 → 选将 → 开局 → 自动打到结算，沿途截取关键状态
 // 用法：SIZE=1920x1080 SEED=12345 node scripts/identity.mjs
 import { chromium } from 'playwright';
@@ -71,7 +72,7 @@ for (; steps < MAX; steps++) {
     await page.getByRole('button', { name: /^确认(获得|弃置)$/ }).click();
   } else if (await visible(btn('响应'))) {
     seen.respond = true;
-    const hint = await page.locator('.hint').innerText();
+    const hint = await currentGameHint(page);
     if (!seen.trickAsk && /帮派火并|乱枪齐发|决斗/.test(hint)) {
       await page.screenshot({ path: `${OUT}/${tag}-6-trick.png` });
       seen.trickAsk = hint;

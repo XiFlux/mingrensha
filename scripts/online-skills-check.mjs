@@ -39,7 +39,7 @@ try{
      const v=await view(0),d=v.decision;if(!d)return;
      const actor=d.responder,page=pages[actor],own=await view(actor),kind=d.kind;prompts.add(kind);
      if(own.decision?.id!==d.id)continue;
-     try{await page.locator('.online-decision').waitFor();}catch(e){await page.screenshot({path:`${out}/decision-error.png`});console.error(JSON.stringify({kind,actor,errors,connection:await page.locator('.online-connection').innerText(),message:await page.locator('.online-message').allTextContents(),latest:(await view(actor)).decision}));throw e;}
+     try{await page.locator('.online-decision').waitFor();}catch(e){await page.screenshot({path:`${out}/decision-error.png`});console.error(JSON.stringify({kind,actor,errors,connection:await page.locator('.online-connection').innerText(),message:await page.locator('.game-notice').allTextContents(),latest:(await view(actor)).decision}));throw e;}
      if(kind==='offers'){await page.getByRole('button',{name:'同意结盟',exact:true}).click();}
      else if(kind==='guilu'){await page.getByLabel('归路体力',{exact:true}).fill('0');await page.getByRole('button',{name:'确认技能选择',exact:true}).click();}
      else if(kind==='fenggong'){await page.getByLabel('强化危安',{exact:true}).check();await page.getByLabel('失去戏骨，获得乱权',{exact:true}).check();await page.getByRole('button',{name:'确认技能选择',exact:true}).click();}

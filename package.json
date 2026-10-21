@@ -1,8 +1,8 @@
 {
   "name": "mingrensha",
   "private": true,
-  "version": "0.1.5-3",
-  "releaseVersion": "0.1.5.3",
+  "version": "0.1.5-4",
+  "releaseVersion": "0.1.5.4",
   "type": "module",
   "description": "名人杀 · 海上暗局：六人民国赌场卡牌对战原型",
   "scripts": {
@@ -39,6 +39,7 @@
     "check:modes-ui": "node scripts/modes-ui-check.mjs",
     "export:modes-paper": "esbuild scripts/export-modes-paper.ts --bundle --platform=node --format=esm --outfile=output/checks/export-modes-paper.mjs --log-level=warning && node output/checks/export-modes-paper.mjs",
     "build:release": "node scripts/build-release.mjs",
+    "check:game-notices": "node scripts/game-notices-check.mjs",
     "check:online-skills": "node scripts/online-skills-check.mjs"
   },
   "dependencies": {

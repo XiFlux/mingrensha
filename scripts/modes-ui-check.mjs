@@ -1,3 +1,4 @@
+import {currentGameHint} from './game-ui-helpers.mjs';
 import {chromium} from 'playwright';import assert from 'node:assert/strict';import{mkdirSync,writeFileSync}from'node:fs';
 const out='output/playwright/modes';mkdirSync(out,{recursive:true});const b=await chromium.launch({channel:'msedge'}),errors=[],checks=[];
 const p=await b.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});p.on('pageerror',e=>errors.push(e.message));
@@ -36,13 +37,13 @@ try{
   await p.setViewportSize({width:1366,height:768});await p.getByRole('button',{name:'设置',exact:true}).click();await p.getByText('对手快速行动',{exact:true}).click();await p.getByRole('button',{name:'关闭',exact:true}).click();
   await p.clock.install();
   let over=false;
-  for(let i=0;i<450;i++){if(i%50===0)console.log(mode,i,await p.locator('.hint').innerText());
+  for(let i=0;i<450;i++){if(i%50===0)console.log(mode,i,await currentGameHint(p));
    if(await p.locator('.result-panel').count()){over=true;break;}
    const choose=p.locator('.song-donate-card');
    if(await choose.count()){await choose.first().click();await p.getByRole('button',{name:'确认置底',exact:true}).click();}
    else if(await p.locator('.fenggong-panel').count()){await p.locator('.fenggong-option').nth(1).click();await p.locator('.fenggong-option').nth(2).click();await p.getByRole('button',{name:/确认觉醒/}).click();}
    else if(await p.locator('.hand-card.discard-mode').count()){
-    const hint=await p.locator('.hint').innerText();const match=hint.match(/请选择 (\d+) 张/);const n=match?Number(match[1]):0;
+    const hint=await currentGameHint(p);const match=hint.match(/请选择 (\d+) 张/);const n=match?Number(match[1]):0;
     const cards=p.locator('.hand-card.discard-mode');for(let j=0;j<n;j++)await cards.nth(j).click({force:true});
     const confirm=p.getByRole('button',{name:/确认弃牌/});if(await confirm.count()&&await confirm.isEnabled())await confirm.click();
    }else{
@@ -51,7 +52,7 @@ try{
    }
    await p.clock.runFor(600);await p.waitForTimeout(1);
   }
-  if(!over){await shot(mode+'-stalled');throw Error('实际页面对局未结束 '+mode+' '+await p.locator('.hint').innerText());}
+  if(!over){await shot(mode+'-stalled');throw Error('实际页面对局未结束 '+mode+' '+await currentGameHint(p));}
   await shot(mode+'-result');assert.match(await p.locator('.result-title').innerText(),mode==='team4'?/[甲乙]队获胜/:/[地主农民]+获胜/);
   await p.getByRole('button',{name:'同模式再来一局',exact:true}).click();await p.locator('.draft-seats').waitFor();checks.push({case:'real UI game to result and restart',mode});await p.clock.resume();
   await p.getByRole('button',{name:'返回主页',exact:true}).click();assert.equal(await p.getByRole('radio',{name:new RegExp(mode==='team4'?'双人协作':'斗地主')}).getAttribute('aria-checked'),'true');

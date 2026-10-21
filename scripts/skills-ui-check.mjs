@@ -1,3 +1,4 @@
+import {currentGameHint,lastGameLog} from './game-ui-helpers.mjs';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -117,7 +118,7 @@ try {
   }
   if (!seen.aftermath) {
     await page.screenshot({ path: `${out}/ally-failure.png` });
-    console.log(JSON.stringify({ seen, phase: await page.locator('.tb-phase').innerText(), hint: await page.locator('.hint').innerText(), result: await page.locator('.result-panel').count(), log: await page.locator('.log-last').innerText() }));
+    console.log(JSON.stringify({ seen, phase: await page.locator('.tb-phase').innerText(), hint: await currentGameHint(page), result: await page.locator('.result-panel').count(), log: await lastGameLog(page) }));
   }
   assert.deepEqual(seen, { offer: true, modify: true, flood: true, aftermath: true });
   assert.deepEqual(errors, []);

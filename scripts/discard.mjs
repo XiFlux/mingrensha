@@ -1,3 +1,4 @@
+import {currentGameHint,lastGameLog} from './game-ui-helpers.mjs';
 // 弃牌阶段验收：开局 6 张手牌、体力 4 → 结束回合须弃 2 张，由玩家选择
 import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
@@ -22,7 +23,7 @@ r.before = await selfCount();
 await page.getByRole('button', { name: '结束回合' }).click();
 await page.waitForTimeout(300);
 r.phase = await page.locator('.tb-phase').innerText();
-r.hint0 = await page.locator('.hint').innerText();
+r.hint0 = await currentGameHint(page);
 r.confirmDisabled0 = await confirm.isDisabled();
 await page.screenshot({ path: `${OUT}/${W}x${H}-8-discard.png` });
 
@@ -32,7 +33,7 @@ await cards.nth(1).click();
 await cards.nth(2).click(); // 已满 2 张，第三张不应被选中
 await page.waitForTimeout(250);
 r.selected = await page.locator('.hand-card.selected').count();
-r.hint2 = await page.locator('.hint').innerText();
+r.hint2 = await currentGameHint(page);
 r.confirmDisabled2 = await confirm.isDisabled();
 await page.screenshot({ path: `${OUT}/${W}x${H}-9-discard-picked.png` });
 
@@ -46,7 +47,7 @@ await confirm.click();
 await page.waitForTimeout(400);
 r.after = await selfCount();
 r.turnAfter = await page.locator('.tb-turn').innerText();
-r.lastLogs = await page.evaluate(() => document.querySelector('.log-last')?.textContent);
+r.lastLogs = await lastGameLog(page);
 await page.getByRole('button', { name: /战报/ }).click();
 await page.waitForTimeout(200);
 r.discardLog = await page.locator('.log-list li').filter({ hasText: '弃牌阶段弃置' }).first().innerText();

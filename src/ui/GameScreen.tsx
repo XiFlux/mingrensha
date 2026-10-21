@@ -1,3 +1,4 @@
+import {GameNotices,useGameHint,useGameNotices} from './GameNotices';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { CARD_DEFS, RANK_TEXT, SUIT_SYMBOL } from '../game/cards';
 import { ROLES } from '../game/roles';
@@ -99,7 +100,8 @@ interface Props {
   onMenu: () => void;
 }
 
-export function GameScreen({ config, reduced, setReducedPref, onRestart, onMenu }: Props) {
+export function GameScreen(props:Props){return <GameNotices><GameScreenBody {...props}/></GameNotices>;}
+function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: Props) {
   const [state, rawDispatch] = useReducer(reducer, config, createGame);
   useGameSfx(state);
   const cutin = useSkillCutin(state, reduced);
@@ -329,6 +331,10 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart, onMenu 
   const turnName = nameOf(state, state.turn);
   const identity = state.mode === 'identity5';
   const range = attackRange(state, HUMAN);
+  useGameHint([hint,hintSub,myTurn&&!selHidden&&sel&&(sel.kind==='nanman'||sel.kind==='wanjian')?'受影响角色：'+(aoeTargets(state,HUMAN,sel.kind).map(id=>nameOf(state,id)+(human.team&&state.players[id].team===human.team?'（队友）':'')).join('、')||'无')+'；按原牌目标条件依次结算':'',state.mode!=='demo6'&&choosingSha?'攻击范围 '+range:''].filter(Boolean).join('；'));
+  const {notify}=useGameNotices();
+  const lastLog=state.log[state.log.length-1];
+  useEffect(()=>{if(lastLog)notify(lastLog.text,{key:'activity'});},[lastLog,notify]);
   const shaUsable = !!sel && sel.kind === 'sha' && cardUsability(state, HUMAN, sel).ok;
 
   return (
@@ -468,12 +474,6 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart, onMenu 
         {/* 操作区 + 手牌 */}
         <div className="dock">
           <div className="actions">
-            <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
-              {hint}
-              {myTurn && !selHidden && sel && (sel.kind === 'nanman' || sel.kind === 'wanjian') && <span className="battle-affected">受影响角色：{aoeTargets(state,HUMAN,sel.kind).map(id=>`${nameOf(state,id)}${human.team&&state.players[id].team===human.team?'（队友）':''}`).join('、') || '无'}；按原牌目标条件依次结算</span>}
-              {state.mode !== 'demo6' && choosingSha && <span className="hint-sub">攻击范围 {range}</span>}
-              {hintSub && <span className="hint-detail">{hintSub}</span>}
-            </p>
             <div className="btn-row">
               {offering && <><button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'LIANMOU_OFFER', accept: true })}>助摸一张 · 获得盟</button><button type="button" className="btn btn-secondary" onClick={() => dispatch({ type: 'LIANMOU_OFFER', accept: false })}>不参与</button></>}
               {modifying && skill?.type === 'target' && <><button type="button" aria-pressed={skill.operation === 'add'} className="btn btn-secondary" disabled={!canAddTarget} title={canAddTarget ? undefined : '没有可增加的合法目标'} onClick={() => dispatch({ type: 'SKILL_MODE', operation: 'add' })}>增加目标</button><button type="button" aria-pressed={skill.operation === 'remove'} className="btn btn-secondary" disabled={!canRemoveTarget} title={canRemoveTarget ? undefined : '当前没有可移除的目标'} onClick={() => dispatch({ type: 'SKILL_MODE', operation: 'remove' })}>移除目标</button><button type="button" className="btn btn-primary" disabled={skill.candidate === null} title={skill.candidate === null ? '请先选择一名目标' : undefined} onClick={() => dispatch({ type: 'SKILL_CONFIRM' })}>确认调整</button><button type="button" className="btn btn-ghost" onClick={() => dispatch({ type: 'SKILL_PASS' })}>保持不变</button></>}
@@ -757,7 +757,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart, onMenu 
               <LogList state={state} />
             </div>
           )}
-          {!logOpen && state.log.length > 0 && <div className="log-last">{state.log[state.log.length - 1].text}</div>}
+
         </aside>
 
         {state.phase === 'over' && state.result && <ResultOverlay state={state} onRestart={onRestart} onMenu={onMenu} />}

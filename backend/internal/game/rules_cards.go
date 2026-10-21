@@ -8,7 +8,8 @@ import (
 func (r *Room) legalTargets(actor int, card Card, free bool) []int {
 	p := r.Members[actor]
 	out := []int{}
-	for t, q := range r.Members {
+	for _, t := range r.sequence(actor, true) {
+		q := r.Members[t]
 		if !q.Alive || r.blocked(actor, t, card.Kind) {
 			continue
 		}
@@ -54,43 +55,13 @@ func (r *Room) playCardRules(actor, owner int, c Command, forcedFree bool, now t
 		return invalid("手牌不存在")
 	}
 	real := r.Members[owner].Hand[i]
-	card := real
-	free := forcedFree || r.free(actor, card)
-	converted := r.has(actor, "guilu") && p.Skills.Converted < p.Skills.Lost
-	anliu := c.Skill == "anliu"
-	if anliu {
-		if !r.has(actor, "anliu") || p.Skills.Used["anliu"] {
-			return invalid("暗流本回合不可用")
-		}
-		card.Kind = "ansha"
-		free = true
-	} else if converted {
-		if c.Choice != "ansha" && c.Choice != "juedou" {
-			return invalid("归路期间请选择暗杀或决斗")
-		}
-		card.Kind = c.Choice
-		card.Converted = true
-		free = true
-	} else if real.Ink && !r.has(actor, "dafen") {
-		if !validKind(c.Choice) {
-			return invalid("请选择墨水牌尝试使用的牌名")
-		}
-		card.Kind = c.Choice
+	card, free, converted, anliu, err := r.declaredPlay(actor, real, c, forcedFree)
+	if err != nil {
+		return err
 	}
-	if card.Kind == "shan" {
-		return invalid("闪只能用于响应")
-	}
-	if card.Kind == "sha" && !free && p.Equips["weapon"].Kind != "tommy" {
-		limit := 1
-		if r.has(actor, "luanquan") {
-			limit++
-		}
-		if p.Skills.ShaCount >= limit {
-			return invalid("本回合杀次数已用完")
-		}
-	}
-	if card.Kind == "jiu" && !free && p.Skills.Used["jiu"] {
-		return invalid("本回合已使用酒")
+	option := r.cardPlayOption(actor, card, free)
+	if !option.OK {
+		return invalid(option.Reason)
 	}
 	targets := append([]int(nil), c.Targets...)
 	if len(targets) == 0 && (card.Kind == "sha" || card.Kind == "ansha" || card.Kind == "juedou" || card.Kind == "chai" || card.Kind == "shun") {
@@ -103,14 +74,7 @@ func (r *Room) playCardRules(actor, owner int, c Command, forcedFree bool, now t
 		targets = []int{actor}
 	}
 	if slot := equipSlot(card.Kind); slot == "" {
-		legal := r.legalTargets(actor, card, free)
-		maxTargets := 1
-		if card.Kind == "ansha" && r.has(actor, "anliu") {
-			maxTargets = 2
-		}
-		if card.Kind == "nanman" || card.Kind == "wanjian" {
-			maxTargets = 5
-		}
+		legal, maxTargets := option.Targets, option.MaxTargets
 		if len(targets) > maxTargets || ((card.Kind != "nanman" && card.Kind != "wanjian") && len(targets) == 0) {
 			return invalid("目标数量错误")
 		}
@@ -332,7 +296,7 @@ func (r *Room) applyDamageRules(x Step, now time.Time) {
 			r.mission(x.Target, "fail")
 		}
 		if p.HP <= 0 {
-			r.prepend(Step{Kind: "rescue", Source: x.Source, Target: x.Target, Targets: r.sequence(x.Target, true)})
+			r.prepend(Step{Kind: "rescue", Source: x.Source, Target: x.Target, Targets: r.sequence(r.Turn, true)})
 		}
 	}
 }
@@ -348,7 +312,7 @@ func (r *Room) loseRules(seat, amount, source int) {
 			r.mission(seat, "fail")
 		}
 		if p.HP <= 0 {
-			r.prepend(Step{Kind: "rescue", Source: source, Target: seat, Targets: r.sequence(seat, true)})
+			r.prepend(Step{Kind: "rescue", Source: source, Target: seat, Targets: r.sequence(r.Turn, true)})
 		}
 	}
 }

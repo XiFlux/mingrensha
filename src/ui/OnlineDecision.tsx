@@ -2,6 +2,7 @@ import {useState} from 'react';
 import type{OnlineCard,RoomCommand,RoomView}from'../../contracts/room';
 import{CARD_DEFS,SUIT_SYMBOL,RANK_TEXT}from'../game/cards';
 import{CardFace}from'./CardFace';
+import{useGameHint}from'./GameNotices';
 const TITLES:Record<string,string>={response:'响应来牌',save:'濒死救援',offers:'联谋 · 是否结盟',targets:'联谋 · 调整目标',guilu:'归路 · 失去体力',fenggong:'逢共 · 选择两项强化',chongyan:'冲淹 · 保留各区域一张牌',qibi:'起笔 · 选择观看目标','qibi-pool':'起笔 · 调整牌堆与污染',huomo:'活墨 · 选择观看目标','huomo-pool':'活墨 · 使用一张墨水牌',wanzun:'挽尊 · 将一张牌置于牌堆底',ciyou:'慈幼 · 选择牌堆一端','ciyou-order':'慈幼 · 排列并分配',take:'选择目标区域中的牌','weian-take':'危安 · 弃置来源一张牌',shouxi:'受袭 · 是否判定',jianswap:'受袭 · 是否用一张奸替换判定',jianbonus:'暗杀 · 是否移去目标一张奸',fudi:'附敌 · 交牌与限制','kaige-check':'慨歌 · 跟随出牌'};
 export const onlineCardLabel=(c:OnlineCard)=>c.hidden?'未知牌':`${SUIT_SYMBOL[c.suit]}${RANK_TEXT[c.rank]??''} ${CARD_DEFS[c.kind].name}${c.virtual?'（虚）':''}${c.ink?'（墨）':''}`;
 export function OnlineDecision({view,busy,connected,onCommand}:{view:RoomView;busy:boolean;connected:boolean;onCommand:(kind:RoomCommand['kind'],extra?:Partial<RoomCommand>)=>void}){
@@ -16,6 +17,7 @@ export function OnlineDecision({view,busy,connected,onCommand}:{view:RoomView;bu
  const canPick=(c:OnlineCard)=>!responding||(d.selectableCardIds?d.selectableCardIds.includes(c.id):!!c.hidden||c.kind===d.required||(d.kind==='save'&&d.target===view.self&&c.kind==='jiu'));
  const selectedAllowed=!!picked[0]&&pool.some(c=>c.id===picked[0]&&canPick(c));
  const requiredName=CARD_DEFS[(d.required??'tao') as OnlineCard['kind']]?.name;
+ useGameHint(responding?(!pool.some(canPick)?`没有可用的【${requiredName}】响应牌；可发动可用技能，或放弃响应。`:'选择符合要求的响应牌；墨水牌可以尝试响应。'):'请完成【'+(TITLES[d.kind]??d.kind)+'】选择','decision');
  const multiple=d.kind==='qibi-pool'||d.kind==='chongyan';
  const targets=d.kind==='targets'||d.kind==='huomo-pool'?view.members.filter(p=>p.alive).map(p=>p.seat):d.targets??[];
  const needsTarget=['qibi','huomo','fudi','targets','huomo-pool'].includes(d.kind);
@@ -28,7 +30,7 @@ export function OnlineDecision({view,busy,connected,onCommand}:{view:RoomView;bu
   <h3>{TITLES[d.kind]??d.kind}</h3>
   {d.card&&<p>当前牌：{onlineCardLabel(d.card)}{d.kind==='targets'?` · 原目标：${d.targets?.map(t=>view.members.find(p=>p.seat===t)?.nickname).join('、')||'无'}`:''}</p>}
   {(d.kind==='response'||d.kind==='save')&&<p>需要【{CARD_DEFS[(d.required??'tao') as OnlineCard['kind']]?.name}】{d.kind==='save'?'，濒死角色体力必须恢复至1以上。':'，或放弃并承受结算。'}</p>}
-  {responding&&<p className="online-response-help">{!pool.some(canPick)?`没有可用的【${requiredName}】响应牌；可发动可用技能，或放弃响应。`:'只能选择符合要求的响应牌；墨水牌可以尝试响应。'}装备牌须在自己的出牌阶段装备。</p>}
+
   {d.kind==='guilu'&&<label>失去体力（0—{d.count}）<input aria-label="归路体力" type="number" min={0} max={d.count} value={number} onChange={e=>setNumber(Number(e.target.value))}/></label>}
   {d.kind==='fenggong'&&<fieldset><legend>选择两项</legend>{[['1','强化危安'],['2','失去戏骨，获得乱权'],['3','体力上限+1并回复1']].map(([id,label])=><label key={id}><input type="checkbox" checked={picks.includes(id)} onChange={()=>setPicks(p=>p.includes(id)?p.filter(x=>x!==id):p.length<2?[...p,id]:p)}/>{label}</label>)}</fieldset>}
   {d.kind==='targets'&&<label>调整方式<select aria-label="联谋调整方式" value={choice} onChange={e=>setChoice(e.target.value)}><option value="add">增加一个合法目标</option><option value="remove">移除一个原目标</option></select></label>}

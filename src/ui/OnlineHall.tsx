@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CreateRoomOptions, RoomListing } from '../../contracts/room';
 import { listRooms, roomPreview } from '../net/room';
+import {useGameNotices} from './GameNotices';
 
-export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, notice, onLogin, onJoin, onCreate, onResume }: {
-  signedIn:boolean;loaded:boolean;busy:boolean;initialCode?:string;resume:string;notice:ReactNode;
+export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, onLogin, onJoin, onCreate, onResume }: {
+  signedIn:boolean;loaded:boolean;busy:boolean;initialCode?:string;resume:string;
   onLogin:()=>void;onJoin:(code:string,password:string)=>Promise<boolean>;
   onCreate:(options:CreateRoomOptions)=>Promise<boolean>;onResume:()=>void;
 }) {
   const [rooms,setRooms]=useState<RoomListing[]>([]),[code,setCode]=useState(initialCode??'');
   const [password,setPassword]=useState(''),[isPublic,setPublic]=useState(true);
-  const [error,setError]=useState(''),[listingError,setListingError]=useState(''),[fetching,setFetching]=useState(false),[refresh,setRefresh]=useState(0);
+  const [listingError,setListingError]=useState(''),[fetching,setFetching]=useState(false),[refresh,setRefresh]=useState(0);
+  const {notify}=useGameNotices();
+  const setError=(text:string)=>{if(text)notify(text,{key:'feedback',error:true});};
+  useEffect(()=>{if(listingError)notify(listingError,{key:'listing',error:true});},[listingError,notify]);
   const [passwordRoom,setPasswordRoom]=useState(''),[joinPassword,setJoinPassword]=useState(''),[checking,setChecking]=useState(false);
   const dialog=useRef<HTMLElement>(null),pending=busy||checking;
   useEffect(()=>{
@@ -48,12 +52,10 @@ export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, notice
   };
   return <section className="online-hall">
     <div className="online-hall-intro"><span className="hall-label">身份场 · 五人</span><h1>在线联机</h1><p>寻找同桌，或将房间号分享给好友。</p></div>
-    {!passwordRoom&&notice}{error&&<p className="online-message" role="alert">{error}</p>}
     <div className="online-hall-columns">
       <section className="online-panel public-rooms" aria-label="公开房间列表">
         <div className="online-panel-heading"><h2>公开房间</h2><button className="btn btn-ghost" disabled={!signedIn||fetching} onClick={()=>setRefresh(v=>v+1)}>刷新列表</button></div>
         <p className="online-rules">每5秒更新 · 满员或进行中的房间暂不可加入</p>
-        {listingError&&<p role="alert" className="online-message">{listingError}</p>}
         {!signedIn?<p className="online-empty">登录后查看公开房间，与其他玩家一起入席。</p>:rooms.length===0?<p className="online-empty">{fetching?'正在寻找房间…':listingError?'暂时无法读取房间':'暂时没有公开房间，创建一间邀请好友吧。'}</p>:
           <ul className="online-room-list">{rooms.map(room=><li key={room.code}><button className="online-room-row" disabled={pending||room.status!=='waiting'||room.members>=5} onClick={()=>void inspect(room.code)} aria-label={`加入房间 ${room.code}${room.hasPassword?' 需要密码':''}`}>
             <span><strong>房间 {room.code}</strong><small>房主 · {room.host}</small></span><span><b>{room.members} / 5</b><small>{room.status==='waiting'?(room.members>=5?'准备 / 选角中':'等待入席'):room.status==='playing'?'对局中':'已结束'}{room.hasPassword?' · 密码房':''}</small></span><span aria-hidden>→</span>
@@ -70,6 +72,6 @@ export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, notice
     {passwordRoom&&<div className="hall-modal-scrim" onClick={()=>{if(!pending)setPasswordRoom('');}}><section className="hall-modal online-password-dialog" role="dialog" aria-modal="true" aria-label="输入房间密码" ref={dialog} onClick={e=>e.stopPropagation()} onKeyDown={e=>{
       if(e.key==='Escape'&&!pending)setPasswordRoom('');
       if(e.key==='Tab'){const items=dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled),button:not(:disabled)');if(!items?.length){e.preventDefault();return;}const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
-    }}><h2>房间 {passwordRoom}</h2><p>这间房间设有密码，请向房主获取。</p>{notice}<form onSubmit={e=>{e.preventDefault();void onJoin(passwordRoom,joinPassword).then(ok=>{if(ok){setJoinPassword('');setPasswordRoom('');}});}}><label>房间密码<input aria-label="加入房间密码" type="password" autoComplete="off" required maxLength={64} value={joinPassword} onChange={e=>setJoinPassword(e.target.value)}/></label><div className="online-buttons"><button className="btn btn-primary" disabled={pending}>确认加入</button><button type="button" className="btn btn-secondary" disabled={pending} onClick={()=>{setPasswordRoom('');setJoinPassword('');}}>取消</button></div></form></section></div>}
+    }}><h2>房间 {passwordRoom}</h2><p>这间房间设有密码，请向房主获取。</p><form onSubmit={e=>{e.preventDefault();void onJoin(passwordRoom,joinPassword).then(ok=>{if(ok){setJoinPassword('');setPasswordRoom('');}});}}><label>房间密码<input aria-label="加入房间密码" type="password" autoComplete="off" required maxLength={64} value={joinPassword} onChange={e=>setJoinPassword(e.target.value)}/></label><div className="online-buttons"><button className="btn btn-primary" disabled={pending}>确认加入</button><button type="button" className="btn btn-secondary" disabled={pending} onClick={()=>{setPasswordRoom('');setJoinPassword('');}}>取消</button></div></form></section></div>}
   </section>;
 }
