@@ -4,8 +4,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFi
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version;
-if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('Invalid release version');
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const version = pkg.releaseVersion ?? pkg.version;
+if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)) throw new Error('Invalid release version');
 const out = join(root, 'output/releases'); mkdirSync(out, { recursive: true });
 const logPath = join(out, `baota-build-${Date.now()}.log`); const logs = [];
 function run(command, args, options = {}) {
@@ -26,7 +27,7 @@ run(process.execPath, [join(root, 'scripts/check-static-build.mjs')]);
 const stage = join(out, `baota-stage-${Date.now()}`, label); mkdirSync(stage, { recursive: true });
 const releaseID = `v${version}-${commit.slice(0, 12)}`;
 const release = join(stage, 'releases', releaseID); mkdirSync(join(release, 'bin'), { recursive: true });
-const go = process.env.GO_BINARY || 'go';
+const go = process.env.GO_BIN || 'go';
 run(go, ['build', '-mod=readonly', '-trimpath', '-ldflags=-s -w', '-o', join(release, 'bin/mingrensha'), './cmd/server'], { cwd: join(root, 'backend'), env: { ...process.env, GOTOOLCHAIN: 'local', CGO_ENABLED: '0', GOOS: 'linux', GOARCH: 'amd64' } });
 const bytes = readFileSync(join(release, 'bin/mingrensha'));
 if (bytes.subarray(0, 4).toString('hex') !== '7f454c46' || bytes.readUInt16LE(18) !== 62) throw new Error('Invalid amd64 ELF');

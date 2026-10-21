@@ -44,7 +44,7 @@
 采用内置 image_gen 生成并保存到工程，不是 SVG；沿用原有 12 张实际人物立绘。
 
 - `public/assets/ui/deco-portrait-frame.png`：透明黄铜/胡桃木装饰艺术人物边框；图鉴缩略卡与详情肖像共用。
-- `public/assets/ui/codex-paper.png`：墨绿皮面、象牙白纸与黄铜细线的档案纸页。
+- `public/assets/ui/codex-paper.jpg`：墨绿皮面、象牙白纸与黄铜细线的档案纸页。
 
 ### 边框提示词
 

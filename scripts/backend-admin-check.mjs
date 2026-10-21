@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 
-const root = process.env.ADMIN_URL ?? 'http://localhost:5180';
-const credentials = JSON.parse(readFileSync(process.env.ADMIN_CREDENTIALS_FILE ?? '.tools/local-admin.json', 'utf8').replace(/^\uFEFF/, ''));
+if (!process.env.ADMIN_URL || !process.env.ADMIN_CREDENTIALS_FILE) throw new Error('Use an isolated local database and set ADMIN_URL and ADMIN_CREDENTIALS_FILE explicitly');
+const root = process.env.ADMIN_URL.replace(/\/$/, '');
+if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(root).hostname)) throw new Error('This check only runs against an explicit loopback test site');
+const credentials = JSON.parse(readFileSync(process.env.ADMIN_CREDENTIALS_FILE, 'utf8').replace(/^\uFEFF/, ''));
 const out = 'output/playwright/backend-admin';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge', headless: true });
@@ -14,9 +16,11 @@ try {
   owner.on('pageerror', error => errors.push(error.message));
   await owner.goto(`${root}/admin/`);
   await owner.getByRole('heading', { name: '登录管理室' }).waitFor();
-  const privateFile = await owner.request.get(`${root}/.tools/local-admin.json`);
-  assert.ok([403, 404].includes(privateFile.status()));
-  checks.push('local credentials are not served by Vite');
+  for (const path of ['/.env', '/data/initial-setup.key', '/backend/go.mod']) {
+    const privateFile = await owner.request.get(`${root}${path}`);
+    assert.ok([403, 404].includes(privateFile.status()));
+  }
+  checks.push('configuration, setup credentials and backend source are not publicly served');
   await owner.screenshot({ path: `${out}/login.png`, fullPage: true });
   await owner.getByLabel('用户名', { exact: true }).fill(credentials.username);
   await owner.getByLabel('密码', { exact: true }).fill(credentials.password);

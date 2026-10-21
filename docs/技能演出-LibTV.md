@@ -54,4 +54,4 @@
 
 技能运行截图：[逢共](../output/playwright/skill-fx/game-fenggong.png) · [毁堤](../output/playwright/skill-fx/game-huidi.png)。
 
-最终复查记录见 [review.md](../art-source/skill-fx/review.md)。复核撤回了将底层装饰线误判为浪层截边的意见；当前合成抽帧未确认遗留重大问题。独立审核未播放完整视频、未评估音频；成片为静音。
+最终复查记录见 本地美术归档中的 `skill-fx/review.md`（不随源码分发）。复核撤回了将底层装饰线误判为浪层截边的意见；当前合成抽帧未确认遗留重大问题。独立审核未播放完整视频、未评估音频；成片为静音。

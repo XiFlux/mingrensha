@@ -12,7 +12,7 @@ v0.1.4新增005迁移：随机唯一8位公开UID、新老账号补齐、玩家�
 
 在项目根目录先运行 `npm run export:backend` 生成目录与迁移对照数据。脚本只读取现有前端，不修改其定义。
 
-启动数据库后，按 backend/.env.example 设置环境变量。Go 不会自动读取 .env 文件。PowerShell 示例：
+先准备自己的PostgreSQL数据库，参考根目录.env.example设置环境变量。Go不会读取.env文件，也没有默认管理员或数据库密码。PowerShell示例：
 
 ```powershell
 $env:DATABASE_URL = 'postgres://用户名:URL编码后的密码@127.0.0.1:5432/数据库名?sslmode=disable'
@@ -32,9 +32,9 @@ go run ./cmd/server serve
 
 另开终端，在项目根目录运行 `npm run dev`，主站访问 `http://localhost:5180/`，管理端访问 `http://localhost:5180/admin/`。同一个Vite站点代理访问8080的API，无需跨域。首次访问填写服务器私有文件 `data/initial-setup.key` 的密钥并创建唯一管理员；也可在INITIAL_SETUP_TOKEN环境变量中指定32至128字节密钥。完成后不再弹出初始化。普通玩家从主站注册登录，后台只允许管理员使用；在「账号设置」改密会使管理员旧会话全部失效。
 
-此次开发机器的 Go 工具链位于项目忽略目录 `.tools/go/`。本机专用数据库、启动参数和随机生成的管理账号也只放在忽略目录。可用 `scripts/backend.ps1 -Local -Command serve` 启动这套本地环境，账号见 `.tools/local-admin.json`。其他机器按上面通用流程初始化，不依赖这些本机文件。
+可选PowerShell辅助脚本：先按上面示例设置环境，再从项目根目录运行 `./scripts/backend.ps1 -Command serve`（migrate、seed等子命令同理）。Go从GO_BIN或PATH选择，脚本不读取本地凭据文件、不自动启动数据库，也不注入开发环境默认值。APP_ROOT和UPLOAD_DIR应由调用者设置，数据库迁移与服务启动需要使用同一配置。
 
-仅需独立管理端时仍可运行 `npm run dev:admin`，并用 `scripts/backend.ps1 -Local -PublicOrigin http://localhost:5182` 启动匹配Origin的API。默认推荐上述5180同源入口。开发时更换API端口可给Vite设置DEV_API_ORIGIN，生产仍使用Nginx同源反代。
+仅需独立管理端时可运行 `npm run dev:admin`，并给后端显式设置PUBLIC_ORIGIN=http://localhost:5182。默认推荐上述5180同源入口。开发时更换API端口可给Vite设置DEV_API_ORIGIN，生产仍使用Nginx同源反代。
 
 ## 检查
 
@@ -48,7 +48,7 @@ go vet ./...
 
 未设置 TEST_DATABASE_URL 时，集成测试显示 SKIP，不能据此声称数据库验收通过。测试结束只删除自己创建的随机 schema，不清空用户已有表。
 
-项目根目录运行 `npm run build`、`npm run build:admin`、现有规则检查。浏览器验收：启动 API 和管理端、准备本地管理员凭据后运行 `node scripts/backend-admin-check.mjs`；可用 ADMIN_CREDENTIALS_FILE 指向独立凭据文件，输出不包含密码。
+项目根目录运行 `npm run build`、`npm run build:admin`、现有规则检查。浏览器验收只在独立本地测试库进行：显式设置ADMIN_URL（回环站点）和ADMIN_CREDENTIALS_FILE（私有测试凭据JSON）后运行 `node scripts/backend-admin-check.mjs`。缺失参数立即失败，不读取任何默认管理员。生产静态测试代理另要求STATIC_TEST_MODE=true、STATIC_API_ORIGIN、STATIC_UPLOAD_DIR；start.sh不调用这些开发工具。
 
 ## 当前模块
 

@@ -1,19 +1,21 @@
-node_modules
-dist
-output
-.playwright-cli
+# Dependencies and generated files
+node_modules/
+dist/
+output/
+.playwright-cli/
 
-# ����ԭͼ�鵵���淢��
-
-
-# Local tools, credentials and generated checks
+# Local tools, credentials and application data
 .tools/
 .env
 .env.*
 !.env.example
-backend/.env
-backend/.env.*
-!backend/.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.log
+*.dump
+*.pem
+*.key
 backend/bin/
 backend/coverage.out
 scripts/.*.cjs

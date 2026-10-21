@@ -18,8 +18,6 @@
 
 项目素材：`public/assets/ui/role-medallion-commander.png`
 
-生成原件：`C:/Users/Estour/.codex/generated_images/01a14f3b-1777-7350-94be-beb7c551d809/exec-ed3d8819-47df-4026-bbcb-f9943fa92dd0.png`
-
 最终提示词：
 
 ```text
@@ -29,8 +27,6 @@ Use case: stylized-concept. Asset type: finished circular identity medallion PNG
 ### 参谋
 
 项目素材：`public/assets/ui/role-medallion-staff.png`
-
-生成原件：`C:/Users/Estour/.codex/generated_images/01a14f3b-1777-7350-94be-beb7c551d809/exec-b8929361-0b8b-4325-9fb4-aa9ca85f3e15.png`
 
 最终提示词：
 
@@ -42,8 +38,6 @@ Use case: stylized-concept. Asset type: finished circular identity medallion PNG
 
 项目素材：`public/assets/ui/role-medallion-agent.png`
 
-生成原件：`C:/Users/Estour/.codex/generated_images/01a14f3b-1777-7350-94be-beb7c551d809/exec-2994432f-e24a-4def-a80b-5f0db08b39ac.png`
-
 最终提示词：
 
 ```text
@@ -54,8 +48,6 @@ Use case: stylized-concept. Asset type: finished circular identity medallion PNG
 
 项目素材：`public/assets/ui/role-medallion-rebel.png`
 
-生成原件：`C:/Users/Estour/.codex/generated_images/01a14f3b-1777-7350-94be-beb7c551d809/exec-6b5e484f-a5dc-4712-81e3-377428293c2c.png`
-
 最终提示词：
 
 ```text
@@ -65,8 +57,6 @@ Use case: stylized-concept. Asset type: finished circular identity medallion PNG
 ### ？
 
 项目素材：`public/assets/ui/role-medallion-hidden.png`
-
-生成原件：`C:/Users/Estour/.codex/generated_images/01a14f3b-1777-7350-94be-beb7c551d809/exec-f2cc6cc9-9ec8-47f8-85ec-338e38d15a26.png`
 
 最终提示词：
 

@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Force $archive | Out-Null
 $targets = @{
   'role-medallion-commander.png' = 192; 'role-medallion-staff.png' = 192; 'role-medallion-agent.png' = 192
   'role-medallion-rebel.png' = 192; 'role-medallion-hidden.png' = 192
-  'button-frame.png' = 512; 'deco-portrait-frame.png' = 720; 'codex-paper.png' = 1600
+  'button-frame.png' = 512; 'deco-portrait-frame.png' = 720
 }
 foreach ($name in $targets.Keys) {
   $src = Join-Path $ui $name

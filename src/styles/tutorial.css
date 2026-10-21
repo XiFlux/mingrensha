@@ -1,0 +1,32 @@
+/* ================= 新手教学提示卡 ================= */
+.tutorial-coach {
+  position: absolute;
+  z-index: 45;
+  left: 50%;
+  top: calc(var(--top-h) + 14px);
+  transform: translateX(-50%);
+  width: min(460px, 40vw);
+  padding: 14px 18px 12px;
+  color: var(--ink);
+  background: linear-gradient(180deg, #efe4cd, #e2d3b4);
+  border: 1px solid var(--brass);
+  border-left: 5px solid #8f453b;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.tutorial-coach.is-done { border-left-color: #2f5a46; }
+.tutorial-kicker { font: 600 12px var(--sans); color: #8f453b; letter-spacing: 0.15em; }
+.tutorial-coach h2 { margin: 2px 0 4px; font: 900 22px var(--serif); color: #253c30; letter-spacing: 0.15em; }
+.tutorial-coach p { margin: 0; font: 14px/1.7 var(--sans); color: #3e372c; }
+.tutorial-dots { display: flex; gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+.tutorial-dots li { width: 22px; height: 4px; background: rgba(62, 55, 44, 0.2); }
+.tutorial-dots li.on { background: #8f453b; }
+.tutorial-coach footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.tutorial-coach .btn { min-height: 40px; }
+.tutorial-coach .btn-ghost, .tutorial-coach .btn-secondary { color: #3e372c; background: #f4ead6; border: 1px solid #a99063; box-shadow: none; }
+.tutorial-coach .btn-ghost::before, .tutorial-coach .btn-secondary::before { display: none; }
+@media (max-height: 800px) {
+  .tutorial-coach { top: calc(var(--top-h) + 8px); padding: 10px 14px 10px; width: min(440px, 36vw); }
+  .tutorial-coach h2 { font-size: 19px; }
+  .tutorial-coach p { font-size: 13px; }
+}

@@ -3,14 +3,15 @@ import http from 'node:http';
 import { createReadStream, statSync } from 'node:fs';
 import { resolve, join, sep, extname } from 'node:path';
 if (process.env.STATIC_TEST_MODE !== 'true') throw new Error('This fixture requires explicit STATIC_TEST_MODE=true');
+if (!process.env.STATIC_UPLOAD_DIR || !process.env.STATIC_API_ORIGIN) throw new Error('Set STATIC_UPLOAD_DIR and STATIC_API_ORIGIN to the isolated test fixture explicitly');
 const web = resolve('dist');
-const uploads = resolve(process.env.STATIC_UPLOAD_DIR || '.tools/baota-ui/data/uploads/public');
-const backend = new URL(process.env.STATIC_API_ORIGIN || 'http://127.0.0.1:8083');
+const uploads = resolve(process.env.STATIC_UPLOAD_DIR);
+const backend = new URL(process.env.STATIC_API_ORIGIN);
 if (!['127.0.0.1', '[::1]'].includes(backend.hostname)) throw new Error('Test backend must be loopback');
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff': 'font/woff', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.wav': 'audio/wav' };
 const server = http.createServer((req, res) => {
   let path; try { path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname); } catch { res.writeHead(400).end(); return; }
-  if (path.split('/').some(p => p.startsWith('.'))) { res.writeHead(404).end(); return; }
+  if (path.split('/').some(p => p.startsWith('.')) || /^\/(?:backend|data|run|backups|releases)(?:\/|$)/.test(path)) { res.writeHead(404).end(); return; }
   if (path.startsWith('/api/') || path.startsWith('/health/')) {
     const headers = { ...req.headers, 'x-forwarded-for': process.env.STATIC_TEST_CLIENT_IP || req.socket.remoteAddress.replace(/^::ffff:/, ''), 'x-forwarded-proto': 'http' };
     const upstream = http.request(new URL(req.url, backend), { method: req.method, headers }, r => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });

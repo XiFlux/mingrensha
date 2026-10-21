@@ -14,7 +14,7 @@ import './styles/card.css';
 import './styles/screens.css';
 import './styles/codex.css';
 import './styles/card-gallery.css';
-import './styles/home.css';
+import './styles/tutorial.css';
 import './styles/skills.css';
 import './styles/combat-polish.css';
 import './styles/seat-v2.css';
