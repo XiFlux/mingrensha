@@ -13,6 +13,8 @@ for(let i=0;i<p.users.length;i++){
   const after=await response.json(),before=p.beforeRestart[i];
   for(const key of ['matchId','self','status','turn','deckCount','discardCount'])assert.deepEqual(after[key],before[key],`restart changed ${key}`);
   assert.deepEqual(after.hand,before.hand,'restart changed private hand');
+  assert.deepEqual(after.members.map(m=>({skills:m.skills,equips:m.equips})),before.members.map(m=>({skills:m.skills,equips:m.equips})),'restart changed skills or equipment');
+  assert.deepEqual(after.decision,before.decision,'restart changed skill continuation');
   assert.deepEqual(after.members.map(m=>({uid:m.uid,seat:m.seat,role:m.role,hp:m.hp,alive:m.alive})),before.members.map(m=>({uid:m.uid,seat:m.seat,role:m.role,hp:m.hp,alive:m.alive})));
  }finally{await context.dispose();}
 }

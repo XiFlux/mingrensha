@@ -1,4 +1,4 @@
-// Package game is the server-authoritative, transport-independent identity5-basic-v1 engine.
+// Package game contains the server-authoritative identity engines and private projections.
 package game
 
 import (
@@ -21,10 +21,14 @@ var ErrRule = errors.New("illegal game command")
 func invalid(message string) error { return fmt.Errorf("%w: %s", ErrRule, message) }
 
 type Card struct {
-	ID   string `json:"id"`
-	Kind string `json:"kind"`
-	Suit string `json:"suit"`
-	Rank int    `json:"rank"`
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Suit      string `json:"suit"`
+	Rank      int    `json:"rank"`
+	Virtual   bool   `json:"virtual,omitempty"`
+	Ink       bool   `json:"ink,omitempty"`
+	Hidden    bool   `json:"hidden,omitempty"`
+	Converted bool   `json:"converted,omitempty"`
 }
 type CardFace struct {
 	Name    string          `json:"name"`
@@ -32,28 +36,34 @@ type CardFace struct {
 	Artwork content.Artwork `json:"artwork"`
 }
 type Character struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Portrait string `json:"portrait"`
-	Focus    string `json:"focus"`
-	HP       int    `json:"hp"`
-	MaxHP    int    `json:"maxHp"`
+	ID               string                  `json:"id"`
+	Name             string                  `json:"name"`
+	Portrait         string                  `json:"portrait"`
+	Focus            string                  `json:"focus"`
+	HP               int                     `json:"hp"`
+	MaxHP            int                     `json:"maxHp"`
+	Skills           []content.Skill         `json:"skills,omitempty"`
+	Forms            map[string]content.Form `json:"forms,omitempty"`
+	AwakenedName     string                  `json:"awakenedName,omitempty"`
+	AwakenedPortrait string                  `json:"awakenedPortrait,omitempty"`
 }
 type Member struct {
-	UserID    string `json:"userId"`
-	UID       string `json:"uid"`
-	Nickname  string `json:"nickname"`
-	Seat      int    `json:"seat"`
-	CharID    string `json:"charId"`
-	Ready     bool   `json:"ready"`
-	Confirmed bool   `json:"confirmed"`
-	OfflineAt int64  `json:"offlineAt"`
-	Role      string `json:"role"`
-	HP        int    `json:"hp"`
-	MaxHP     int    `json:"maxHp"`
-	Alive     bool   `json:"alive"`
-	Hand      []Card `json:"hand"`
-	Departed  bool   `json:"departed"`
+	UserID    string          `json:"userId"`
+	UID       string          `json:"uid"`
+	Nickname  string          `json:"nickname"`
+	Seat      int             `json:"seat"`
+	CharID    string          `json:"charId"`
+	Ready     bool            `json:"ready"`
+	Confirmed bool            `json:"confirmed"`
+	OfflineAt int64           `json:"offlineAt"`
+	Role      string          `json:"role"`
+	HP        int             `json:"hp"`
+	MaxHP     int             `json:"maxHp"`
+	Alive     bool            `json:"alive"`
+	Hand      []Card          `json:"hand"`
+	Departed  bool            `json:"departed"`
+	Skills    SkillState      `json:"skills"`
+	Equips    map[string]Card `json:"equips,omitempty"`
 }
 type Prompt struct {
 	ID        string `json:"id"`
@@ -91,33 +101,42 @@ type Room struct {
 	Prompt          *Prompt             `json:"prompt"`
 	Result          string              `json:"result"`
 	Log             []string            `json:"log"`
+	Rules           *RulesState         `json:"rules,omitempty"`
 }
 type Command struct {
-	ID       string `json:"commandId"`
-	Version  int64  `json:"expectedVersion"`
-	MatchID  string `json:"matchId"`
-	Kind     string `json:"kind"`
-	CharID   string `json:"charId,omitempty"`
-	CardID   string `json:"cardId,omitempty"`
-	Target   int    `json:"target,omitempty"`
-	PromptID string `json:"promptId,omitempty"`
+	ID       string   `json:"commandId"`
+	Version  int64    `json:"expectedVersion"`
+	MatchID  string   `json:"matchId"`
+	Kind     string   `json:"kind"`
+	CharID   string   `json:"charId,omitempty"`
+	CardID   string   `json:"cardId,omitempty"`
+	Target   int      `json:"target,omitempty"`
+	PromptID string   `json:"promptId,omitempty"`
+	Skill    string   `json:"skill,omitempty"`
+	Choice   string   `json:"choice,omitempty"`
+	CardIDs  []string `json:"cardIds,omitempty"`
+	Targets  []int    `json:"targets,omitempty"`
+	Order    []string `json:"order,omitempty"`
+	Number   int      `json:"number,omitempty"`
 }
 
 // PublicMember deliberately has no internal account ID or other players' cards.
 type PublicMember struct {
-	UID            string `json:"uid"`
-	Nickname       string `json:"nickname"`
-	Seat           int    `json:"seat"`
-	CharID         string `json:"charId"`
-	Ready          bool   `json:"ready"`
-	Confirmed      bool   `json:"confirmed"`
-	Online         bool   `json:"online"`
-	ReconnectUntil int64  `json:"reconnectUntil"`
-	Role           string `json:"role,omitempty"`
-	HP             int    `json:"hp"`
-	MaxHP          int    `json:"maxHp"`
-	Alive          bool   `json:"alive"`
-	HandCount      int    `json:"handCount"`
+	UID            string          `json:"uid"`
+	Nickname       string          `json:"nickname"`
+	Seat           int             `json:"seat"`
+	CharID         string          `json:"charId"`
+	Ready          bool            `json:"ready"`
+	Confirmed      bool            `json:"confirmed"`
+	Online         bool            `json:"online"`
+	ReconnectUntil int64           `json:"reconnectUntil"`
+	Role           string          `json:"role,omitempty"`
+	HP             int             `json:"hp"`
+	MaxHP          int             `json:"maxHp"`
+	Alive          bool            `json:"alive"`
+	HandCount      int             `json:"handCount"`
+	Skills         SkillPublic     `json:"skills"`
+	Equips         map[string]Card `json:"equips,omitempty"`
 }
 type View struct {
 	Code         string              `json:"code"`
@@ -144,6 +163,11 @@ type View struct {
 	Result       string              `json:"result"`
 	Log          []string            `json:"log"`
 	ServerTime   int64               `json:"serverTime"`
+	Decision     *DecisionView       `json:"decision,omitempty"`
+	Events       []VisualEvent       `json:"events"`
+	EventSeq     int64               `json:"eventSeq"`
+	Table        []TablePlay         `json:"table"`
+	Phase        string              `json:"phase"`
 }
 
 func RandomID() string {
@@ -188,7 +212,7 @@ func New(id, code, catalogID string, doc content.Document, host Member, now time
 			if ch.InitialHP != nil {
 				hp = *ch.InitialHP
 			}
-			r.Characters = append(r.Characters, Character{ch.ID, ch.Name, ch.Portrait, ch.Focus, hp, ch.MaxHP})
+			r.Characters = append(r.Characters, Character{ID: ch.ID, Name: ch.Name, Portrait: ch.Portrait, Focus: ch.Focus, HP: hp, MaxHP: ch.MaxHP, Skills: ch.Skills, Forms: ch.Forms, AwakenedName: ch.AwakenedName, AwakenedPortrait: ch.AwakenedPortrait})
 		}
 	}
 	enabled := map[string]bool{}
@@ -234,16 +258,17 @@ func (r *Room) View(user string, now time.Time) View {
 		if p.OfflineAt != 0 {
 			until = p.OfflineAt + Grace.Milliseconds()
 		}
-		v.Members = append(v.Members, PublicMember{p.UID, p.Nickname, i, p.CharID, p.Ready, p.Confirmed, p.OfflineAt == 0, until, role, p.HP, p.MaxHP, p.Alive, len(p.Hand)})
+		v.Members = append(v.Members, PublicMember{UID: p.UID, Nickname: p.Nickname, Seat: i, CharID: p.CharID, Ready: p.Ready, Confirmed: p.Confirmed, Online: p.OfflineAt == 0, ReconnectUntil: until, Role: role, HP: p.HP, MaxHP: p.MaxHP, Alive: p.Alive, HandCount: r.realCount(i), Skills: r.skillPublic(i), Equips: p.Equips})
 	}
 	if self >= 0 {
 		v.Hand = append(v.Hand, r.Members[self].Hand...)
 	}
+	r.projectRules(&v, self)
 	return v
 }
 func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	r.normalizeRescue()
-	if r.Engine != Engine {
+	if !SupportedEngine(r.Engine) {
 		return invalid("房间规则版本不兼容")
 	}
 	if actor < 0 || actor >= 5 || r.Members[actor] == nil {
@@ -325,6 +350,9 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	}
 	if r.Status != "playing" || !p.Alive {
 		return invalid("当前无法操作")
+	}
+	if r.Engine == SkillsEngine {
+		return r.applyRules(actor, c, now)
 	}
 	if r.Prompt != nil {
 		q := r.Prompt
@@ -441,6 +469,9 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	return invalid("不支持的操作")
 }
 func (r *Room) start(now time.Time) error {
+	if r.Engine == SkillsEngine {
+		return r.startRules(now)
+	}
 	r.Status = "playing"
 	r.Deck = append([]Card(nil), r.Template...)
 	for i := range r.Deck {
@@ -551,6 +582,10 @@ func (r *Room) take(seat, index int) Card {
 	return c
 }
 func (r *Room) draw(seat, n int) {
+	if r.Engine == SkillsEngine {
+		r.drawRules(seat, n)
+		return
+	}
 	for range n {
 		if len(r.Deck) == 0 {
 			r.Deck = r.Discard
@@ -729,8 +764,13 @@ func (r *Room) die(victim, source int) {
 			r.draw(source, 3)
 		}
 		if killer.Role == "commander" && p.Role == "staff" {
-			r.Discard = append(r.Discard, killer.Hand...)
+			cards := killer.Hand
 			killer.Hand = []Card{}
+			if r.Engine == SkillsEngine {
+				r.dropRules(source, cards, false)
+			} else {
+				r.Discard = append(r.Discard, cards...)
+			}
 		}
 	}
 }
@@ -779,6 +819,9 @@ func (r *Room) Tick(now time.Time) bool {
 	}
 	if r.Status != "playing" {
 		return false
+	}
+	if r.Engine == SkillsEngine {
+		return r.tickRules(now)
 	}
 	r.normalizeRescue()
 	for i, p := range r.Members {

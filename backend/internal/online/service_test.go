@@ -379,10 +379,16 @@ func TestCompletedMatchResultCommittedOnceAndRetained(t *testing.T) {
 	}
 	var last game.Command
 	var actor store.User
-	for ack.View.Prompt != nil {
-		q := ack.View.Prompt
-		actor = users[q.Responder]
-		last = game.Command{ID: game.RandomID(), Kind: "pass", Version: ack.View.Version, MatchID: matchID, PromptID: q.ID}
+	for ack.View.Prompt != nil || ack.View.Decision != nil {
+		responder, promptID := 0, ""
+		if q := ack.View.Prompt; q != nil {
+			responder, promptID = q.Responder, q.ID
+		}
+		if q := ack.View.Decision; q != nil {
+			responder, promptID = q.Responder, q.ID
+		}
+		actor = users[responder]
+		last = game.Command{ID: game.RandomID(), Kind: "pass", Version: ack.View.Version, MatchID: matchID, PromptID: promptID}
 		ack, e = s.Execute(ctx, actor, v.Code, last)
 		if e != nil {
 			t.Fatal(e)

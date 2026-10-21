@@ -512,6 +512,7 @@ function CameraRig() {
 }
 
 export interface TableSceneProps {
+  animateAfter?:number;
   frameloop?: 'always' | 'demand';
   table: TableCard[];
   seats: Record<number, SeatPos>;
@@ -582,7 +583,12 @@ function TurnGlow({ seat, reduced }: { seat: SeatPos | null; reduced: boolean })
   );
 }
 
-export function TableScene({ table, seats, deckCount, discard, discardCount, hiddenDiscardIds = [], reduced, flyMs, names, discardFx, turnSeat, frameloop = 'always' }: TableSceneProps) {
+function AnimationFrames({eventKey}:{eventKey:string}){
+  const invalidate=useThree(state=>state.invalidate);
+  useEffect(()=>{let raf=0;const until=performance.now()+2600;const frame=()=>{invalidate();if(performance.now()<until)raf=requestAnimationFrame(frame);};raf=requestAnimationFrame(frame);return()=>cancelAnimationFrame(raf);},[eventKey,invalidate]);
+  return null;
+}
+export function TableScene({ table, seats, deckCount, discard, discardCount, hiddenDiscardIds = [], reduced, flyMs, names, discardFx, turnSeat, frameloop = 'always',animateAfter=-1 }: TableSceneProps) {
   return (
     <Canvas
       className="scene"
@@ -593,6 +599,7 @@ export function TableScene({ table, seats, deckCount, discard, discardCount, hid
       camera={{ fov: 38, near: 0.1, far: 120 }}
     >
       <CameraRig />
+      {frameloop==='demand'&&<AnimationFrames eventKey={`${table.map(c=>c.seq).join(',')}:${discardFx?.key??0}:${turnSeat}`}/>}
       <ambientLight intensity={0.32} color="#d9c7a6" />
       <hemisphereLight args={['#f1d9a8', '#1a120d', 0.35]} />
       <spotLight
@@ -620,7 +627,7 @@ export function TableScene({ table, seats, deckCount, discard, discardCount, hid
       <DeckProjector deckCount={deckCount} />
       <DiscardPile position={DISCARD_POS} count={discardCount ?? discard.length} top={discard.filter(c => !hiddenDiscardIds.includes(c.id)).slice(-1)[0] ?? null} />
       {table.map((tc, i) => (
-        <FlyingCard key={tc.seq} tc={tc} index={i} total={table.length} seat={seats[tc.from]} reduced={reduced} duration={flyMs} label={`${names[tc.from]} ${tc.note}`.trim()} showLabel={table.length <= 4 || i >= table.length - 3} />
+        <FlyingCard key={tc.seq} tc={tc} index={i} total={table.length} seat={seats[tc.from]} reduced={reduced||tc.seq<=animateAfter} duration={flyMs} label={`${names[tc.from]} ${tc.note}`.trim()} showLabel={table.length <= 4 || i >= table.length - 3} />
       ))}
       <DiscardFxLayer table={table} discardFx={discardFx} seats={seats} names={names} reduced={reduced} />
     </Canvas>

@@ -101,7 +101,12 @@ try{
   assert.equal(serialized.includes('userId'),false);assert.equal('deck' in views[i],false);
  }
  record('fifth character confirmation starts automatically, preserving assigned identities and character choices; hidden information stays private');
+ if(views[0].engine==='identity5-skills-v2'){
+  for(let seat=0;seat<5;seat++)await pages[0].locator(`[data-online-fx="draw"][data-source-seat="${seat}"]`).first().waitFor({state:'attached'});
+  assert.ok(await pages[0].locator('[data-online-fx="draw"]').evaluateAll(els=>els.every(e=>Number(e.dataset.fromX)>0&&Number(e.dataset.fromY)>0)),'draw animation started before the deck anchor was ready');
+ }
  const actor=views[0].turn;
+ for(const page of pages){const bounds=await page.getByRole('region',{name:'回合倒计时'}).boundingBox();assert.ok(bounds.x>800&&bounds.y<150,'countdown must be top-right');}
  await pages[actor].screenshot({path:`${output}/table-desktop.png`});
  const before=await view(actor,code);await pages[actor].reload({waitUntil:'domcontentloaded'});await pages[actor].locator('.online-playing').waitFor();await pages[actor].getByRole('status').filter({hasText:'已连接'}).waitFor();
  const after=await view(actor,code);assert.equal(after.matchId,before.matchId);assert.equal(after.self,before.self);assert.deepEqual(after.hand,before.hand);record('refresh reconnects to the same seat and restores the authoritative hand');
@@ -122,14 +127,29 @@ try{
    await pages[turn].locator(`[data-card="${sha.id}"]`).click();
    await pages[turn].getByRole('button',{name:`选择目标 ${own.members[victim].nickname}`,exact:true}).click();
    await pages[turn].getByRole('button',{name:'出牌',exact:true}).click();
+   if(own.engine==='identity5-skills-v2')await Promise.all(pages.map(async page=>{
+    const fx=page.locator(`[data-online-fx="aim"][data-source-seat="${turn}"][data-target-seat="${victim}"]`).last();await fx.waitFor({state:'attached'});
+    const endpoints=await fx.evaluate(el=>({x1:Number(el.dataset.fromX),y1:Number(el.dataset.fromY),x2:Number(el.dataset.toX),y2:Number(el.dataset.toY)}));
+    const from=await page.locator(`[data-online-seat="${turn}"] .online-seat`).boundingBox(),to=await page.locator(`[data-online-seat="${victim}"] .online-seat`).boundingBox();
+    assert.ok(Math.abs(endpoints.x1-from.x-from.width/2)<2&&Math.abs(endpoints.y1-from.y-from.height/2)<2,'wrong animation source');assert.ok(Math.abs(endpoints.x2-to.x-to.width/2)<2&&Math.abs(endpoints.y2-to.y-to.height/2)<2,'wrong animation destination');
+   }));
    await pages[victim].getByRole('button',{name:'放弃响应',exact:true}).waitFor();
-   const response=await view(victim,code);assert.equal(response.prompt.kind,'attack');assert.equal(response.prompt.responder,victim);const dodge=response.hand.find(c=>c.kind==='shan');
-   if(dodge){await pages[victim].locator(`[data-card="${dodge.id}"]`).click();await pages[victim].getByRole('button',{name:'响应',exact:true}).click();}
+   const response=await view(victim,code);assert.equal(response.decision?.kind??response.prompt?.kind,response.engine==='identity5-skills-v2'?'response':'attack');assert.equal((response.decision??response.prompt).responder,victim);const dodge=response.hand.find(c=>c.kind==='shan');
+   if(dodge){if(response.decision)await pages[victim].locator('.online-decision-cards>button').filter({hasText:'闪'}).first().click();else await pages[victim].locator(`[data-card="${dodge.id}"]`).click();await pages[victim].getByRole('button',{name:'响应',exact:true}).click();}
    else await pages[victim].getByRole('button',{name:'放弃响应',exact:true}).click();
    await pages[victim].getByRole('button',{name:'放弃响应',exact:true}).waitFor({state:'hidden'});attacked=true;
   }else{let next=own;while(next.hand.length>next.members[turn].hp){await command(turn,code,'discard',{cardId:next.hand[0].id});next=await view(turn,code);}await command(turn,code,'end');}
  }
  assert.ok(attacked,'could not exercise a real attack');record('a player attacks an adjacent seat and the target responds or gives up through validated server commands');
+ if(views[0].engine==='identity5-skills-v2'){
+  const master=await view(0,code),actor=master.turn,viewer=(actor+2)%5;
+  await contexts[viewer].setOffline(true);await pages[viewer].locator('.online-connection.is-reconnecting').waitFor();
+  let own=await view(actor,code);while(own.hand.length>own.members[actor].hp){await command(actor,code,'discard',{cardId:own.hand[0].id});own=await view(actor,code);}await command(actor,code,'end');
+  const advanced=await view(actor,code);await contexts[viewer].setOffline(false);await pages[viewer].locator('.online-connection.is-connected').waitFor();
+  await pages[viewer].waitForFunction(seq=>Number(document.querySelector('.online-screen')?.dataset.eventSeq)>=seq,advanced.eventSeq);
+  await pages[viewer].waitForTimeout(2800);assert.equal(await pages[viewer].locator('[data-online-fx]').count(),0,'reconnect replayed old animations');
+  record('all five seats show initial draw animations from the deck; reconnect receives current state without replaying missed actions');
+ }
  const cookie=(await contexts[0].cookies()).find(c=>c.name==='mrs_session');assert.equal(cookie.httpOnly,true);assert.equal(cookie.sameSite,'Strict');
  assert.equal(await pages[0].evaluate(()=>Object.keys(localStorage).some(k=>/token|session/i.test(k))),false);
  await pages[0].setViewportSize({width:960,height:720});await pages[0].screenshot({path:`${output}/table-small.png`});record('session stays in HttpOnly SameSite cookie; desktop and smaller table screenshots captured');

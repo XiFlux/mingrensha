@@ -83,3 +83,6 @@ relationship为self/none/outgoing/incoming/friends。request重复发送幂等�
 登录也返回connection。真实IP/协议仅在TCP对端命中TRUSTED_PROXIES时解析X-Forwarded-For/Proto；否则忽略转发头。request_id由可信代理提供或服务端生成，在响应X-Request-ID和JSON日志中关联。没有添加跨域CORS或把token存入localStorage。
 
 一次性密码重置、主动踢出会话独立接口尚未实现。实时房间接口见上文。
+
+
+v0.1.5.2：room.ts新增skills-v2引擎、个人技能decision、公开事件序号、桌面牌与装备/标记投影；skill/decide命令使用原commandId、expectedVersion、matchId和promptId验证。私密查看牌只发送给当前决策者；摸牌和暗置事件不带牌面/内部ID。旧basic-v1继续使用prompt，前端分支兼容。

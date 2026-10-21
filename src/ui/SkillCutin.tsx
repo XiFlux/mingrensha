@@ -52,7 +52,7 @@ const TEXT: Record<CutinKind, { name: string; tag: string; sub: (from: string, t
   fenggong: { name: '逢共', tag: '觉醒技', sub: (from, to) => `${from} · 更名“${to}”` },
   huidi: { name: '毁堤', tag: '限定技', sub: () => '下轮冲淹 · 再下轮余祸' },
   'chaocuo-success': { name: '朝措', tag: '任务成功', sub: () => '体力上限 −1 · 获得【慨歌】' },
-  'chaocuo-fail': { name: '朝措', tag: '任务失败', sub: () => '【归路】只剩后半段' },
+  'chaocuo-fail': { name: '朝措', tag: '任务失败', sub: () => '体力回复至1 · 失去【归路】' },
 };
 
 /** 使用 LibTV 原始素材制作的透明视频；未解码时接同源透明关键帧。 */

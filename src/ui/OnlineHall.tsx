@@ -66,7 +66,7 @@ export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, notice
         {!signedIn&&<button className="btn btn-ghost" disabled={!loaded} onClick={onLogin}>登录 / 注册</button>}
       </aside>
     </div>
-    <p className="online-rules">基础联网规则：杀、闪、桃、无中生有、决斗。五人全部准备后分配身份并进入选角，全员确认角色后自动开始。人物技能和装备尚未开放。</p>
+    <p className="online-rules">联网身份局：五人全部准备后分配身份并进入选角，全员确认后开局。已开放九组已定义人物技能、锦囊和装备；其余人物暂为无技能角色。</p>
     {passwordRoom&&<div className="hall-modal-scrim" onClick={()=>{if(!pending)setPasswordRoom('');}}><section className="hall-modal online-password-dialog" role="dialog" aria-modal="true" aria-label="输入房间密码" ref={dialog} onClick={e=>e.stopPropagation()} onKeyDown={e=>{
       if(e.key==='Escape'&&!pending)setPasswordRoom('');
       if(e.key==='Tab'){const items=dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled),button:not(:disabled)');if(!items?.length){e.preventDefault();return;}const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}

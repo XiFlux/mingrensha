@@ -164,6 +164,10 @@ func (a *API) roomCommand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	cmd := body.Command
+	if len(cmd.Skill) > 64 || len(cmd.Choice) > 64 || len(cmd.CardIDs) > 1000 || len(cmd.Order) > 1000 || len(cmd.Targets) > 5 || cmd.Number < 0 || cmd.Number > 1000 {
+		problem(w, 400, "INVALID_COMMAND", "技能指令参数过长或无效")
+		return
+	}
 	if !uuidPattern.MatchString(cmd.ID) || len(cmd.CardID) > 64 || len(cmd.CharID) > 64 || len(cmd.Kind) > 16 || len(cmd.PromptID) > 64 || len(cmd.MatchID) > 64 {
 		problem(w, 400, "INVALID_COMMAND", "指令格式错误")
 		return

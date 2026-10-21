@@ -1,4 +1,9 @@
-export type OnlineCard = { id:string;kind:'sha'|'shan'|'tao'|'wuzhong'|'juedou';suit:'spade'|'heart'|'club'|'diamond';rank:number };
+export type OnlineCard = { id:string;kind:'sha'|'shan'|'tao'|'jiu'|'wuzhong'|'juedou'|'ansha'|'nanman'|'wanjian'|'chai'|'shun'|'tommy'|'browning'|'mauser'|'sniper'|'vest'|'mirror'|'car'|'moto'|'shinjibag';suit:'spade'|'heart'|'club'|'diamond';rank:number;virtual?:boolean;ink?:boolean;hidden?:boolean;converted?:boolean };
+export type OnlineSkill={id:string;name:string;tag:string;text:string;derived?:boolean};
+export type SkillState={used:Record<string,boolean>|null;flags:Record<string,boolean>|null;turns:number;jianCount:number;fudi:{actor:number;type:string}[]|null;mission:string;lost:number;converted:number;dealt:number;hitStreak:number;missStreak:number};
+export type RoomDecision={id:string;kind:string;responder:number;source:number;target:number;deadline:number;options:string[]|null;cards?:OnlineCard[];top?:OnlineCard[];targets?:number[];count:number;required?:string;card?:OnlineCard};
+export type RoomEvent={seq:number;kind:string;actor:number;targets?:number[];count?:number;card?:OnlineCard;skill?:string};
+export type RoomTableCard={card:OnlineCard;from:number;seq:number;note:string};
 export type OnlineCharacter = {
     id: string;
     name: string;
@@ -6,6 +11,10 @@ export type OnlineCharacter = {
     focus: string;
     hp: number;
     maxHp: number;
+    skills?:OnlineSkill[];
+    forms?:Record<string,{name?:string;portrait:string}>;
+    awakenedName?:string;
+    awakenedPortrait?:string;
 };
 export type RoomMember = {
     uid: string;
@@ -21,6 +30,8 @@ export type RoomMember = {
     maxHp: number;
     alive: boolean;
     handCount: number;
+    skills:SkillState;
+    equips?:Record<string,OnlineCard>;
 };
 export type RoomPrompt = {
     id: string;
@@ -35,7 +46,7 @@ export type RoomPrompt = {
 /** Personal projection. Other hands, private roles, account IDs and deck order are absent. */
 export type RoomView = {
     code: string;
-    engine: 'identity5-basic-v1';
+    engine: 'identity5-basic-v1'|'identity5-skills-v2';
     catalogId: string;
     host: number;
     version: number;
@@ -66,16 +77,27 @@ export type RoomView = {
     result: string;
     log: string[];
     serverTime: number;
+    decision?:RoomDecision;
+    events:RoomEvent[]|null;
+    eventSeq:number;
+    table:RoomTableCard[]|null;
+    phase:string;
 };
 export type RoomCommand = {
     commandId: string;
     expectedVersion: number;
     matchId: string;
-    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end';
+    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide';
     charId?: string;
     cardId?: string;
     target?: number;
     promptId?: string;
+    skill?:string;
+    choice?:string;
+    cardIds?:string[];
+    targets?:number[];
+    order?:string[];
+    number?:number;
 };
 export type RoomAck = {
     view: RoomView;
