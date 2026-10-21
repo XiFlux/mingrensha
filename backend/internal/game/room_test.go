@@ -20,7 +20,7 @@ func fixture(t *testing.T) *Room {
 	}
 	r.Prepare()
 	for i, p := range r.Members {
-		p.CharID, p.Ready = r.Characters[i].ID, true
+		p.CharID, p.Ready, p.Confirmed = r.Characters[i].ID, true, true
 	}
 	if err = r.Apply(0, Command{Kind: "start"}, now); err != nil {
 		t.Fatal(err)

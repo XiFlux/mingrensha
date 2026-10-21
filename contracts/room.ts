@@ -13,6 +13,7 @@ export type RoomMember = {
     seat: number;
     charId: string;
     ready: boolean;
+    confirmed: boolean;
     online: boolean;
     reconnectUntil: number;
     role?: string;
@@ -70,7 +71,7 @@ export type RoomCommand = {
     commandId: string;
     expectedVersion: number;
     matchId: string;
-    kind: 'join' | 'choose' | 'ready' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end';
+    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end';
     charId?: string;
     cardId?: string;
     target?: number;

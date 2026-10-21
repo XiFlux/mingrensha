@@ -1,6 +1,6 @@
 # 当前已实现的 HTTP v1 契约
 
-账号类型见 account.ts，玩家名片与好友类型见 social.ts。联网个人视图、指令和回执见room.ts；后端通过真实PostgreSQL集成测试验证。v0.1.5只支持五人身份基础规则，完整边界见[联网说明](../deploy/baota/ONLINE.md)。
+账号类型见 account.ts，玩家名片与好友类型见 social.ts。联网个人视图、指令和回执见room.ts；后端通过真实PostgreSQL集成测试验证。v0.1.5.1只支持五人身份基础规则，完整边界见[联网说明](../deploy/baota/ONLINE.md)。
 
 除图片上传使用 multipart/form-data，其余写请求使用 application/json。浏览器使用同站 HttpOnly 会话 Cookie；登录和 GET /me 返回 csrfToken，已登录写操作必须在 X-CSRF-Token 请求头中携带该值。跨站 Origin 被拒绝，接口不开放跨站 CORS。错误体统一为 `{ "error": { "code": "...", "message": "..." } }`。
 
@@ -19,7 +19,7 @@
 | GET /health/live | 公开 | 进程存活 |
 | GET /health/ready | 公开 | 数据库、001—007迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
 
-## 联网房间（v0.1.5）
+## 联网房间（v0.1.5.1）
 
 所有路由要求有效会话；POST另需CSRF。房间号只是邀请定位符，不授予读取其他玩家私人状态的权限。自己的活动座位唯一。REST读取与SSE均返回同一个显式RoomView，客户端不接收完整Room快照。
 
@@ -33,9 +33,9 @@
 | POST /api/v1/rooms/{code}/commands | RoomCommand；join可额外带password（不属于持久化指令）；返回view、appliedVersion、duplicate |
 | GET /api/v1/rooms/{code}/events | SSE：view事件携带完整个人视图，10秒心跳，原生EventSource重连；同账号后连接替换旧流 |
 
-RoomView.preparation为gathering/choosing（旧进行中快照可为空）：等待五人、已分配身份并选角。到齐生成并固定matchId，角色唯一；只能选角后准备，全员在线且准备后自动开局。重新连接保留分配；等待阶段有人离开/超时会清空旧身份、选角和准备，下一批五人重新分配。
+RoomView.preparation为gathering/choosing（旧进行中快照可为空）。gathering只接受ready切换准备，人数不足五人也可准备，不分配身份、不接受choose/confirm；五人在线且全部准备后分配身份、生成matchId并转入choosing。choosing接受choose选择唯一角色、confirm确认该选择，修改选择会清除本人confirmed；不接受ready。所有玩家在线且confirmed=true后自动发牌，不因单纯选中角色而开局。Member.ready表示等待阶段已准备，confirmed表示选角已确认。重新连接保留分配；选角阶段有人离开/超时会清空旧身份、选角、准备与确认，返回等待室。旧版本等待快照在新程序启动时重置为新流程，进行中快照不改动。
 
-指令类型join/choose/ready/leave/play/respond/pass/discard/end；start仅保留兼容，仍须完整选角和全员准备，界面不再调用。每条带commandId、expectedVersion、matchId；响应须带promptId。身份来源为服务端会话，不能提交actor或手牌对象。403 ROOM_PASSWORD需重新输入房间密码；409 ROOM_STALE需刷新；401需重新登录；429需等待。网络结果不确定时重试原commandId和原参数，不能重新生成ID冒充同一次操作。terminated事件的replaced/unauthenticated原因用于停止旧页面重连；普通网络断开仍自动重连并取完整视图，不依赖Last-Event-ID补齐历史。
+指令类型join/ready/choose/confirm/leave/play/respond/pass/discard/end；start仅保留兼容，仍须全员在线并确认角色，界面不再调用。每条带commandId、expectedVersion、matchId；响应须带promptId。身份来源为服务端会话，不能提交actor或手牌对象。403 ROOM_PASSWORD需重新输入房间密码；409 ROOM_STALE需刷新；401需重新登录；429需等待。网络结果不确定时重试原commandId和原参数，不能重新生成ID冒充同一次操作。terminated事件的replaced/unauthenticated原因用于停止旧页面重连；浏览器报告离线时主动关闭旧流、恢复网络后新建流；普通网络断开仍自动重连并取完整视图，不依赖Last-Event-ID补齐历史。
 
 ## 玩家与好友（v0.1.4）
 

@@ -33,11 +33,19 @@ try {
   for (let i = 0; i < 9; i++) { await page.keyboard.press('Tab'); assert.equal(await page.evaluate(() => !!document.activeElement?.closest('dialog')), true); }
   await page.screenshot({ path: `${output}/login-desktop.png` });
   await page.keyboard.press('Escape');
+  assert.equal(await dialog().isVisible(), true);
+  await page.mouse.click(5, 5);
+  assert.equal(await dialog().isVisible(), true);
+  await dialog().getByRole('button',{name:'关闭账号窗口',exact:true}).click();
   await dialog().waitFor({ state: 'hidden' });
   assert.equal(await entry().evaluate(el => el === document.activeElement), true);
-  record('native modal focuses the form, contains keyboard focus and restores it on Escape');
+  record('native modal contains keyboard focus, ignores backdrop and Escape, and restores focus only after explicit close');
 
   await entry().click(); await page.getByRole('button', { name: '还没有账号？注册' }).click();
+  await dialog().getByLabel('用户名',{exact:true}).fill(username);
+  await page.mouse.click(5,5);await page.keyboard.press('Escape');
+  assert.equal(await dialog().isVisible(),true);
+  assert.equal(await dialog().getByLabel('用户名',{exact:true}).inputValue(),username);
   await dialog().getByLabel('用户名', { exact: true }).fill(username);
   await dialog().getByLabel('昵称', { exact: true }).fill(nickname);
   await dialog().getByLabel('密码', { exact: true }).fill(password);
@@ -96,7 +104,7 @@ try {
   await dialog().getByLabel('密码', { exact: true }).fill(password);
   await dialog().getByRole('button', { name: '登录', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: '账号服务暂时无法连接' }).waitFor();
-  await page.unroute('**/api/v1/auth/login'); await page.keyboard.press('Escape');
+  await page.unroute('**/api/v1/auth/login'); await dialog().getByRole('button',{name:'关闭账号窗口',exact:true}).click();
   record('closed registration and unavailable service responses remain readable and recoverable');
 
   await page.route('**/api/**', route => route.abort());

@@ -37,8 +37,9 @@ export function AccountDialog({ session, onSession, onDismiss, onProfile }: { se
   const registering = mode === 'register';
   useEffect(() => {
     const element = dialog.current;
+    const previous = document.activeElement;
     element?.showModal();
-    return () => { element?.close(); };
+    return () => { element?.close(); queueMicrotask(() => { if(previous instanceof HTMLElement && previous.isConnected)previous.focus(); }); };
   }, []);
   useEffect(() => { dialog.current?.querySelector<HTMLInputElement>('input')?.focus(); }, [mode, session]);
 
@@ -71,16 +72,12 @@ export function AccountDialog({ session, onSession, onDismiss, onProfile }: { se
     } finally { setBusy(false); }
   };
 
-  return <dialog ref={dialog} className="hall-modal hall-account-dialog" aria-modal="true" aria-labelledby={`${id}-title`} onClose={onDismiss} onKeyDown={event => {
+  return <dialog ref={dialog} className="hall-modal hall-account-dialog" aria-modal="true" aria-labelledby={`${id}-title`} onClose={onDismiss} onCancel={event => event.preventDefault()} onKeyDown={event => {
     if (event.key !== 'Tab') return;
     const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),a[href]')).filter(el => el.getClientRects().length > 0);
     const first = controls[0], last = controls[controls.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
-  }} onClick={event => {
-    if (event.target !== event.currentTarget) return;
-    const rect = event.currentTarget.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onDismiss();
   }}>
     <header className="hall-account-head"><div><span className="hall-account-eyebrow">名人杀 · 海上暗局</span><h2 id={`${id}-title`}>{session ? '我的账号' : registering ? '注册玩家账号' : '登录牌局'}</h2></div><button type="button" className="hall-account-close" aria-label="关闭账号窗口" onClick={onDismiss}>×</button></header>
     {error && <p className="hall-account-message is-error" role="alert">{error}</p>}

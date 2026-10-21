@@ -117,7 +117,7 @@ func TestRoomHTTPAuthorizationStreamingAndRevocation(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	command, _ := json.Marshal(game.Command{ID: game.RandomID(), Version: latest.Version, MatchID: latest.MatchID, Kind: "choose", CharID: latest.Characters[0].ID})
+	command, _ := json.Marshal(game.Command{ID: game.RandomID(), Version: latest.Version, MatchID: latest.MatchID, Kind: "ready"})
 	update := call("POST", path+"/commands", string(command), "", auth.CSRF(token), true)
 	if update.StatusCode != 200 {
 		t.Fatal("post-heartbeat command failed")

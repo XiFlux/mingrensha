@@ -18,7 +18,7 @@ try{
  for(let i=0;i<5;i++){
   const context=await browser.newContext({viewport:{width:1440,height:960}});contexts.push(context);
   const suffix=randomBytes(5).toString('hex'),password=randomBytes(24).toString('hex'),username=`room_${i}_${suffix}`;
-  const {user}=await data(await context.request.post(`${root}/api/v1/auth/register`,{data:{username,nickname:`联网牌友${i+1}`,password}}),201);users.push({...user,password});
+  const {user}=await data(await context.request.post(`${root}/api/v1/auth/register`,{data:{username,nickname:i===0?'联网牌友一二三四五六七八九十一二三四五六七八九十一二三四五六七八':`联网牌友${i+1}`,password}}),201);users.push({...user,password});
   sessions.push(await data(await context.request.post(`${root}/api/v1/auth/login`,{data:{username,password}})));
   const page=await context.newPage();page.setDefaultTimeout(45000);page.on('pageerror',e=>errors.push(e.message));pages.push(page);
  }
@@ -33,6 +33,27 @@ try{
  await pages[0].getByRole('heading',{name:/房间 [1-9][0-9]{5}/}).waitFor();
  const code=(await pages[0].getByRole('heading',{name:/房间 [1-9][0-9]{5}/}).innerText()).match(/[1-9][0-9]{5}/)[0];
  await pages[0].getByRole('status').filter({hasText:'已连接'}).waitFor();
+ assert.equal(await pages[0].getByRole('region',{name:'选择角色',exact:true}).count(),0);
+ assert.equal(await pages[0].locator('.online-character-option,select').count(),0);
+ await pages[0].getByRole('button',{name:'准备',exact:true}).click();await pages[0].getByRole('button',{name:'取消准备',exact:true}).waitFor();
+ await pages[0].getByRole('button',{name:'取消准备',exact:true}).click();await pages[0].getByRole('button',{name:'准备',exact:true}).waitFor();
+ for(const width of [1440,960,390]){
+  await pages[0].setViewportSize({width,height:960});
+  const nickname=pages[0].locator('.online-account-name'),status=pages[0].locator('.online-connection'),back=pages[0].locator('.online-back');
+  assert.equal(await nickname.innerText(),users[0].nickname);
+  const boxes=await Promise.all([nickname,status,back].map(el=>el.boundingBox()));
+  assert.ok(boxes.every(Boolean));
+  assert.ok(Math.abs(boxes[0].y+boxes[0].height/2-boxes[1].y-boxes[1].height/2)<2,'nickname and status misaligned');
+  assert.ok(Math.abs(boxes[1].y+boxes[1].height/2-boxes[2].y-boxes[2].height/2)<2,'status and back misaligned');
+  assert.ok(boxes[0].x+boxes[0].width<=boxes[1].x&&boxes[1].x+boxes[1].width<=boxes[2].x,'header overlaps');
+  assert.ok(await pages[0].evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'horizontal overflow');
+  await pages[0].screenshot({path:`${output}/waiting-header-${width}.png`,fullPage:true});
+ }
+ await pages[0].setViewportSize({width:1440,height:960});
+ await contexts[0].setOffline(true);await pages[0].locator('.online-connection').filter({hasText:'正在重连'}).waitFor();
+ assert.equal(await pages[0].locator('.online-account-name').innerText(),users[0].nickname);
+ await contexts[0].setOffline(false);await pages[0].locator('.online-connection').filter({hasText:'已连接'}).waitFor();
+ record('nickname, connection status and return action stay aligned at desktop and mobile widths; reconnect does not replace nickname');
  for(let i=1;i<5;i++){
   await pages[i].goto(`${root}/?room=${code}`,{waitUntil:'domcontentloaded'});
   if(i===1){await pages[i].getByRole('button',{name:`加入房间 ${code} 需要密码`,exact:true}).click();}
@@ -47,13 +68,27 @@ try{
   await pages[i].locator('.online-lobby').waitFor();await pages[i].getByRole('status').filter({hasText:'已连接'}).waitFor();
  }
  await pages[0].locator('.online-lobby-seat').filter({hasText:'联网牌友5'}).waitFor();
- const prepared=await Promise.all(users.map((_,i)=>view(i,code)));
- for(let i=0;i<5;i++){assert.equal(prepared[i].preparation,'choosing');assert.equal(prepared[i].status,'waiting');assert.equal(prepared[i].hand.length,0);assert.ok(prepared[i].members[i].role);for(const p of prepared[i].members)if(p.seat!==i)assert.ok(!p.role||p.role==='commander');}
- await pages[0].screenshot({path:`${output}/lobby-desktop.png`,fullPage:true});record('local AI and online choices work; protected public room joins through list or room code; wrong password leaves no seat; identities allocated privately before selection');
+ const waiting=await Promise.all(users.map((_,i)=>view(i,code)));
+ for(const v of waiting){assert.equal(v.preparation,'gathering');assert.equal(v.matchId,'');assert.ok(v.members.every(p=>!p.role&&!p.charId&&!p.confirmed));}
+ assert.equal(await pages[0].locator('.online-character-option,select').count(),0);
+ await pages[0].screenshot({path:`${output}/waiting-ready-desktop.png`,fullPage:true});
  for(let i=0;i<5;i++){
-  await pages[i].getByLabel('选择角色',{exact:true}).selectOption(prepared[i].characters[i].id);
   await pages[i].getByRole('button',{name:'准备',exact:true}).click();
   if(i<4)await pages[i].getByRole('button',{name:'取消准备',exact:true}).waitFor();
+ }
+ for(const page of pages)await page.locator('.online-selection').waitFor();
+ const prepared=await Promise.all(users.map((_,i)=>view(i,code)));
+ for(let i=0;i<5;i++){assert.equal(prepared[i].preparation,'choosing');assert.equal(prepared[i].status,'waiting');assert.equal(prepared[i].hand.length,0);assert.ok(prepared[i].members[i].role);for(const p of prepared[i].members)if(p.seat!==i)assert.ok(!p.role||p.role==='commander');}
+ await pages[0].screenshot({path:`${output}/lobby-desktop.png`,fullPage:true});record('waiting room contains only readiness; five online ready players enter a separate identity and character selection stage; password and privacy checks pass');
+ for(let i=0;i<5;i++){
+  await pages[i].getByRole('button',{name:`选择角色 ${prepared[i].characters[i].name}`,exact:true}).click();
+  await pages[i].getByRole('button',{name:`选择角色 ${prepared[i].characters[i].name}`,exact:true,pressed:true}).waitFor();
+  if(i===0){
+   await pages[i].reload({waitUntil:'domcontentloaded'});await pages[i].locator('.online-selection').waitFor();await pages[i].locator('.online-connection').filter({hasText:'已连接'}).waitFor();
+   const restored=await view(i,code);assert.equal(restored.members[i].charId,prepared[i].characters[i].id);assert.equal(restored.matchId,prepared[i].matchId);assert.equal(restored.members[i].role,prepared[i].members[i].role);
+  }
+  await pages[i].getByRole('button',{name:'确认选角',exact:true}).click();
+  if(i<4)await pages[i].getByRole('button',{name:'已确认，等待同桌',exact:true}).waitFor();
  }
  for(const page of pages)await page.locator('.online-playing').waitFor();
  const views=await Promise.all(users.map((_,i)=>view(i,code)));
@@ -65,7 +100,7 @@ try{
   const serialized=JSON.stringify(views[i]);for(let j=0;j<5;j++)if(j!==i)for(const card of views[j].hand)assert.equal(serialized.includes(card.id),false,'opponent hand leaked');
   assert.equal(serialized.includes('userId'),false);assert.equal('deck' in views[i],false);
  }
- record('fifth ready starts automatically, preserving assigned identities; server sends personal hands without leaking hidden roles, internal IDs or deck order');
+ record('fifth character confirmation starts automatically, preserving assigned identities and character choices; hidden information stays private');
  const actor=views[0].turn;
  await pages[actor].screenshot({path:`${output}/table-desktop.png`});
  const before=await view(actor,code);await pages[actor].reload({waitUntil:'domcontentloaded'});await pages[actor].locator('.online-playing').waitFor();await pages[actor].getByRole('status').filter({hasText:'已连接'}).waitFor();

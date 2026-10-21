@@ -83,6 +83,20 @@ func TestRoomPersistenceSerializationReconnectAndPrivacy(t *testing.T) {
 			}
 		}
 	}
+	for _, u := range users[:5] {
+		v, e := s.Room(ctx, code, u.ID)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = s.Execute(ctx, u, code, game.Command{ID: game.RandomID(), Kind: "ready", Version: v.Version, MatchID: v.MatchID}); e != nil {
+			t.Fatal(e)
+		}
+		for _, sub := range subs {
+			for len(sub.Views) > 0 {
+				<-sub.Views
+			}
+		}
+	}
 	for i, u := range users[:5] {
 		v, e := s.Room(ctx, code, u.ID)
 		if e != nil {
@@ -92,7 +106,7 @@ func TestRoomPersistenceSerializationReconnectAndPrivacy(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		_, e = s.Execute(ctx, u, code, game.Command{ID: game.RandomID(), Kind: "ready", Version: choice.View.Version, MatchID: choice.View.MatchID})
+		_, e = s.Execute(ctx, u, code, game.Command{ID: game.RandomID(), Kind: "confirm", Version: choice.View.Version, MatchID: choice.View.MatchID})
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -104,7 +118,7 @@ func TestRoomPersistenceSerializationReconnectAndPrivacy(t *testing.T) {
 	}
 	v, _ = s.Room(ctx, code, users[0].ID)
 	if v.Status != "playing" {
-		t.Fatal("last ready did not start automatically")
+		t.Fatal("last character confirmation did not start automatically")
 	}
 	for i, u := range users[:5] {
 		view, e := s.Room(ctx, code, u.ID)
@@ -330,7 +344,7 @@ func TestCompletedMatchResultCommittedOnceAndRetained(t *testing.T) {
 		}
 		r.Prepare()
 		for i, p := range r.Members {
-			p.CharID, p.Ready = r.Characters[i].ID, true
+			p.CharID, p.Ready, p.Confirmed = r.Characters[i].ID, true, true
 		}
 		if e = r.Apply(0, game.Command{Kind: "start"}, time.Now()); e != nil {
 			return nil, e

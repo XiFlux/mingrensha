@@ -56,7 +56,7 @@ export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, notice
         {listingError&&<p role="alert" className="online-message">{listingError}</p>}
         {!signedIn?<p className="online-empty">登录后查看公开房间，与其他玩家一起入席。</p>:rooms.length===0?<p className="online-empty">{fetching?'正在寻找房间…':listingError?'暂时无法读取房间':'暂时没有公开房间，创建一间邀请好友吧。'}</p>:
           <ul className="online-room-list">{rooms.map(room=><li key={room.code}><button className="online-room-row" disabled={pending||room.status!=='waiting'||room.members>=5} onClick={()=>void inspect(room.code)} aria-label={`加入房间 ${room.code}${room.hasPassword?' 需要密码':''}`}>
-            <span><strong>房间 {room.code}</strong><small>房主 · {room.host}</small></span><span><b>{room.members} / 5</b><small>{room.status==='waiting'?(room.members>=5?'选角准备中':'等待入席'):room.status==='playing'?'对局中':'已结束'}{room.hasPassword?' · 密码房':''}</small></span><span aria-hidden>→</span>
+            <span><strong>房间 {room.code}</strong><small>房主 · {room.host}</small></span><span><b>{room.members} / 5</b><small>{room.status==='waiting'?(room.members>=5?'准备 / 选角中':'等待入席'):room.status==='playing'?'对局中':'已结束'}{room.hasPassword?' · 密码房':''}</small></span><span aria-hidden>→</span>
           </button></li>)}</ul>}
       </section>
       <aside className="online-panel online-room-actions" aria-label="创建或加入房间">
@@ -66,7 +66,7 @@ export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, notice
         {!signedIn&&<button className="btn btn-ghost" disabled={!loaded} onClick={onLogin}>登录 / 注册</button>}
       </aside>
     </div>
-    <p className="online-rules">基础联网规则：杀、闪、桃、无中生有、决斗。五人到齐后分配身份，选角并全员准备后自动开始。人物技能和装备尚未开放。</p>
+    <p className="online-rules">基础联网规则：杀、闪、桃、无中生有、决斗。五人全部准备后分配身份并进入选角，全员确认角色后自动开始。人物技能和装备尚未开放。</p>
     {passwordRoom&&<div className="hall-modal-scrim" onClick={()=>{if(!pending)setPasswordRoom('');}}><section className="hall-modal online-password-dialog" role="dialog" aria-modal="true" aria-label="输入房间密码" ref={dialog} onClick={e=>e.stopPropagation()} onKeyDown={e=>{
       if(e.key==='Escape'&&!pending)setPasswordRoom('');
       if(e.key==='Tab'){const items=dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled),button:not(:disabled)');if(!items?.length){e.preventDefault();return;}const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}

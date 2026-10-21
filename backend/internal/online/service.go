@@ -453,6 +453,7 @@ func (s *Service) Subscribe(ctx context.Context, code, user, token string) (*Sub
 			return nil, ErrMissing
 		}
 		r.Members[seat].OfflineAt = 0
+		r.Prepare()
 		r.MaybeStart(time.Now())
 		r.Version++
 		return r, s.save(ctx, tx, r)
