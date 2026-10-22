@@ -23,6 +23,7 @@ import './styles/song-skills.css';
 import './styles/target-card-picker.css';
 import './styles/sfx.css';
 import './styles/mode-hall.css';
+import './styles/mobile.css';
 import { installUiSounds } from './audio/sfx';
 
 installInkMask();

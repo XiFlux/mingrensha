@@ -1,3 +1,4 @@
+import {FullscreenButton} from './GameDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHARACTERS, charOf, startingHealth } from '../game/characters';
 import { candidates, HUMAN, rollIdentity } from '../game/reducer';
@@ -37,7 +38,7 @@ export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (
 
   return <main className="screen pick-screen">
     <div className="pick-panel">
-      <header className="pick-head"><div><span className="pick-mode">身份场 · 五人</span><h2>选择你的名人</h2></div><span className="pick-step">壹 · 选角　贰 · 入局</span></header>
+      <header className="pick-head"><FullscreenButton/><div><span className="pick-mode">身份场 · 五人</span><h2>选择你的名人</h2></div><span className="pick-step">壹 · 选角　贰 · 入局</span></header>
       <div className={`pick-info${isCommander ? ' is-commander' : ''}`}>
         <div className="pick-role"><RoleBadge role={myRole} large /><div className="pick-role-summary"><span className="pick-label">你的身份 <span className="pick-classic">（{ROLES[myRole].classic}）</span></span><p>{ROLES[myRole].goal}</p></div></div>
         {!isCommander && plan.commanderChar && <div className="pick-commander">

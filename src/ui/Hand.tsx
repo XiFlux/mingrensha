@@ -26,7 +26,7 @@ interface Props {
 export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden }: Props) {
   const {notify}=useGameNotices();
   const ref = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState({ w: 900, cw: 132 });
+  const [box, setBox] = useState({ w: 900, cw: 132, minStep:0 });
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -35,7 +35,8 @@ export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, 
       // 读取实际渲染的卡宽（--card-w 随视口高度变化）
       const probe = el.querySelector<HTMLElement>('.hand-card');
       const cw = probe?.offsetWidth || 132;
-      setBox((b) => (b.w === el.clientWidth && b.cw === cw ? b : { w: el.clientWidth, cw }));
+      const minStep=parseFloat(getComputedStyle(el).getPropertyValue('--hand-min-step'))||0;
+      setBox((b) => (b.w === el.clientWidth && b.cw === cw && b.minStep===minStep ? b : { w: el.clientWidth, cw, minStep }));
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -52,15 +53,17 @@ export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, 
   // P0：牌少时几乎不重叠（间距为牌宽的 0.92），牌多时才按可用宽度压缩
   const maxStep = cw * 0.92;
   const safeWidth = w - Math.min(36, cw * 0.36);
-  const step = n > 1 ? Math.max(0, Math.min(maxStep, (safeWidth - cw) / (n - 1))) : 0;
+  const step = n > 1 ? Math.max(box.minStep, Math.min(maxStep, (safeWidth - cw) / (n - 1))) : 0;
   const total = cw + step * Math.max(0, n - 1);
-  const start = (w - total) / 2;
+  const fanWidth=box.minStep?Math.max(w,total+36):w;
+  const start = (fanWidth - total) / 2;
   const spread = Math.min(2.2, 13 / Math.max(1, n));
   const maxOff = (n - 1) / 2;
   const maxLift = Math.min(20, maxOff * maxOff * 1.6);
 
   return (
     <div className="hand" ref={ref}>
+      <div className="hand-fan" style={{width:fanWidth}}>
       {cards.map((c, i) => {
         const mid = (n - 1) / 2;
         const off = i - mid;
@@ -104,6 +107,7 @@ export function Hand({ cards, appearances, arriving, selectedIds, mode, usable, 
           </button>
         );
       })}
+      </div>
     </div>
   );
 }

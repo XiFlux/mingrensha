@@ -1,0 +1,12 @@
+{
+  "id": "/",
+  "name": "名人杀 · 海上暗局",
+  "short_name": "名人杀",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0c1912",
+  "theme_color": "#0c1912"
+}

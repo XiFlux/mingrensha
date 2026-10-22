@@ -5,6 +5,7 @@ import { useSfxPrefs } from '../audio/useGameSfx';
 import { ModeRules } from './ModeRules';
 import { playSfx } from '../audio/sfx';
 import { AccountEntry } from './AccountEntry';
+import {FullscreenButton} from './GameDisplay';
 export type MenuChoice = FormalMode | 'demo6' | 'tutorial';
 interface Props { onOnline:()=>void;onPick:(m:MenuChoice)=>void;onCodex:()=>void;onCards:()=>void;onFriends:()=>void;onProfile:()=>void;reduced:boolean;setReducedPref:(v:boolean)=>void;mode:FormalMode;onMode:(m:FormalMode)=>void;practice:PracticeRole;onPractice:(v:PracticeRole)=>void; }
 const ORDER:FormalMode[]=['identity5','team4','landlord3'];
@@ -16,7 +17,7 @@ export function MenuScreen({onOnline,onPick,onCodex,onCards,onFriends,onProfile,
  useEffect(()=>{if(!rules)return;const old=document.activeElement;rulesRef.current?.focus();return()=>{if(old instanceof HTMLElement)old.focus();};},[rules]);
  useEffect(()=>{const fn=(e:KeyboardEvent)=>{if(e.key==='Escape'){setSettings(false);setRules(false);}};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);},[]);
  return <main className="screen mode-hall">
-   <header className="hall-header"><div className="hall-brand"><strong>名人杀</strong><span>海上暗局</span></div><div className="hall-tools"><button onClick={()=>setPrefs({on:!prefs.on})} aria-pressed={prefs.on}>声音 · {prefs.on?'开':'关'}</button><AccountEntry onOpen={()=>{setSettings(false);setRules(false);}} onProfile={onProfile}/><button onClick={()=>setSettings(!settings)} aria-expanded={settings}>设置</button></div></header>
+   <header className="hall-header"><div className="hall-brand"><strong>名人杀</strong><span>海上暗局</span></div><div className="hall-tools"><FullscreenButton/><button onClick={()=>setPrefs({on:!prefs.on})} aria-pressed={prefs.on}>声音 · {prefs.on?'开':'关'}</button><AccountEntry onOpen={()=>{setSettings(false);setRules(false);}} onProfile={onProfile}/><button onClick={()=>setSettings(!settings)} aria-expanded={settings}>设置</button></div></header>
    {settings&&<section className="hall-settings popover" aria-label="设置"><h3>设置</h3><label className="toggle"><input type="checkbox" checked={prefs.on} onChange={e=>setPrefs({on:e.target.checked})}/>音效</label><label className="hall-volume">音量 {Math.round(prefs.vol*100)}%<input aria-label="音量" type="range" min="0" max="100" value={Math.round(prefs.vol*100)} onChange={e=>setPrefs({vol:Number(e.target.value)/100})}/></label><label className="toggle"><input type="checkbox" checked={reduced} onChange={e=>setReducedPref(e.target.checked)}/>减少动态效果</label><button className="btn btn-ghost" onClick={()=>setSettings(false)}>关闭</button></section>}
    <div className="hall-content"><section className="hall-intro"><span>一九三〇年代 · 上海 · 夜</span><h1>今夜，如何入局</h1><p>隐藏身份，公开组队，或一强对二。各有取胜之道。</p></section>
    <div className="hall-modes" role="radiogroup" aria-label="选择游戏模式" onKeyDown={e=>{if(!['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End'].includes(e.key))return;e.preventDefault();const index=ORDER.indexOf(mode);const next=e.key==='Home'?0:e.key==='End'?2:(index+(['ArrowLeft','ArrowUp'].includes(e.key)?2:1))%3;chooseMode(ORDER[next]);e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]')[next]?.focus();}}>

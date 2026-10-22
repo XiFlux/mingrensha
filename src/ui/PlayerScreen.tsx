@@ -1,3 +1,4 @@
+import {FullscreenButton} from './GameDisplay';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Session } from '../../contracts/account';
 import type { FriendAction, FriendKind, Listing, PlayerCard, PlayerMatch, Relationship } from '../../contracts/social';
@@ -60,7 +61,7 @@ export function PlayerScreen({ view, uid, onBack, onProfile, onFriends }: Props)
     } catch (e) { if (!(e instanceof DOMException && e.name === 'AbortError')) await copy(url, '名片链接已复制，发送给朋友即可邀请。'); }
   };
   return <main className="screen player-screen">
-    <header className="hall-header"><div className="hall-brand"><strong>名人杀</strong><span>海上暗局</span></div><div className="hall-tools"><button onClick={onBack}>返回大厅</button><button className="hall-account-entry" aria-haspopup="dialog" onClick={() => setAccount(true)}><span>{session ? session.user.nickname : '登录 / 注册'}</span></button></div></header>
+    <header className="hall-header"><div className="hall-brand"><strong>名人杀</strong><span>海上暗局</span></div><div className="hall-tools"><FullscreenButton/><button onClick={onBack}>返回大厅</button><button className="hall-account-entry" aria-haspopup="dialog" onClick={() => setAccount(true)}><span>{session ? session.user.nickname : '登录 / 注册'}</span></button></div></header>
     <div className="player-content">
       <div className="player-title"><div><span className="hall-label">海上来客 · 以牌会友</span><h1>{view === 'friends' ? '我的好友' : '玩家主页'}</h1></div><nav aria-label="玩家导航"><button className={view === 'profile' && !uid ? 'is-active' : ''} onClick={() => onProfile()}>我的主页</button><button className={view === 'friends' ? 'is-active' : ''} onClick={onFriends}>好友</button></nav></div>
       {error && <p className="hall-account-message is-error" role="alert">{error}</p>}

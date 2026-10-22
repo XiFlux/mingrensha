@@ -1,3 +1,4 @@
+import {FullscreenButton} from './GameDisplay';
 import { useEffect, useMemo, useState } from 'react';
 import { createDraft, draftCandidates, draftConfig, MODES, teamAt, type DraftPlan, type PracticeRole } from '../game/modes';
 import { charOf, startingHealth } from '../game/characters';
@@ -27,7 +28,7 @@ export function ModePickScreen({mode,seed,practice,onStart,onBack}:{mode:DraftPl
  if(!plan)return <main className="screen mode-pick"><div className="pick-panel"><h2>无法组局</h2><p>{init.error}</p><button className="btn btn-secondary" onClick={onBack}>返回主页</button></div></main>;
  const myTeam=teamAt(mode,plan.humanSeat)!;
  return <main className="screen pick-screen mode-pick"><div className="pick-panel">
-   <header className="pick-head"><div><span className="pick-mode">{MODES[mode].name} · {MODES[mode].caption}</span><h2>{done?'名人就席，准备入局':mine?'选择你的名人':`${seat}号正在选将`}</h2></div><button className="btn btn-ghost" onClick={()=>setRules(!rules)} aria-expanded={rules}>模式规则</button></header>
+   <header className="pick-head"><FullscreenButton/><div><span className="pick-mode">{MODES[mode].name} · {MODES[mode].caption}</span><h2>{done?'名人就席，准备入局':mine?'选择你的名人':`${seat}号正在选将`}</h2></div><button className="btn btn-ghost" onClick={()=>setRules(!rules)} aria-expanded={rules}>模式规则</button></header>
    {rules&&<ModeRules mode={mode}/>}
    <div className="draft-seats" aria-label="逻辑座次与选将进度">{Array.from({length:MODES[mode].count},(_,i)=>i+1).map(n=><div key={n} className={`draft-seat${n===seat?' current':''}${n===plan.humanSeat?' mine':''}`} aria-current={n===seat?'step':undefined}>
      <span>{n}号{n===plan.humanSeat?' · 你':''}</span><RoleBadge role={teamAt(mode,n)!}/>{picks[n]?<><img src={charOf(picks[n]).portrait} alt=""/><strong>{charOf(picks[n]).name}</strong></>:<strong>{n===seat?'正在选择':'等待选将'}</strong>}

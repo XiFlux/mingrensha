@@ -26,7 +26,7 @@ const server = http.createServer((req, res) => {
   if (file !== base && !file.startsWith(base + sep)) { res.writeHead(404).end(); return; }
   try { if (statSync(file).isDirectory()) file = join(file, 'index.html'); if (!statSync(file).isFile()) throw new Error('missing'); }
   catch { if (/^\/(uploads|_app|assets|admin\/(assets|media))\//.test(path) || extname(path)) { res.writeHead(404).end(); return; } file = join(web, path.startsWith('/admin/') ? 'admin/index.html' : 'index.html'); }
-  res.setHeader('Content-Type', types[extname(file)] || 'application/octet-stream');
+  res.setHeader('Content-Type', extname(file)==='.webmanifest'?'application/manifest+json':types[extname(file)] || 'application/octet-stream');
   res.setHeader('Cache-Control', /^\/(?:_app|admin\/assets|uploads)\//.test(path) ? 'public, max-age=31536000, immutable' : 'no-cache');
   createReadStream(file).on('error', () => { if (!res.headersSent) res.writeHead(404); res.end(); }).pipe(res);
 });

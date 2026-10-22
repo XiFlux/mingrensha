@@ -804,6 +804,7 @@ button.seat:focus-visible,
   /* 给弧形抬升、选牌及旋转留出空间，避免手牌进入按钮的点击区。 */
   height: calc(var(--card-w) * 1.4 + 72px);
 }
+.hand-fan { position:relative; height:100%; }
 .hand-card {
   position: absolute;
   bottom: 8px;

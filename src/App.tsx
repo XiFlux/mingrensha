@@ -10,6 +10,7 @@ import { CodexScreen } from './ui/CodexScreen';
 import { CardGallery } from './ui/CardGallery';
 import { ModePickScreen } from './ui/ModePickScreen';
 import type { FormalMode, PracticeRole } from './game/modes';
+import {GameDisplay} from './ui/GameDisplay';
 
 // 对局界面含 three.js 场景，体积最大：按需加载，主菜单与图鉴不必等它下载
 const GameScreen = lazy(() => import('./ui/GameScreen').then((m) => ({ default: m.GameScreen })));
@@ -81,7 +82,7 @@ export default function App() {
   };
 
   return (
-    <div className={`app ${reduced ? 'reduced' : ''}`}>
+    <GameDisplay game={screen.name==='game'||screen.name==='online'}><div className={`app ${reduced ? 'reduced' : ''}`} data-screen={screen.name}>
       <Backdrop />
       <InitialSetup />
       {screen.name === 'menu' && <MenuScreen onOnline={toOnline} mode={hallMode} onMode={selectMode} practice={practice} onPractice={setPractice} reduced={reduced} setReducedPref={setReducedPref} onCodex={() => setScreen({ name: 'codex' })} onCards={() => setScreen({ name: 'cards' })} onFriends={toFriends} onProfile={() => toProfile()} onPick={(m) => (m === 'demo6' ? setScreen({ name: 'game', config: DEMO6_CONFIG, key: Date.now() }) : m === 'tutorial' ? setScreen({ name: 'game', config: TUTORIAL_CONFIG, key: Date.now() }) : m==='identity5'?setScreen({name:'pick',seed:newSeed()}):setScreen({name:'modePick',mode:m,seed:newSeed(),practice}))} />}
@@ -96,6 +97,6 @@ export default function App() {
         <GameScreen key={screen.key} config={screen.config} reduced={reduced} setReducedPref={setReducedPref} onRestart={() => restart(screen.config)} onMenu={toMenu} />
         </Suspense>
       )}
-    </div>
+    </div></GameDisplay>
   );
 }

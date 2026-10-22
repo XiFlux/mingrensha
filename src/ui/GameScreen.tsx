@@ -59,6 +59,7 @@ import { CodexScreen } from './CodexScreen';
 import { CardGallery } from './CardGallery';
 import { TutorialCoach } from './TutorialCoach';
 import { RoleGuessMenu } from './RoleGuessMenu';
+import {FullscreenButton} from './GameDisplay';
 import { useGameSfx, useSfxPrefs } from '../audio/useGameSfx';
 import { SkillCutinLayer, useSkillCutin } from './SkillCutin';
 
@@ -358,6 +359,7 @@ function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: 
             <span>{phaseLabel(state)}</span>
           </div>
           <div className="tb-tools">
+            <FullscreenButton/>
             <button type="button" className="tb-btn" onClick={() => setCardsOpen(true)}>卡牌图鉴</button>
             <button type="button" className="tb-btn" onClick={() => setCodexOpen(true)}>名人图鉴</button>
             <button type="button" className="tb-btn" onClick={() => setSettingsOpen((v) => !v)} aria-expanded={settingsOpen}>

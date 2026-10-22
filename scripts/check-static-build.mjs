@@ -7,4 +7,6 @@ for (const [entry, prefix] of [['index.html', '/_app/'], ['admin/index.html', '/
   if (!refs.length || refs.some(p => !p.startsWith(prefix) || !existsSync(join(root, p.slice(1))))) throw new Error(`Invalid ${entry} resource isolation: ${refs.join(', ')}`);
   if (entry.startsWith('admin/') && /(?:src|href)="\/assets\//.test(html)) throw new Error('Admin refers to root /assets/');
 }
-console.log('Game and admin static resources are isolated and present.');
+const manifest=JSON.parse(readFileSync(join(root,'manifest.webmanifest'),'utf8'));
+if(manifest.start_url!=='/'||manifest.scope!=='/'||manifest.display!=='standalone'||manifest.orientation!=='landscape')throw Error('Invalid mobile display manifest');
+console.log('Game/admin static resources are isolated and the landscape display manifest is present.');

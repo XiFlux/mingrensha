@@ -16,6 +16,7 @@ import {OnlineControls} from './OnlineControls';
 import {OnlineEffects} from './OnlineEffects';
 import {GameNotices,useGameHint,useGameNotices} from './GameNotices';
 import {OnlineBattleLog} from './OnlineBattleLog';
+import {FullscreenButton} from './GameDisplay';
 import {onlineLogText,onlineResultName,onlinePhaseText} from './onlineText';
 import '../styles/online.css';
 const POS: SeatPos[] = ['self', 'right', 'topRight', 'topLeft', 'left'];
@@ -141,6 +142,7 @@ function OnlineScreenBody({ initialCode, reduced, onBack }: {
         return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
     },[hasSeat,view?.status,view?.matchId]);
     const header = <header className="hall-header"><div className="hall-brand"><strong>名人杀</strong><span>联网牌局</span></div><div className="hall-tools online-header-tools">
+      <FullscreenButton/>
       {session?<button className="online-account-name" aria-label={`账号：${session.user.nickname}`} title={session.user.nickname} onClick={()=>setAuth(true)}><span>{session.user.nickname}</span></button>:<button onClick={()=>setAuth(true)}>登录 / 注册</button>}
       {hasSeat&&<span className={`online-connection ${connected?'is-connected':'is-reconnecting'}`} role="status"><i aria-hidden/>{!session?'登录后重连':connected?'已连接':'正在重连'}</span>}
       <button className="online-back" onClick={onBack}>返回大厅</button>

@@ -14,8 +14,9 @@ page.on('pageerror', e => errors.push(e.message));
 const dialog = page.locator('.target-card-picker');
 const count = async selector => page.locator(selector).count();
 const ready = async (mode = 'reduce') => {
+  // Forty deterministic cards include both dismantle/steal and leave equipment in the deck.
   await page.emulateMedia({ reducedMotion: mode });
-  await page.goto(`http://localhost:5180/?mode=daili&handdemo=36&equipdemo=1${mode === 'no-preference' ? '&fxslow=4' : ''}`);
+  await page.goto(`http://localhost:5180/?mode=daili&handdemo=40&equipdemo=1${mode === 'no-preference' ? '&fxslow=4' : ''}`);
   await page.locator('.slot-self .hand-chip').waitFor();
   await page.waitForTimeout(160);
 };

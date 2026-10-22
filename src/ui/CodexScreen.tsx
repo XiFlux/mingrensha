@@ -1,3 +1,4 @@
+import {FullscreenButton} from './GameDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHARACTERS, charOf, type Faction } from '../game/characters';
 import { skillsOf } from '../game/skills';
@@ -27,7 +28,7 @@ export function CodexScreen({ onBack, onTry, initialId = 'jiang' }: { onBack: ()
 
   return (
     <main className="codex-screen">
-      <header className="codex-header">
+      <header className="codex-header"><FullscreenButton/>
         <div className="codex-brand"><span>名人杀</span><i />海上暗局</div>
         <div className="codex-heading"><p>海 上 人 物 录</p><h1 ref={headingRef} tabIndex={-1}>名人图鉴</h1></div>
         <button type="button" className="btn btn-ghost" onClick={onBack}>返回</button>

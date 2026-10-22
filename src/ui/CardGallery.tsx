@@ -1,3 +1,4 @@
+import {FullscreenButton} from './GameDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildDeck, CARD_DEFS, isRed, SUIT_SYMBOL } from '../game/cards';
 import { CARD_RULES } from '../game/cardRules';
@@ -85,7 +86,7 @@ export function CardGallery({ onBack, initialKind = 'sha' }: { onBack: () => voi
 
   return (
     <main className="codex-screen card-gallery">
-      <header className="codex-header">
+      <header className="codex-header"><FullscreenButton/>
         <div className="codex-brand">
           <span>名人杀</span>
           <i />
