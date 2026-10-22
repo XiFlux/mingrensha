@@ -1,7 +1,7 @@
 
 import type { RoomCommand, RoomView } from '../../contracts/room';
-const ROLES:Record<string,string>={commander:'司令',staff:'参谋',agent:'特工',rebel:'叛徒'};
-const GOALS:Record<string,string>={commander:'与参谋一同消灭叛徒和特工。',staff:'保护司令，协助消灭叛徒和特工。',agent:'先消灭其他人，最后单独击败司令。',rebel:'击败司令，叛徒阵营获胜。'};
+import {onlineRoleName} from './onlineText';
+const GOALS:Record<string,string>={commander:'与参谋一同消灭叛徒和特务。',staff:'保护司令，协助消灭叛徒和特务。',agent:'先消灭其他人，最后单独击败司令。',rebel:'击败司令，叛徒阵营获胜。'};
 type Props={view:RoomView;connected:boolean;busy:boolean;seconds:(deadline:number)=>number;
   onCommand:(kind:RoomCommand['kind'],extra?:Partial<RoomCommand>)=>void;onInvite:()=>void};
 
@@ -17,7 +17,7 @@ function Seats({view,seconds,choosing=false}:{view:RoomView;seconds:Props['secon
    return <article key={i} className={`online-lobby-seat${i===view.self?' is-self':''}`}>
     {ch?<img src={ch.portrait} alt={ch.name} style={{objectPosition:ch.focus}}/>:<div className="online-seat-placeholder" aria-hidden><span>{!p?'虚席':choosing?'待选':p.ready?'已备':'入席'}</span></div>}
     {p?<><h2>{p.nickname}{i===view.self?' · 你':''}</h2><p>{i===view.host?'房主 · ':''}UID {p.uid}</p>
-      {choosing&&<><p className="online-identity">{p.role?ROLES[p.role]:'身份隐藏'}</p><strong>{ch?.name??'等待选角'}</strong></>}
+      {choosing&&<><p className="online-identity">{p.role?onlineRoleName(p.role):'身份隐藏'}</p><strong>{ch?.name??'等待选角'}</strong></>}
       <p className={p.ready?'online-is-ready':''}>{!p.online?`等待重连 ${seconds(p.reconnectUntil)}秒`:choosing?(p.confirmed?'已确认角色':'选择角色中'):(p.ready?'已准备':'未准备')}</p></>:<><h2>虚席以待</h2><p>等待玩家入座</p></>}
    </article>;
  })}</div>;
@@ -40,7 +40,7 @@ export function OnlineCharacterSelection(props:Props){
  const {view,connected,busy,seconds,onCommand}=props,me=view.members.find(p=>p.seat===view.self);
  return <section className="online-lobby online-selection"><Heading {...props}/><Steps choosing/>
   <h2 className="online-selection-title">身份已定 · 选择名人</h2><p>选择一位名人并确认，五人在线且全部确认角色后自动进入游戏。</p>
-  {me?.role&&<section className="online-my-identity" aria-label="我的身份"><span>你的身份</span><strong>{ROLES[me.role]}</strong><p>{GOALS[me.role]}</p><small>{me.role==='commander'?'司令身份公开；体力与上限各加一。':'只有你能看到自己的身份；司令公开，其余玩家身份隐藏。'}</small></section>}
+  {me?.role&&<section className="online-my-identity" aria-label="我的身份"><span>你的身份</span><strong>{onlineRoleName(me.role)}</strong><p>{GOALS[me.role]}</p><small>{me.role==='commander'?'司令身份公开；体力与上限各加一。':'只有你能看到自己的身份；司令公开，其余玩家身份隐藏。'}</small></section>}
   <Seats view={view} seconds={seconds} choosing/>
   <section className="online-character-pool" aria-label="选择角色"><h2>名人请柬</h2><div className="online-character-grid">{view.characters.map(ch=>{
     const taken=view.members.find(p=>p.seat!==view.self&&p.charId===ch.id),selected=me?.charId===ch.id;

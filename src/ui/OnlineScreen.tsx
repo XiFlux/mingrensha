@@ -15,8 +15,9 @@ import type { SeatPos } from '../game/types';
 import {OnlineControls} from './OnlineControls';
 import {OnlineEffects} from './OnlineEffects';
 import {GameNotices,useGameHint,useGameNotices} from './GameNotices';
+import {OnlineBattleLog} from './OnlineBattleLog';
+import {onlineLogText,onlineResultName} from './onlineText';
 import '../styles/online.css';
-const ROLES: Record<string, string> = { commander: '司令', staff: '参谋', agent: '特工', rebel: '叛徒', draw: '平局' };
 const POS: SeatPos[] = ['self', 'right', 'topRight', 'topLeft', 'left'];
 const freshID = () => crypto.randomUUID();
 type Props={initialCode?:string;reduced:boolean;onBack:()=>void};
@@ -145,15 +146,14 @@ function OnlineScreenBody({ initialCode, reduced, onBack }: {
    if(!session){setAuth(true);throw new Error('请先登录');}
    const v=await createRoom(session.csrfToken,createID.current,options);createID.current=freshID();accept(v);setResume(v.code);history.replaceState(null,'',`?room=${v.code}`);
  })}/> : view.status === 'waiting' ? (view.preparation==='choosing'?<OnlineCharacterSelection view={view} connected={connected} busy={busy} seconds={seconds} onCommand={(kind,extra)=>void run(()=>command(kind,extra))} onInvite={()=>void run(async()=>{await copyText(`${location.origin}/?room=${view.code}`);setMessage('邀请链接已复制；密码请另行告知好友。');})}/>:<OnlineLobby view={view} connected={connected} busy={busy} seconds={seconds} onCommand={(kind,extra)=>void run(()=>command(kind,extra))} onInvite={()=>void run(async()=>{await copyText(`${location.origin}/?room=${view.code}`);setMessage('邀请链接已复制；密码请另行告知好友。');})}/>) : <> <TableScene frameloop="demand" table={view.table??[]} animateAfter={animationStart.current.seq} seats={Object.fromEntries(view.members.map(p => [p.seat, POS[(p.seat - view.self + 5) % 5]]))} deckCount={view.deckCount} discardCount={view.discardCount} discard={[]} reduced={reduced} flyMs={520} names={view.members.map(p => p.nickname)} discardFx={null} lastDraw={null} turnSeat={POS[(view.turn - view.self + 5) % 5]}/>
- <div className="stage">{view.members.map(seat)}<section className="online-table-info" aria-label="回合倒计时"><p>房间 {view.code} · 第 {view.round} 轮</p><p>{view.decision ? view.members.find(p=>p.seat===view.decision!.responder)?.nickname+' · 技能 / 响应' : prompt ? view.members.find(p=>p.seat===prompt.responder)?.nickname+' · 响应' : view.members.find(p=>p.seat===view.turn)?.nickname+' · 出牌'}</p><strong className="online-countdown">{view.status==='finished'?'已结束':seconds(view.decision?.deadline??prompt?.deadline??view.deadline)+' 秒'}</strong><small>{view.engine==='identity5-skills-v2'?'人物技能牌局':'基础规则牌局'} · 弃牌 {view.discardCount}</small>{view.status==='finished'&&<h2>对局结束 · {ROLES[view.result]}</h2>}<button className="btn btn-ghost" disabled={busy} onClick={()=>void run(()=>command('leave'))}>离开房间</button></section>
- <aside className="online-log" aria-label="牌局记录"><details><summary>战报</summary>{view.log.map((line,i)=><p key={i}>{cardNames(line)}</p>)}</details></aside>
+ <div className="stage">{view.members.map(seat)}<section className="online-table-info" aria-label="回合倒计时"><p>房间 {view.code} · 第 {view.round} 轮</p><p>{view.decision ? view.members.find(p=>p.seat===view.decision!.responder)?.nickname+' · 技能 / 响应' : prompt ? view.members.find(p=>p.seat===prompt.responder)?.nickname+' · 响应' : view.members.find(p=>p.seat===view.turn)?.nickname+' · 出牌'}</p><strong className="online-countdown">{view.status==='finished'?'已结束':seconds(view.decision?.deadline??prompt?.deadline??view.deadline)+' 秒'}</strong><small>{view.engine==='identity5-skills-v2'?'人物技能牌局':'基础规则牌局'} · 弃牌 {view.discardCount}</small>{view.status==='finished'&&<h2>{onlineResultName(view.result)}</h2>}<button className="btn btn-ghost" disabled={busy} onClick={()=>void run(()=>command('leave'))}>离开房间</button></section>
+ <OnlineBattleLog key={view.matchId} lines={view.log}/>
  <>{view.engine==='identity5-skills-v2'?<OnlineControls key={view.matchId} view={view} connected={connected} busy={busy} reduced={reduced} targets={targets} onTargets={setTargets} onTargetingChange={setTargeting} onLegalTargetsChange={setLegalTargets} onCommand={(kind,extra)=>void run(()=>command(kind,extra))}/>:<div className="dock"><div className="actions"><div className="online-buttons">{myResponse ? <><button className="btn btn-primary" disabled={!canAct || !selected} onClick={() => void run(() => command('respond', { cardId: selected, promptId: prompt!.id }))}>响应</button><button className="btn btn-secondary" disabled={!canAct} onClick={() => void run(() => command('pass', { promptId: prompt!.id }))}>放弃响应</button></> : <><button className="btn btn-primary" disabled={!canAct || !myTurn || view.discarding || !selected || !!needsTarget && target === null} onClick={() => void run(() => command('play', { cardId: selected, ...(target === null ? {} : { target }) }))}>出牌</button><button className="btn btn-secondary" disabled={!canAct || !myTurn || !selected || view.hand.length <= (me?.hp ?? 0)} onClick={() => void run(() => command('discard', { cardId: selected }))}>弃置选中牌</button><button className="btn btn-secondary" disabled={!canAct || !myTurn} onClick={() => void run(() => command('end'))}>结束回合</button></>}</div></div><Hand cards={view.hand} appearances={view.cardFaces} selectedIds={selected?[selected]:[]} mode={view.discarding?'discard':'play'} usable={()=>({ok:true})} interactive={!!canAct&&(myResponse||myTurn)} reduced={reduced} onSelect={id=>{setSelected(selected===id?'':id);setTarget(null);}}/></div>}</><OnlineEffects key={view.matchId} view={view} reduced={reduced} initialSeq={animationStart.current.seq}/></div>
  </>}
  {auth && <AccountDialog session={session} onSession={s => { if(!s||s.user.id!==session?.user.id){generation.current++;latest.current=null;setView(null);setConnected(false);setTargets([]);pending.current=null;animationStart.current={code:'',seq:0};history.replaceState(null,'','?view=online');} setSession(s); if (s)
         void currentRoom().then(r => setResume(r.code)); }} onDismiss={() => setAuth(false)}/>} </main>;
 }
 
-function cardNames(text:string){return text.replace(/\b(?:shinjibag|browning|wuzhong|juedou|nanman|wanjian|sniper|mauser|tommy|mirror|ansha|shan|sha|tao|jiu|chai|shun|vest|car|moto)\b/g,k=>CARD_DEFS[k as keyof typeof CARD_DEFS].name);}
 function OnlineMessages({view,connected,after}:{view:RoomView;connected:boolean;after:number}){
  const {notify}=useGameNotices(),seen=useRef({match:view.matchId,seq:view.eventSeq,log:view.log});
  useGameHint(connected?'连接已恢复，可以继续操作':'连接中断，正在重连；座位保留60秒','connection');
@@ -171,7 +171,8 @@ function OnlineMessages({view,connected,after}:{view:RoomView;connected:boolean;
   });
   let overlap=Math.min(previous.log.length,view.log.length);
   while(overlap>0&&!previous.log.slice(-overlap).every((line,i)=>line===view.log[i]))overlap--;
-  texts.push(...view.log.slice(overlap).map(cardNames));
+  const notes=view.log.slice(overlap).map(onlineLogText);
+  if(notes.length)texts.splice(0,texts.length,...notes);
   if(texts.length)notify([...new Set(texts)].slice(-3).join('；'),{key:'activity'});
   seen.current={match:view.matchId,seq:view.eventSeq,log:view.log};
  },[view.matchId,view.eventSeq,view.log,after,notify]);

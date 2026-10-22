@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {onlineLogText,onlineResultName,onlineRole,onlineRoleName} from '../src/ui/onlineText';
+for(const [key,name] of Object.entries({commander:'司令',staff:'参谋',agent:'特务',rebel:'叛徒'}))assert.equal(onlineRoleName(key),name);
+assert.equal(onlineRole('unexpected'),'hidden');assert.equal(onlineRoleName(undefined),'身份隐藏');
+assert.equal(onlineResultName('commander'),'司令与参谋获胜');
+assert.equal(onlineLogText('贰汤 阵亡，身份：rebel'),'贰汤 阵亡，身份：叛徒');
+assert.equal(onlineLogText('对局结束：commander'),'对局结束：司令与参谋获胜');
+assert.equal(onlineLogText('rebel 阵亡，身份：staff'),'rebel 阵亡，身份：参谋');
+assert.equal(onlineLogText('commander 创建了房间'),'commander 创建了房间');
+assert.equal(onlineLogText('sha 使用了 juedou'),'sha 使用了 决斗');
+assert.equal(onlineLogText('司令与参谋获胜'),'司令与参谋获胜');
+console.log('Online role/result labels and saved-room legacy messages preserve nicknames and hidden identities.');

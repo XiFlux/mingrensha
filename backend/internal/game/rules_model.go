@@ -264,6 +264,9 @@ func (r *Room) emit(kind string, actor int, targets []int, count int, card *Card
 	s := r.Rules
 	s.Seq++
 	s.Events = append(s.Events, VisualEvent{s.Seq, kind, actor, targets, count, card, skill})
+	if note := r.publicEventNote(s.Events[len(s.Events)-1]); note != "" {
+		r.note(note)
+	}
 	if len(s.Events) > 128 {
 		s.Events = s.Events[len(s.Events)-128:]
 	}

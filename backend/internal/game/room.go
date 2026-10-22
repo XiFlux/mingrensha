@@ -732,7 +732,7 @@ func (r *Room) die(victim, source int) {
 	p.Alive = false
 	r.Discard = append(r.Discard, p.Hand...)
 	p.Hand = []Card{}
-	r.note(p.Nickname + " 阵亡，身份：" + p.Role)
+	r.note(p.Nickname + " 阵亡，身份：" + roleName(p.Role))
 	commanderAlive, rebelAlive, agentAlive := false, false, false
 	for _, m := range r.Members {
 		if m.Alive {
@@ -782,7 +782,7 @@ func (r *Room) finish(result string) {
 	r.Result = result
 	r.Prompt = nil
 	r.Deadline = 0
-	r.note("对局结束：" + result)
+	r.note("对局结束：" + resultName(result))
 }
 
 // Tick is replayable against persisted wall-clock deadlines. No client timer resolves rules.
