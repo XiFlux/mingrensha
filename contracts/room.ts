@@ -1,7 +1,8 @@
 export type OnlineCard = { id:string;kind:'sha'|'shan'|'tao'|'jiu'|'wuzhong'|'juedou'|'ansha'|'nanman'|'wanjian'|'chai'|'shun'|'tommy'|'browning'|'mauser'|'sniper'|'vest'|'mirror'|'car'|'moto'|'shinjibag';suit:'spade'|'heart'|'club'|'diamond';rank:number;virtual?:boolean;ink?:boolean;hidden?:boolean;converted?:boolean };
-export type OnlineSkill={id:string;name:string;tag:string;text:string;derived?:boolean};
+import type { CharacterPresentation, SkillDefinition } from './content';
+export type OnlineSkill=SkillDefinition;
 export type SkillState={used:Record<string,boolean>|null;flags:Record<string,boolean>|null;turns:number;jianCount:number;fudi:{actor:number;type:string}[]|null;mission:string;lost:number;converted:number;dealt:number;hitStreak:number;missStreak:number};
-export type RoomDecision={id:string;kind:string;responder:number;source:number;target:number;deadline:number;options:string[]|null;cards?:OnlineCard[];top?:OnlineCard[];targets?:number[];count:number;required?:string;card?:OnlineCard;selectableCardIds?:string[]};
+export type RoomDecision={id:string;kind:string;title?:string;responder:number;source:number;target:number;deadline:number;options:string[]|null;cards?:OnlineCard[];top?:OnlineCard[];targets?:number[];count:number;required?:string;card?:OnlineCard;selectableCardIds?:string[]};
 export type RoomEvent={seq:number;kind:string;actor:number;targets?:number[];count?:number;card?:OnlineCard;skill?:string};
 export type RoomTableCard={card:OnlineCard;from:number;seq:number;note:string};
 export type CardPlayOption={ok:boolean;reason?:string;targets:number[];maxTargets:number};
@@ -18,6 +19,8 @@ export type OnlineCharacter = {
     forms?:Record<string,{name?:string;portrait:string}>;
     awakenedName?:string;
     awakenedPortrait?:string;
+    packageRef?:{id:string;version:string;checksum:string};
+    presentation?:CharacterPresentation;
 };
 export type RoomMember = {
     uid: string;
@@ -35,6 +38,8 @@ export type RoomMember = {
     handCount: number;
     skills:SkillState;
     equips?:Record<string,OnlineCard>;
+    activeSkills?:OnlineSkill[];
+    currentForm?:{form:string;name:string;portrait:string};
 };
 export type RoomPrompt = {
     id: string;
@@ -49,7 +54,7 @@ export type RoomPrompt = {
 /** Personal projection. Other hands, private roles, account IDs and deck order are absent. */
 export type RoomView = {
     code: string;
-    engine: 'identity5-basic-v1'|'identity5-skills-v2';
+    engine: 'identity5-basic-v1'|'identity5-skills-v2'|'identity5-packages-v3';
     catalogId: string;
     host: number;
     version: number;
@@ -87,6 +92,7 @@ export type RoomView = {
     phase:string;
     playOptions?:Record<string,Record<string,CardPlayOption>>;
     combat?:{attackRange:number;handLimit:number;drunk:number};
+    skillActions?:{id:string;handler:string;name:string;kind:string}[];
 };
 export type RoomCommand = {
     commandId: string;

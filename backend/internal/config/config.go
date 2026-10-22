@@ -17,6 +17,7 @@ type Config struct {
 	CookieSecure, RegistrationOpen  bool
 	SessionTTL                      time.Duration
 	AppRoot, UploadDir              string
+	StaticDir, CharacterPackageDir  string
 	TrustedProxies                  []netip.Prefix
 	InitialSetupToken               string
 	MaxRooms, MaxConnections        int
@@ -71,6 +72,45 @@ func LoadFor(command string) (Config, error) {
 	rel, e := filepath.Rel(c.AppRoot, c.UploadDir)
 	if e != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return c, fmt.Errorf("UPLOAD_DIR must be inside APP_ROOT")
+	}
+	for _, item := range []struct {
+		key, fallback string
+		target        *string
+	}{
+		{"STATIC_DIR", "current/web", &c.StaticDir},
+		{"CHARACTER_PACKAGE_DIR", "data/character-packages", &c.CharacterPackageDir},
+	} {
+		p := value(item.key, item.fallback)
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(c.AppRoot, p)
+		}
+		p = filepath.Clean(p)
+		r, err := filepath.Rel(c.AppRoot, p)
+		if err != nil || r == "." || !filepath.IsLocal(r) {
+			return c, fmt.Errorf("%s must be inside APP_ROOT", item.key)
+		}
+		*item.target = p
+	}
+	appReal, err := existingRealPath(c.AppRoot)
+	if err != nil {
+		return c, fmt.Errorf("APP_ROOT cannot be resolved")
+	}
+	realPaths := map[string]string{}
+	for key, p := range map[string]string{"STATIC_DIR": c.StaticDir, "UPLOAD_DIR": c.UploadDir, "CHARACTER_PACKAGE_DIR": c.CharacterPackageDir} {
+		rp, e := existingRealPath(p)
+		if e != nil {
+			return c, fmt.Errorf("%s cannot be resolved", key)
+		}
+		r, e := filepath.Rel(appReal, rp)
+		if e != nil || !filepath.IsLocal(r) || r == "." {
+			return c, fmt.Errorf("%s must resolve inside APP_ROOT", key)
+		}
+		realPaths[key] = rp
+	}
+	for _, public := range []string{"STATIC_DIR", "UPLOAD_DIR"} {
+		if pathsOverlap(realPaths["CHARACTER_PACKAGE_DIR"], realPaths[public]) {
+			return c, fmt.Errorf("CHARACTER_PACKAGE_DIR must not overlap %s", public)
+		}
 	}
 	for _, raw := range strings.Split(os.Getenv("TRUSTED_PROXIES"), ",") {
 		raw = strings.TrimSpace(raw)
@@ -131,4 +171,40 @@ func value(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// Resolve existing ancestors too: a not-yet-created private directory may sit
+// below a symlink. Do not permit public/static aliases to expose original ZIPs.
+func existingRealPath(path string) (string, error) {
+	parent := path
+	tail := []string{}
+	for {
+		if _, err := os.Lstat(parent); err == nil {
+			real, e := filepath.EvalSymlinks(parent)
+			if e != nil {
+				return "", e
+			}
+			for i := len(tail) - 1; i >= 0; i-- {
+				real = filepath.Join(real, tail[i])
+			}
+			return real, nil
+		} else if !os.IsNotExist(err) {
+			return "", err
+		}
+		next := filepath.Dir(parent)
+		if next == parent {
+			return "", fmt.Errorf("no existing ancestor")
+		}
+		tail = append(tail, filepath.Base(parent))
+		parent = next
+	}
+}
+func pathsOverlap(a, b string) bool {
+	for _, pair := range [][2]string{{a, b}, {b, a}} {
+		r, e := filepath.Rel(pair[0], pair[1])
+		if e == nil && filepath.IsLocal(r) {
+			return true
+		}
+	}
+	return false
 }

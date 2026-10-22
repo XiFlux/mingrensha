@@ -1,0 +1,10 @@
+{
+  "id": "juqiang",
+  "name": "惧强",
+  "tag": "锁定技",
+  "text": "你受到伤害时，若伤害来源的体力值与手牌数均大于你，此伤害 +1。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/juqiang@1"
+  }
+}

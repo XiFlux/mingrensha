@@ -83,3 +83,33 @@ func TestRequiredConfigurationAndPort(t *testing.T) {
 		t.Fatal("all internet trusted")
 	}
 }
+
+func TestPackageAndStaticPathsStayWithinApplication(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://localhost/test")
+	t.Setenv("APP_ROOT", t.TempDir())
+	t.Setenv("UPLOAD_DIR", "data/uploads")
+	t.Setenv("HTTP_ADDR", "127.0.0.1:8080")
+	t.Setenv("PORT", "")
+	t.Setenv("TRUSTED_PROXIES", "127.0.0.1/32")
+	for _, key := range []string{"STATIC_DIR", "CHARACTER_PACKAGE_DIR"} {
+		t.Setenv(key, "../outside")
+		if _, err := LoadFor("migrate"); err == nil {
+			t.Fatalf("accepted escaping %s", key)
+		}
+		t.Setenv(key, ".")
+		if _, err := LoadFor("migrate"); err == nil {
+			t.Fatalf("accepted application root as %s", key)
+		}
+		t.Setenv(key, "")
+	}
+	c, err := LoadFor("migrate")
+	if err != nil || c.StaticDir == "" || c.CharacterPackageDir == "" {
+		t.Fatalf("missing package paths: %v", err)
+	}
+	for _, p := range []string{"current/web/private-packages", "data/uploads/private-packages", "data", "current"} {
+		t.Setenv("CHARACTER_PACKAGE_DIR", p)
+		if _, err := LoadFor("migrate"); err == nil {
+			t.Fatalf("accepted private package/public overlap: %s", p)
+		}
+	}
+}

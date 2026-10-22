@@ -188,6 +188,10 @@ func (r *Room) effectRules(x Step, now time.Time) {
 	if !r.living(x.Target) {
 		return
 	}
+	if skill, ok := r.cardImmunity(x.Target, x.Card.Kind); ok {
+		r.emit("skill", x.Target, nil, 0, nil, skill.ID)
+		return
+	}
 	p := r.Members[x.Target]
 	switch x.Card.Kind {
 	case "tao":

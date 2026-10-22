@@ -11,6 +11,7 @@ import { CardGallery } from './ui/CardGallery';
 import { ModePickScreen } from './ui/ModePickScreen';
 import type { FormalMode, PracticeRole } from './game/modes';
 import {GameDisplay} from './ui/GameDisplay';
+import {lockLocalCatalog,refreshCatalog} from './content/catalog';
 
 // 对局界面含 three.js 场景，体积最大：按需加载，主菜单与图鉴不必等它下载
 const GameScreen = lazy(() => import('./ui/GameScreen').then((m) => ({ default: m.GameScreen })));
@@ -64,7 +65,10 @@ export default function App() {
   const systemReduced = usePrefersReduced();
   const [reducedPref, setReducedPref] = useState<boolean | null>(null);
   const reduced = reducedPref ?? systemReduced;
-  const [screen, setScreen] = useState<Screen>(initialScreen);
+  const [screen, setScreenState] = useState<Screen>(()=>{const initial=initialScreen();lockLocalCatalog(initial.name==='game',initial.name==='game'?initial.config.mode:undefined);return initial;});
+  const [,setCatalogRevision]=useState(0);
+  const setScreen=(next:Screen)=>{if(next.name==='game')lockLocalCatalog(false);lockLocalCatalog(next.name==='game',next.name==='game'?next.config.mode:undefined);setScreenState(next);};
+  useEffect(()=>{if(screen.name==='game')return;let active=true;void refreshCatalog().then(changed=>{if(changed&&active)setCatalogRevision(n=>n+1);});return()=>{active=false;};},[screen.name]);
   const [hallMode,setHallMode] = useState<FormalMode>(()=>{try{const value=localStorage.getItem('mrs.mode');return value==='team4'||value==='landlord3'?value:'identity5';}catch{return 'identity5';}});
   const [practice,setPractice] = useState<PracticeRole>(()=>{const role=new URLSearchParams(location.search).get('role');return role==='farmer'||role==='landlord'?role:'random';});
   const selectMode=(mode:FormalMode)=>{setHallMode(mode);try{localStorage.setItem('mrs.mode',mode);}catch{/* 隐私模式沿用本次选择 */}};

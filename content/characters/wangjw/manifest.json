@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.wangjw",
+  "version": "1.0.0",
+  "characterId": "wangjw",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/guilu@1",
+      "builtin/chaocuo@1",
+      "builtin/kaige@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "guilu",
+    "chaocuo",
+    "kaige"
+  ]
+}

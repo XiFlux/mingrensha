@@ -1,0 +1,16 @@
+{
+  "id": "shinji",
+  "name": "伊格伸治",
+  "faction": "下北泽",
+  "female": false,
+  "maxHp": 3,
+  "portrait": "assets/portraits/shinji.jpg",
+  "focus": "50% 20%",
+  "tone": [
+    "#1d2420",
+    "#4a3c26"
+  ],
+  "brief": "著名的水墨画大师，擅长泼墨山水画。",
+  "biography": "著名的水墨画大师，擅长泼墨山水画。（原创角色）",
+  "hp": 3
+}

@@ -1,0 +1,24 @@
+{
+  "id": "wangjw",
+  "name": "汪精卫",
+  "faction": "国民党",
+  "female": false,
+  "portrait": "assets/portraits/wangjw.jpg",
+  "focus": "50% 18%",
+  "tone": [
+    "#1d2a24",
+    "#3a2a22"
+  ],
+  "brief": "“引刀成一快，不负少年头。”",
+  "forms": {
+    "success": {
+      "portrait": "assets/portraits/wangjw-mid.jpg"
+    },
+    "fail": {
+      "portrait": "assets/portraits/wangjw-old.jpg"
+    }
+  },
+  "biography": "早年追随孙中山加入同盟会，1910 年谋刺清摄政王载沣，事败入狱，狱中诗句传诵一时。后为国民党元老。抗战期间投敌，组建汪伪政权，为后世唾弃。游戏中以少年、if 线中年与晚年三种面貌出现，对应其“朝措”任务的不同结局。",
+  "hp": 4,
+  "maxHp": 4
+}

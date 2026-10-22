@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.luxun",
+  "version": "1.0.0",
+  "characterId": "luxun",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/huobi@1",
+      "builtin/hengmei@1",
+      "builtin/xuni@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "huobi",
+    "hengmei",
+    "xuni"
+  ]
+}

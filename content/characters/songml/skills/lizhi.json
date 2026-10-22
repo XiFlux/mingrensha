@@ -1,0 +1,10 @@
+{
+  "id": "lizhi",
+  "name": "丽质",
+  "tag": "锁定技",
+  "text": "游戏开始时，你额外摸两张牌。你的手牌上限始终+2。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/lizhi@1"
+  }
+}

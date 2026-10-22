@@ -1,0 +1,9 @@
+{
+  "forms": {},
+  "effects": {
+    "huidi": {
+      "preset": "wave",
+      "durationMs": 3000
+    }
+  }
+}

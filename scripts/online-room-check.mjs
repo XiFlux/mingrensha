@@ -61,7 +61,7 @@ try{
   const dialog=pages[i].getByRole('dialog',{name:'输入房间密码'});await dialog.waitFor();
   if(i===1){
    await dialog.getByLabel('加入房间密码',{exact:true}).fill('wrong-secret');await dialog.getByRole('button',{name:'确认加入',exact:true}).click();
-   await dialog.getByRole('alert').filter({hasText:'正确的房间密码'}).waitFor();assert.equal((await data(await contexts[i].request.get(`${root}/api/v1/rooms/current`))).code,'');
+   await pages[i].getByRole('alert').filter({hasText:'正确的房间密码'}).waitFor();assert.equal((await data(await contexts[i].request.get(`${root}/api/v1/rooms/current`))).code,'');
    await pages[i].screenshot({path:`${output}/password-prompt.png`,fullPage:true});
   }
   await dialog.getByLabel('加入房间密码',{exact:true}).fill(roomPassword);await dialog.getByRole('button',{name:'确认加入',exact:true}).click();
@@ -101,7 +101,7 @@ try{
   assert.equal(serialized.includes('userId'),false);assert.equal('deck' in views[i],false);
  }
  record('fifth character confirmation starts automatically, preserving assigned identities and character choices; hidden information stays private');
- if(views[0].engine==='identity5-skills-v2'){
+ if(views[0].engine!=='identity5-basic-v1'){
   for(let seat=0;seat<5;seat++)await pages[0].locator(`[data-online-fx="draw"][data-source-seat="${seat}"]`).first().waitFor({state:'attached'});
   assert.ok(await pages[0].locator('[data-online-fx="draw"]').evaluateAll(els=>els.every(e=>Number(e.dataset.fromX)>0&&Number(e.dataset.fromY)>0)),'draw animation started before the deck anchor was ready');
  }
@@ -127,21 +127,21 @@ try{
    await pages[turn].locator(`[data-card="${sha.id}"]`).click();
    await pages[turn].getByRole('button',{name:`选择目标 ${own.members[victim].nickname}`,exact:true}).click();
    await pages[turn].getByRole('button',{name:'出牌',exact:true}).click();
-   if(own.engine==='identity5-skills-v2')await Promise.all(pages.map(async page=>{
+   if(own.engine!=='identity5-basic-v1')await Promise.all(pages.map(async page=>{
     const fx=page.locator(`[data-online-fx="aim"][data-source-seat="${turn}"][data-target-seat="${victim}"]`).last();await fx.waitFor({state:'attached'});
     const endpoints=await fx.evaluate(el=>({x1:Number(el.dataset.fromX),y1:Number(el.dataset.fromY),x2:Number(el.dataset.toX),y2:Number(el.dataset.toY)}));
     const from=await page.locator(`[data-online-seat="${turn}"] .online-seat`).boundingBox(),to=await page.locator(`[data-online-seat="${victim}"] .online-seat`).boundingBox();
     assert.ok(Math.abs(endpoints.x1-from.x-from.width/2)<2&&Math.abs(endpoints.y1-from.y-from.height/2)<2,'wrong animation source');assert.ok(Math.abs(endpoints.x2-to.x-to.width/2)<2&&Math.abs(endpoints.y2-to.y-to.height/2)<2,'wrong animation destination');
    }));
    await pages[victim].getByRole('button',{name:'放弃响应',exact:true}).waitFor();
-   const response=await view(victim,code);assert.equal(response.decision?.kind??response.prompt?.kind,response.engine==='identity5-skills-v2'?'response':'attack');assert.equal((response.decision??response.prompt).responder,victim);const dodge=response.hand.find(c=>c.kind==='shan');
+   const response=await view(victim,code);assert.equal(response.decision?.kind??response.prompt?.kind,response.engine!=='identity5-basic-v1'?'response':'attack');assert.equal((response.decision??response.prompt).responder,victim);const dodge=response.hand.find(c=>c.kind==='shan');
    if(dodge){if(response.decision)await pages[victim].locator('.online-decision-cards>button').filter({hasText:'闪'}).first().click();else await pages[victim].locator(`[data-card="${dodge.id}"]`).click();await pages[victim].getByRole('button',{name:'响应',exact:true}).click();}
    else await pages[victim].getByRole('button',{name:'放弃响应',exact:true}).click();
    await pages[victim].getByRole('button',{name:'放弃响应',exact:true}).waitFor({state:'hidden'});attacked=true;
   }else{let next=own;while(next.hand.length>next.members[turn].hp){await command(turn,code,'discard',{cardId:next.hand[0].id});next=await view(turn,code);}await command(turn,code,'end');}
  }
  assert.ok(attacked,'could not exercise a real attack');record('a player attacks an adjacent seat and the target responds or gives up through validated server commands');
- if(views[0].engine==='identity5-skills-v2'){
+ if(views[0].engine!=='identity5-basic-v1'){
   const master=await view(0,code),actor=master.turn,viewer=(actor+2)%5;
   await contexts[viewer].setOffline(true);await pages[viewer].locator('.online-connection.is-reconnecting').waitFor();
   let own=await view(actor,code);while(own.hand.length>own.members[actor].hp){await command(actor,code,'discard',{cardId:own.hand[0].id});own=await view(actor,code);}await command(actor,code,'end');

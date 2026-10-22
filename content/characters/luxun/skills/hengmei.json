@@ -1,0 +1,10 @@
+{
+  "id": "hengmei",
+  "name": "横眉",
+  "tag": "锁定技",
+  "text": "你的虚拟牌无距离与次数限制。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/hengmei@1"
+  }
+}

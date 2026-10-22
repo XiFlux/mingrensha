@@ -1,6 +1,7 @@
 package game
 
 import (
+	"mingrensha/backend/internal/content"
 	"slices"
 	"time"
 )
@@ -37,6 +38,12 @@ func (r *Room) startRules(now time.Time) error {
 		if r.has(i, "lizhi") {
 			r.drawRules(i, 2)
 			r.emit("skill", i, nil, 0, nil, "lizhi")
+		}
+		for _, skill := range r.characterSkills(i) {
+			if r.Engine == PackagesEngine && !skill.Derived && content.SkillKey(skill) == "start_draw" {
+				r.drawRules(i, content.SkillParam(skill, "amount"))
+				r.emit("skill", i, nil, 0, nil, skill.ID)
+			}
 		}
 	}
 	r.Round, r.Turns = 1, 1
@@ -292,6 +299,11 @@ func (r *Room) handLimit(seat int) int {
 	}
 	if p.Skills.Flags["yuhuo"] {
 		n--
+	}
+	for _, skill := range r.characterSkills(seat) {
+		if r.Engine == PackagesEngine && !skill.Derived && content.SkillKey(skill) == "hand_limit" {
+			n += content.SkillParam(skill, "amount")
+		}
 	}
 	return max(0, n)
 }

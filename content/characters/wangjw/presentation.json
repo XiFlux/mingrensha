@@ -1,0 +1,22 @@
+{
+  "forms": {
+    "success": {
+      "condition": "mission_success",
+      "portrait": "assets/portraits/wangjw-mid.jpg"
+    },
+    "fail": {
+      "condition": "mission_fail",
+      "portrait": "assets/portraits/wangjw-old.jpg"
+    }
+  },
+  "effects": {
+    "chaocuo-success": {
+      "preset": "transform",
+      "durationMs": 3000
+    },
+    "chaocuo-fail": {
+      "preset": "transform",
+      "durationMs": 3000
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.wangyq",
+  "version": "1.0.0",
+  "characterId": "wangyq",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/chujian@1",
+      "builtin/shouxi@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "chujian",
+    "shouxi"
+  ]
+}

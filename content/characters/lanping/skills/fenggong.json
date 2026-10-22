@@ -1,0 +1,10 @@
+{
+  "id": "fenggong",
+  "name": "逢共",
+  "tag": "觉醒技",
+  "text": "准备阶段，若你已存活 2 回合，你更名为“江青”，并从以下三项中选择两项：1. 强化【危安】；2. 失去【戏骨】，获得【乱权】；3. 加 1 点体力上限并回复 1 点体力。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/fenggong@1"
+  }
+}

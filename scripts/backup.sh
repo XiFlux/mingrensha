@@ -19,7 +19,11 @@ destination="$MRS_ROOT/backups/$stamp"
 mkdir -p -- "$destination"
 "$release/bin/mingrensha" backup --file "$destination/database.dump" 9>&-
 if [[ -d "$uploads" ]]; then tar -C "$uploads" -czf "$destination/uploads.tar.gz" .; fi
+packages="${CHARACTER_PACKAGE_DIR:-data/character-packages}"; [[ "$packages" == /* ]] || packages="$MRS_ROOT/$packages"
+packages="$(realpath -m -- "$packages")"
+[[ "$packages" == "$MRS_ROOT/"* ]] || mrs_die 'CHARACTER_PACKAGE_DIR is outside the application.'
+if [[ -d "$packages" ]]; then tar -C "$packages" -czf "$destination/character-packages.tar.gz" .; fi
 cp -- "$release/release.json" "$destination/release.json"
 printf 'Securely copy .env separately; it is intentionally not bundled here.\n' > "$destination/README.txt"
-(cd -- "$destination"; sha256sum database.dump release.json > SHA256SUMS; if [[ -f uploads.tar.gz ]]; then sha256sum uploads.tar.gz >> SHA256SUMS; fi)
+(cd -- "$destination"; sha256sum database.dump release.json > SHA256SUMS; if [[ -f uploads.tar.gz ]]; then sha256sum uploads.tar.gz >> SHA256SUMS; fi; if [[ -f character-packages.tar.gz ]]; then sha256sum character-packages.tar.gz >> SHA256SUMS; fi)
 printf 'Consistent backup: %s\n' "$destination"

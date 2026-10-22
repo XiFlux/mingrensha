@@ -1,0 +1,10 @@
+{
+  "id": "huobi",
+  "name": "活笔",
+  "tag": "触发技",
+  "text": "你使用且失去一张手牌后，将一张同名虚拟牌置入你的手牌。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/huobi@1"
+  }
+}

@@ -31,7 +31,7 @@ export function OnlineLobby(props:Props){
   <p className="online-rules">断线座位保留60秒；等待阶段无需选择角色。</p>
   <Seats view={view} seconds={seconds}/>
   <div className="online-lobby-controls"><button className="btn btn-primary" disabled={!connected||busy} onClick={()=>onCommand('ready')}>{me?.ready?'取消准备':'准备'}</button><span>{view.members.filter(p=>p.ready).length} / 5 已准备</span></div>
-  <p className="online-rules">{view.engine==='identity5-skills-v2'?'人物技能规则 · 锦囊与装备已开放':'基础规则 · 无人物技能 / 装备'} · 响应20秒 · 回合90秒</p>
+  <p className="online-rules">{view.engine!=='identity5-basic-v1'?'人物技能规则 · 锦囊与装备已开放':'基础规则 · 无人物技能 / 装备'} · 响应20秒 · 回合90秒</p>
  </section>;
 }
 
@@ -45,10 +45,10 @@ export function OnlineCharacterSelection(props:Props){
   <section className="online-character-pool" aria-label="选择角色"><h2>名人请柬</h2><div className="online-character-grid">{view.characters.map(ch=>{
     const taken=view.members.find(p=>p.seat!==view.self&&p.charId===ch.id),selected=me?.charId===ch.id;
     return <button key={ch.id} type="button" className={`online-character-option${selected?' selected':''}`} aria-label={`选择角色 ${ch.name}`} aria-pressed={selected} disabled={!connected||busy||!!taken} onClick={()=>onCommand('choose',{charId:ch.id})}>
-      <img src={ch.portrait} alt="" style={{objectPosition:ch.focus}} draggable={false}/><strong>{ch.name}</strong><small>{view.engine==='identity5-skills-v2'?(ch.skills?.filter(s=>!s.derived).map(s=>s.name).join(' · ')||'无已定义技能'):'基础规则'}</small><small>{taken?'已被选择':selected?'当前选择':`体力 ${ch.hp} / ${ch.maxHp}`}</small>
+      <img src={ch.portrait} alt="" style={{objectPosition:ch.focus}} draggable={false}/><strong>{ch.name}</strong><small>{view.engine!=='identity5-basic-v1'?(ch.skills?.filter(s=>!s.derived).map(s=>s.name).join(' · ')||'无已定义技能'):'基础规则'}</small><small>{taken?'已被选择':selected?'当前选择':`体力 ${ch.hp} / ${ch.maxHp}`}</small>
     </button>;
   })}</div></section>
-  <div className="online-selection-footer"><p>{me?.charId?`已选 · ${view.characters.find(ch=>ch.id===me.charId)?.name}`:'请先选择一位名人'}<small>{view.engine==='identity5-skills-v2'?'已开放九组已定义技能和装备':'此旧房间继续使用基础规则'}</small></p><button className="btn btn-primary" disabled={!connected||busy||!me?.charId||me.confirmed} onClick={()=>onCommand('confirm')}>{me?.confirmed?'已确认，等待同桌':'确认选角'}</button><span>{view.members.filter(p=>p.confirmed).length} / 5 已确认</span></div>
+  <div className="online-selection-footer"><p>{me?.charId?`已选 · ${view.characters.find(ch=>ch.id===me.charId)?.name}`:'请先选择一位名人'}<small>{view.engine!=='identity5-basic-v1'?'已开放九组已定义技能和装备':'此旧房间继续使用基础规则'}</small></p><button className="btn btn-primary" disabled={!connected||busy||!me?.charId||me.confirmed} onClick={()=>onCommand('confirm')}>{me?.confirmed?'已确认，等待同桌':'确认选角'}</button><span>{view.members.filter(p=>p.confirmed).length} / 5 已确认</span></div>
   <p className="online-rules">断线60秒内可恢复选角。选角阶段有人离开或重连超时，将退回等待室重新准备。</p>
  </section>;
 }

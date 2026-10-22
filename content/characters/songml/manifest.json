@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.songml",
+  "version": "1.0.0",
+  "characterId": "songml",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/lizhi@1",
+      "builtin/wanzun@1",
+      "builtin/ciyou@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "lizhi",
+    "wanzun",
+    "ciyou"
+  ]
+}

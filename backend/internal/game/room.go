@@ -48,6 +48,8 @@ type Character struct {
 	Forms            map[string]content.Form `json:"forms,omitempty"`
 	AwakenedName     string                  `json:"awakenedName,omitempty"`
 	AwakenedPortrait string                  `json:"awakenedPortrait,omitempty"`
+	PackageRef       *content.PackageRef     `json:"packageRef,omitempty"`
+	Presentation     *content.Presentation   `json:"presentation,omitempty"`
 }
 type Member struct {
 	UserID    string          `json:"userId"`
@@ -139,6 +141,8 @@ type PublicMember struct {
 	HandCount      int             `json:"handCount"`
 	Skills         SkillPublic     `json:"skills"`
 	Equips         map[string]Card `json:"equips,omitempty"`
+	ActiveSkills   []content.Skill `json:"activeSkills"`
+	CurrentForm    *CurrentForm    `json:"currentForm,omitempty"`
 }
 type View struct {
 	Code         string                           `json:"code"`
@@ -172,6 +176,7 @@ type View struct {
 	Phase        string                           `json:"phase"`
 	PlayOptions  map[string]map[string]PlayOption `json:"playOptions,omitempty"`
 	Combat       *CombatView                      `json:"combat,omitempty"`
+	SkillActions []SkillAction                    `json:"skillActions,omitempty"`
 }
 
 func RandomID() string {
@@ -211,12 +216,16 @@ func (r *Room) note(s string) {
 func New(id, code, catalogID string, doc content.Document, host Member, now time.Time) (*Room, error) {
 	r := &Room{ID: id, Code: code, Engine: Engine, CatalogID: catalogID, Status: "waiting", Version: 1, Members: make([]*Member, 5), Turn: -1, Log: []string{}, CardFaces: map[string]CardFace{}}
 	for _, ch := range doc.Characters {
-		if ch.Enabled == nil || *ch.Enabled {
+		if err := content.ValidateCharacter(ch); err != nil {
+			return nil, invalid(err.Error())
+		}
+		if resolved, ok := content.ResolveMode(ch, "online.identity5"); ok {
+			ch = resolved
 			hp := ch.HP
 			if ch.InitialHP != nil {
 				hp = *ch.InitialHP
 			}
-			r.Characters = append(r.Characters, Character{ID: ch.ID, Name: ch.Name, Faction: ch.Faction, Brief: ch.Brief, Portrait: ch.Portrait, Focus: ch.Focus, HP: hp, MaxHP: ch.MaxHP, Skills: ch.Skills, Forms: ch.Forms, AwakenedName: ch.AwakenedName, AwakenedPortrait: ch.AwakenedPortrait})
+			r.Characters = append(r.Characters, Character{ID: ch.ID, Name: ch.Name, Faction: ch.Faction, Brief: ch.Brief, Portrait: ch.Portrait, Focus: ch.Focus, HP: hp, MaxHP: ch.MaxHP, Skills: ch.Skills, Forms: ch.Forms, AwakenedName: ch.AwakenedName, AwakenedPortrait: ch.AwakenedPortrait, PackageRef: ch.PackageRef, Presentation: ch.Presentation})
 		}
 	}
 	enabled := map[string]bool{}
@@ -262,7 +271,7 @@ func (r *Room) View(user string, now time.Time) View {
 		if p.OfflineAt != 0 {
 			until = p.OfflineAt + Grace.Milliseconds()
 		}
-		v.Members = append(v.Members, PublicMember{UID: p.UID, Nickname: p.Nickname, Seat: i, CharID: p.CharID, Ready: p.Ready, Confirmed: p.Confirmed, Online: p.OfflineAt == 0, ReconnectUntil: until, Role: role, HP: p.HP, MaxHP: p.MaxHP, Alive: p.Alive, HandCount: r.realCount(i), Skills: r.skillPublic(i), Equips: p.Equips})
+		v.Members = append(v.Members, PublicMember{UID: p.UID, Nickname: p.Nickname, Seat: i, CharID: p.CharID, Ready: p.Ready, Confirmed: p.Confirmed, Online: p.OfflineAt == 0, ReconnectUntil: until, Role: role, HP: p.HP, MaxHP: p.MaxHP, Alive: p.Alive, HandCount: r.realCount(i), Skills: r.skillPublic(i), Equips: p.Equips, ActiveSkills: []content.Skill{}})
 	}
 	if self >= 0 {
 		v.Hand = append(v.Hand, r.Members[self].Hand...)
@@ -355,7 +364,7 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	if r.Status != "playing" || !p.Alive {
 		return invalid("当前无法操作")
 	}
-	if r.Engine == SkillsEngine {
+	if IsRulesEngine(r.Engine) {
 		return r.applyRules(actor, c, now)
 	}
 	if r.Prompt != nil {
@@ -473,7 +482,7 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	return invalid("不支持的操作")
 }
 func (r *Room) start(now time.Time) error {
-	if r.Engine == SkillsEngine {
+	if IsRulesEngine(r.Engine) {
 		return r.startRules(now)
 	}
 	r.Status = "playing"
@@ -586,7 +595,7 @@ func (r *Room) take(seat, index int) Card {
 	return c
 }
 func (r *Room) draw(seat, n int) {
-	if r.Engine == SkillsEngine {
+	if IsRulesEngine(r.Engine) {
 		r.drawRules(seat, n)
 		return
 	}
@@ -770,7 +779,7 @@ func (r *Room) die(victim, source int) {
 		if killer.Role == "commander" && p.Role == "staff" {
 			cards := killer.Hand
 			killer.Hand = []Card{}
-			if r.Engine == SkillsEngine {
+			if IsRulesEngine(r.Engine) {
 				r.dropRules(source, cards, false)
 			} else {
 				r.Discard = append(r.Discard, cards...)
@@ -824,7 +833,7 @@ func (r *Room) Tick(now time.Time) bool {
 	if r.Status != "playing" {
 		return false
 	}
-	if r.Engine == SkillsEngine {
+	if IsRulesEngine(r.Engine) {
 		return r.tickRules(now)
 	}
 	r.normalizeRescue()

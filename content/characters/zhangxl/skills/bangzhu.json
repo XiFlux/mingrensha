@@ -1,0 +1,10 @@
+{
+  "id": "bangzhu",
+  "name": "帮主",
+  "tag": "主动技",
+  "text": "出牌阶段限一次，你可以失去 1 点体力，视为使用一张【帮派火并】。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/bangzhu@1"
+  }
+}

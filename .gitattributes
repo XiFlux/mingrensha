@@ -1,2 +1,8 @@
 *.sh text eol=lf
 *.sql text eol=lf
+content/characters/**/*.json text eol=lf
+content/characters/**/README.md text eol=lf
+content/characters/**/checksums.sha256 text eol=lf
+src/content/generated-characters.json text eol=lf
+backend/seed/*.json text eol=lf
+backend/testdata/*.json text eol=lf

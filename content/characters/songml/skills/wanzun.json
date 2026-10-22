@@ -1,0 +1,10 @@
+{
+  "id": "wanzun",
+  "name": "挽尊",
+  "tag": "主动技",
+  "text": "出牌阶段限一次，你可以令全场体力值大于你的角色按座次各将一张牌背面朝上置于牌堆底。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/wanzun@1"
+  }
+}

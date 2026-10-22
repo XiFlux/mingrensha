@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.zhou",
+  "version": "1.0.0",
+  "characterId": "zhou",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [],
+    "uiCapabilities": []
+  },
+  "skillOrder": []
+}

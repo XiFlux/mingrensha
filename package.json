@@ -1,8 +1,8 @@
 {
   "name": "mingrensha",
   "private": true,
-  "version": "0.1.5-7",
-  "releaseVersion": "0.1.5.7",
+  "version": "0.1.5-8",
+  "releaseVersion": "0.1.5.8",
   "type": "module",
   "description": "名人杀 · 海上暗局：六人民国赌场卡牌对战原型",
   "scripts": {
@@ -42,7 +42,13 @@
     "check:mobile": "node scripts/mobile-display-check.mjs",
     "check:online-presentation": "esbuild scripts/online-presentation-check.ts --bundle --platform=node --outfile=scripts/.online-presentation.cjs --log-level=warning && node scripts/.online-presentation.cjs",
     "check:game-notices": "node scripts/game-notices-check.mjs",
-    "check:online-skills": "node scripts/online-skills-check.mjs"
+    "check:online-skills": "node scripts/online-skills-check.mjs",
+    "content:build": "node scripts/character-packages.mjs",
+    "content:check": "node scripts/character-packages.mjs --check",
+    "predev": "npm run content:build",
+    "prebuild": "npm run content:build",
+    "preexport:backend": "npm run content:build",
+    "check:character-content": "esbuild scripts/character-content-check.ts --bundle --platform=node --outfile=scripts/.character-content.cjs --log-level=warning && node scripts/.character-content.cjs"
   },
   "dependencies": {
     "@fontsource/ma-shan-zheng": "^5.3.1",

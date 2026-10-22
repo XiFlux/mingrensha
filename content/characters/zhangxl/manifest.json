@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.zhangxl",
+  "version": "1.0.0",
+  "characterId": "zhangxl",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/bangzhu@1",
+      "builtin/juqiang@1",
+      "builtin/fudi@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "bangzhu",
+    "juqiang",
+    "fudi"
+  ]
+}

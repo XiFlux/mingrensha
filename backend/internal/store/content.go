@@ -72,20 +72,37 @@ func (s *Store) contentTx(ctx context.Context, actor string) (pgx.Tx, error) {
 }
 func readDraft(ctx context.Context, tx pgx.Tx) (Draft, error) {
 	var d Draft
-	var raw []byte
+	var raw, baseline []byte
 	_, err := tx.Exec(ctx, "INSERT INTO catalog_drafts(singleton,base_release_id,document) SELECT true,r.id,r.document FROM catalog_releases r JOIN catalog_current c ON c.release_id=r.id WHERE c.singleton ON CONFLICT(singleton) DO NOTHING")
 	if err != nil {
 		return d, err
 	}
-	err = tx.QueryRow(ctx, "SELECT d.revision,d.base_release_id,d.document,d.updated_at,d.document<>r.document FROM catalog_drafts d JOIN catalog_releases r ON r.id=d.base_release_id WHERE d.singleton FOR UPDATE OF d").Scan(&d.Revision, &d.BaseReleaseID, &raw, &d.UpdatedAt, &d.HasChanges)
+	err = tx.QueryRow(ctx, "SELECT d.revision,d.base_release_id,d.document,d.updated_at,r.document FROM catalog_drafts d JOIN catalog_releases r ON r.id=d.base_release_id WHERE d.singleton FOR UPDATE OF d").Scan(&d.Revision, &d.BaseReleaseID, &raw, &d.UpdatedAt, &baseline)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, ErrNotFound
 	}
 	if err != nil {
 		return d, err
 	}
-	err = json.Unmarshal(raw, &d.Document)
-	return d, err
+	if err = json.Unmarshal(raw, &d.Document); err != nil {
+		return d, err
+	}
+	// Historical immutable releases may contain empty maps/optional fields that
+	// typed saves omit. Compare effective content, without rewriting history.
+	var base content.Document
+	if err = json.Unmarshal(baseline, &base); err != nil {
+		return d, err
+	}
+	currentCanonical, err := json.Marshal(d.Document)
+	if err != nil {
+		return d, err
+	}
+	baseCanonical, err := json.Marshal(base)
+	if err != nil {
+		return d, err
+	}
+	d.HasChanges = !bytes.Equal(currentCanonical, baseCanonical)
+	return d, nil
 }
 func auditContent(ctx context.Context, tx pgx.Tx, actor, action, target, reason string, extra map[string]any) error {
 	if extra == nil {
@@ -349,6 +366,7 @@ func (s *Store) RollbackCatalog(ctx context.Context, actor string, revision int6
 	if previous == id {
 		return d, fmt.Errorf("%w: 已经是当前版本", ErrInvalid)
 	}
+	d.Document = content.Document{}
 	if err = json.Unmarshal(raw, &d.Document); err != nil {
 		return d, err
 	}
@@ -386,6 +404,7 @@ func (s *Store) DiscardCatalogDraft(ctx context.Context, actor string, revision 
 	if err = tx.QueryRow(ctx, "SELECT r.id,r.document FROM catalog_releases r JOIN catalog_current c ON c.release_id=r.id WHERE c.singleton").Scan(&d.BaseReleaseID, &raw); err != nil {
 		return d, err
 	}
+	d.Document = content.Document{}
 	if err = json.Unmarshal(raw, &d.Document); err != nil {
 		return d, err
 	}

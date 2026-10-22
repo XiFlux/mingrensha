@@ -2,6 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '../contracts/account';
 import type { CardDefinition, CatalogDocument, CatalogDraft, CatalogRelease, CharacterDefinition, DeckCard, MediaAsset } from '../contracts/content';
 import { api } from './api';
+import { CharacterPackages } from './CharacterPackages';
+import { CharacterRulesEditor } from './CharacterRulesEditor';
+import type { PackageCapabilities } from './packageApi';
 
 const imageURL = (path: string) => path.startsWith('assets/') ? `/admin/media/${path.slice(7)}` : path;
 const assetURL = (id: string) => `/api/v1/assets/${id}`;
@@ -13,9 +16,9 @@ export function CatalogManager({ session }: { session: Session }) {
   const [draft, setDraft] = useState<CatalogDraft | null>(null), [templates, setTemplates] = useState<CatalogDocument | null>(null);
   const [releases, setReleases] = useState<CatalogRelease[]>([]), [assets, setAssets] = useState<MediaAsset[]>([]);
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true);
-  const [group, setGroup] = useState<'cards' | 'characters' | 'decks' | 'assets' | 'history'>('cards');
+  const [group, setGroup] = useState<'cards' | 'characters' | 'packages' | 'decks' | 'assets' | 'history'>('cards');
   const [search, setSearch] = useState(''), [editor, setEditor] = useState<Editor | null>(null), [reason, setReason] = useState('');
-  const [skillsText, setSkillsText] = useState(''), [formsText, setFormsText] = useState('');
+  const [capabilities, setCapabilities] = useState<PackageCapabilities | null>(null);
   const [rollbackID, setRollbackID] = useState(''), [conflict, setConflict] = useState(false);
   const [deckKind, setDeckKind] = useState('sha'), [deckSuit, setDeckSuit] = useState('spade'), [deckRank, setDeckRank] = useState(1), [deckCount, setDeckCount] = useState(1);
 
@@ -25,6 +28,7 @@ export function CatalogManager({ session }: { session: Session }) {
       api<{ items: CatalogRelease[] }>('/admin/catalog/releases'), api<{ items: MediaAsset[] }>('/admin/assets'),
     ]);
     setDraft(d); setTemplates(t); setReleases(r.items); setAssets(a.items); setConflict(false);
+    setCapabilities(await api<PackageCapabilities>('/admin/character-packages/capabilities'));
   };
   useEffect(() => { let active = true;
     // This component belongs to one logged-in session and is unmounted on logout.
@@ -35,7 +39,7 @@ export function CatalogManager({ session }: { session: Session }) {
   const act = async (work: () => Promise<void>) => { setBusy(true); setError(''); setNotice(''); try { await work(); } catch (e) { fail(e); } finally { setBusy(false); } };
   const open = (value: ItemEditor) => {
     const next = structuredClone(value); setEditor(next); setReason(''); setError(''); setNotice('');
-    if (next.kind === 'characters') { setSkillsText(JSON.stringify(next.item.skills, null, 2)); setFormsText(JSON.stringify(next.item.forms ?? {}, null, 2)); }
+    if (next.kind === 'characters' && next.create) delete next.item.packageRef;
   };
   const updateCard = (patch: Partial<CardDefinition>) => setEditor(v => v?.kind === 'cards' ? { ...v, item: { ...v.item, ...patch } } : v);
   const updateCharacter = (patch: Partial<CharacterDefinition>) => setEditor(v => v?.kind === 'characters' ? { ...v, item: { ...v.item, ...patch } } : v);
@@ -44,7 +48,7 @@ export function CatalogManager({ session }: { session: Session }) {
       let item: unknown;
       if (editor.kind === 'decks') item = editor.items;
       else if (editor.kind === 'cards') item = editor.item;
-      else { const c = { ...editor.item, skills: JSON.parse(skillsText), forms: JSON.parse(formsText) };
+      else { const c = { ...editor.item };
         if (!c.awakenedName && !c.awakenedPortrait) { delete c.awakenedName; delete c.awakenedPortrait; }
         item = c;
       }
@@ -65,7 +69,7 @@ export function CatalogManager({ session }: { session: Session }) {
   };
   const publish = () => { if (!draft) return; void act(async () => {
     const d = await api<CatalogDraft>('/admin/catalog/publish', 'POST', { revision: draft.revision, reason }, session.csrfToken);
-    setDraft(d); setReason(''); setEditor(null); setReleases((await api<{ items: CatalogRelease[] }>('/admin/catalog/releases')).items); setNotice('新目录版本已发布。现有单机游戏仍使用原静态配置。');
+    setDraft(d); setReason(''); setEditor(null); setReleases((await api<{ items: CatalogRelease[] }>('/admin/catalog/releases')).items); setNotice('新目录版本已发布，将用于后续新牌局。正在进行的牌局保留原配置。');
   }); };
   const rollback = () => { if (!draft || !rollbackID) return; void act(async () => {
     await api('/admin/catalog/rollback', 'POST', { revision: draft.revision, releaseId: rollbackID, reason }, session.csrfToken);
@@ -84,15 +88,16 @@ export function CatalogManager({ session }: { session: Session }) {
   const focus = editor?.kind === 'cards' ? editor.item.artwork.focus : editor?.kind === 'characters' ? editor.item.focus : '50% 50%';
   return <section className="admin-paper admin-content" aria-label="内容管理">
     <div className="admin-section-head"><h2>卡牌配置工作台</h2><span>草稿 #{draft.revision} · {draft.hasChanges ? '有未发布变更' : '与当前版本一致'}</span></div>
-    <p className="admin-muted">当前版本 {draft.baseReleaseId}。设置与图片保存在服务器数据库；现有单机牌局尚未接入此目录，发布不会改变当前游戏画面或规则。</p>
+    <p className="admin-muted">当前版本 {draft.baseReleaseId}。设置与图片保存在服务器数据库；发布用于后续新牌局，现有牌局继续使用创建时的配置。</p>
     {error && <p role="alert" className="content-alert">{error}</p>}{notice && <p role="status" className="content-notice">{notice}</p>}
     {conflict && <button disabled={busy} onClick={() => void act(async () => { await load(); setEditor(null); setNotice('已重新加载最新草稿，请重新应用需要的修改。'); })}>放弃本地编辑并加载最新草稿</button>}
     {!editor ? <>
-      <nav className="admin-content-tabs" aria-label="内容分类">{([['cards', '卡牌'], ['characters', '角色'], ['decks', '牌组'], ['assets', '素材库'], ['history', '发布与回滚']] as const).map(([key, name]) => <button key={key} disabled={busy} aria-current={group === key ? 'page' : undefined} onClick={() => { setGroup(key); setSearch(''); setError(''); setNotice(''); setReason(''); }}>{name}</button>)}</nav>
+      <nav className="admin-content-tabs" aria-label="内容分类">{([['cards', '卡牌'], ['characters', '角色'], ['packages', '角色包'], ['decks', '牌组'], ['assets', '素材库'], ['history', '发布与回滚']] as const).map(([key, name]) => <button key={key} disabled={busy} aria-current={group === key ? 'page' : undefined} onClick={() => { setGroup(key); setSearch(''); setError(''); setNotice(''); setReason(''); }}>{name}</button>)}</nav>
+      {group === 'packages' && <CharacterPackages session={session} draft={draft} capabilities={capabilities} onImported={setDraft} />}
       {(group === 'cards' || group === 'characters') && <>
         <div className="admin-search"><label>搜索内容<input value={search} onChange={e => setSearch(e.target.value)} placeholder="名称或标识" /></label><button disabled={busy} onClick={() => {
           if (group === 'cards') open({ kind: 'cards', item: { ...structuredClone(templates.cards[0]), id: '', name: '新卡牌' }, create: true });
-          else open({ kind: 'characters', item: { ...structuredClone(templates.characters[0]), id: '', name: '新角色', skills: [] }, create: true });
+          else { const item = structuredClone(templates.characters[0]); delete item.packageRef; delete item.modeProfiles; delete item.presentation; delete item.forms; delete item.awakenedName; delete item.awakenedPortrait; open({ kind: 'characters', item: { ...item, id: '', name: '新角色', skills: [] }, create: true }); }
         }}>新增{group === 'cards' ? '卡牌' : '角色'}</button></div>
         <div className="admin-definition-list">{(group === 'cards' ? doc.cards : doc.characters).filter(c => `${c.id} ${c.name}`.includes(search)).map(c => <article key={c.id}>
           <img loading="lazy" src={imageURL('artwork' in c ? c.artwork.path : c.portrait)} alt={c.name} /><div><h3>{c.name}</h3><p>{c.id} · {c.enabled === false ? '已停用' : '启用'}</p><div className="content-actions"><button disabled={busy} onClick={() => open(group === 'cards' ? { kind: 'cards', item: c as CardDefinition, create: false } : { kind: 'characters', item: c as CharacterDefinition, create: false })}>编辑{c.name}</button><button disabled={busy} onClick={() => open(group === 'cards' ? { kind: 'cards', item: { ...c as CardDefinition, id: '', name: `${c.name}副本` }, create: true } : { kind: 'characters', item: { ...c as CharacterDefinition, id: '', name: `${c.name}副本` }, create: true })}>复制</button></div></div>
@@ -135,12 +140,7 @@ export function CatalogManager({ session }: { session: Session }) {
         <label>人物传记<textarea aria-label="人物传记" maxLength={10000} value={editor.item.biography} onChange={e => updateCharacter({ biography: e.target.value })} /></label>
         <label>立绘焦点<input required value={editor.item.focus} onChange={e => updateCharacter({ focus: e.target.value })} /></label>
         {editor.item.tone.map((color, i) => <label key={i}>色调 {i + 1}<input type="color" value={color} onChange={e => updateCharacter({ tone: editor.item.tone.map((v, j) => j === i ? e.target.value : v) })} /></label>)}
-        <details><summary>技能与觉醒形态设置</summary><p className="admin-muted">技能ID复用现有模板，不支持脚本。编辑JSON时保留字段结构。</p>
-          <label>技能配置 JSON<textarea aria-label="技能配置 JSON" className="content-json" value={skillsText} onChange={e => setSkillsText(e.target.value)} /></label>
-          <label>觉醒名称<input maxLength={40} value={editor.item.awakenedName ?? ''} onChange={e => updateCharacter({ awakenedName: e.target.value })} /></label>
-          <label>觉醒立绘路径<input value={editor.item.awakenedPortrait ?? ''} onChange={e => updateCharacter({ awakenedPortrait: e.target.value })} /></label>
-          <label>任务形态 JSON<textarea aria-label="任务形态 JSON" className="content-json" value={formsText} onChange={e => setFormsText(e.target.value)} /></label>
-        </details>
+        <CharacterRulesEditor character={editor.item} templates={templates.characters.flatMap(c => c.skills)} baseline={templates.characters} capabilities={capabilities} onChange={updateCharacter} />
       </div><div>{renderImage()}</div></div>}
       {editor.kind === 'decks' && <>
         <p>{editor.id} · 共 {editor.items.length} 张牌</p><div className="content-deck-add">

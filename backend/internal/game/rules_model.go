@@ -6,8 +6,10 @@ import (
 )
 
 const SkillsEngine = "identity5-skills-v2"
+const PackagesEngine = "identity5-packages-v3"
 
-func SupportedEngine(engine string) bool { return engine == Engine || engine == SkillsEngine }
+func IsRulesEngine(engine string) bool   { return engine == SkillsEngine || engine == PackagesEngine }
+func SupportedEngine(engine string) bool { return engine == Engine || IsRulesEngine(engine) }
 
 type SkillState struct {
 	Used                                          map[string]bool `json:"used"`
@@ -65,6 +67,7 @@ type Decision struct {
 	Step     Step
 }
 type DecisionView struct {
+	Title             string    `json:"title,omitempty"`
 	ID                string    `json:"id"`
 	Kind              string    `json:"kind"`
 	Responder         int       `json:"responder"`
@@ -112,7 +115,7 @@ func NewRulesRoom(id, code, catalogID string, doc content.Document, host Member,
 	if err != nil {
 		return nil, err
 	}
-	r.Engine = SkillsEngine
+	r.Engine = PackagesEngine
 	r.Rules = &RulesState{Phase: "waiting", Events: []VisualEvent{}, Table: []TablePlay{}, Queue: []Step{}}
 	r.Template = nil
 	enabled := map[string]bool{}
@@ -152,7 +155,7 @@ func (r *Room) has(seat int, skill string) bool {
 	for _, ch := range r.Characters {
 		if ch.ID == p.CharID {
 			for _, s := range ch.Skills {
-				if s.ID == skill && !s.Derived {
+				if content.SkillKey(s) == skill && !s.Derived {
 					return true
 				}
 			}
@@ -183,6 +186,12 @@ func (r *Room) projectRules(v *View, self int) {
 	v.EventSeq = s.Seq
 	v.Table = s.Table
 	v.PlayOptions = r.playOptions(self)
+	for i := range v.Members {
+		seat := v.Members[i].Seat
+		v.Members[i].ActiveSkills = r.currentSkills(seat)
+		v.Members[i].CurrentForm = r.currentForm(seat)
+	}
+	v.SkillActions = r.skillActions(self)
 	if self >= 0 && self < len(r.Members) && r.Members[self] != nil {
 		v.Combat = &CombatView{AttackRange: r.attackRangeRules(self), HandLimit: r.handLimit(self), Drunk: r.Members[self].Skills.Drunk}
 	}
@@ -199,6 +208,7 @@ func (r *Room) projectRules(v *View, self int) {
 	}
 	x := d.Step
 	v.Decision = &DecisionView{ID: d.ID, Kind: x.Kind, Responder: x.Target, Source: x.Source, Target: x.Target, Deadline: d.Deadline, Options: x.Options, Count: x.Count, Required: x.Mode}
+	v.Decision.Title = r.decisionTitle(x)
 	if x.Kind == "save" {
 		v.Decision.Target = x.Index
 	}

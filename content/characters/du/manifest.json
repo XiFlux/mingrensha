@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.du",
+  "version": "1.0.0",
+  "characterId": "du",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [],
+    "uiCapabilities": []
+  },
+  "skillOrder": []
+}

@@ -1,0 +1,10 @@
+{
+  "id": "huidi",
+  "name": "毁堤",
+  "tag": "限定技",
+  "text": "出牌阶段，你可以令下轮开始时，除你以外的所有角色获得“冲淹”；再下一轮开始时，所有角色失去“冲淹”并获得“余祸”。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/huidi@1"
+  }
+}

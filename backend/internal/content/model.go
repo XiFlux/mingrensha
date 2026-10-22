@@ -39,34 +39,39 @@ type Card struct {
 	Artwork     Artwork    `json:"artwork"`
 }
 type Skill struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Tag     string `json:"tag"`
-	Text    string `json:"text"`
-	Derived bool   `json:"derived,omitempty"`
+	ID             string               `json:"id"`
+	Name           string               `json:"name"`
+	Tag            string               `json:"tag"`
+	Text           string               `json:"text"`
+	Derived        bool                 `json:"derived,omitempty"`
+	Implementation *SkillImplementation `json:"implementation,omitempty"`
+	Params         map[string]int       `json:"params,omitempty"`
 }
 type Form struct {
 	Name     string `json:"name,omitempty"`
 	Portrait string `json:"portrait"`
 }
 type Character struct {
-	ID               string          `json:"id"`
-	Name             string          `json:"name"`
-	Faction          string          `json:"faction"`
-	Female           bool            `json:"female"`
-	Portrait         string          `json:"portrait"`
-	Focus            string          `json:"focus"`
-	Tone             []string        `json:"tone"`
-	Brief            string          `json:"brief"`
-	Biography        string          `json:"biography"`
-	HP               int             `json:"hp"`
-	MaxHP            int             `json:"maxHp"`
-	InitialHP        *int            `json:"initialHp,omitempty"`
-	Skills           []Skill         `json:"skills"`
-	Enabled          *bool           `json:"enabled,omitempty"`
-	AwakenedName     string          `json:"awakenedName,omitempty"`
-	AwakenedPortrait string          `json:"awakenedPortrait,omitempty"`
-	Forms            map[string]Form `json:"forms,omitempty"`
+	ID               string                 `json:"id"`
+	Name             string                 `json:"name"`
+	Faction          string                 `json:"faction"`
+	Female           bool                   `json:"female"`
+	Portrait         string                 `json:"portrait"`
+	Focus            string                 `json:"focus"`
+	Tone             []string               `json:"tone"`
+	Brief            string                 `json:"brief"`
+	Biography        string                 `json:"biography"`
+	HP               int                    `json:"hp"`
+	MaxHP            int                    `json:"maxHp"`
+	InitialHP        *int                   `json:"initialHp,omitempty"`
+	Skills           []Skill                `json:"skills"`
+	Enabled          *bool                  `json:"enabled,omitempty"`
+	AwakenedName     string                 `json:"awakenedName,omitempty"`
+	AwakenedPortrait string                 `json:"awakenedPortrait,omitempty"`
+	Forms            map[string]Form        `json:"forms,omitempty"`
+	PackageRef       *PackageRef            `json:"packageRef,omitempty"`
+	ModeProfiles     map[string]ModeProfile `json:"modeProfiles,omitempty"`
+	Presentation     *Presentation          `json:"presentation,omitempty"`
 }
 type DeckCard struct {
 	ID   string `json:"id"`
@@ -90,7 +95,6 @@ var focusPattern = regexp.MustCompile(`^(100|[0-9]{1,2})(\.[0-9]{1,2})?% (100|[0
 var colorPattern = regexp.MustCompile(`^#[a-fA-F0-9]{6}$`)
 var templates Document
 var staticAssets = map[string]bool{}
-var skillIDs = map[string]bool{}
 
 func init() {
 	if err := json.Unmarshal(seed.Catalog, &templates); err != nil {
@@ -116,11 +120,6 @@ func init() {
 	var baseline any
 	_ = json.Unmarshal(seed.Catalog, &baseline)
 	walk(baseline)
-	for _, c := range templates.Characters {
-		for _, s := range c.Skills {
-			skillIDs[s.ID] = true
-		}
-	}
 }
 func Templates() Document { var d Document; _ = json.Unmarshal(seed.Catalog, &d); return d }
 func Text(s string, min, max int) bool {
@@ -197,17 +196,26 @@ func Validate(d Document, publishing bool) error {
 				return fmt.Errorf("角色 %s 的任务形态无效", c.ID)
 			}
 		}
-		seen := map[string]bool{}
-		if len(c.Skills) > 12 {
-			return fmt.Errorf("角色技能过多")
-		}
-		for _, s := range c.Skills {
-			if !skillIDs[s.ID] || seen[s.ID] || !Text(s.Name, 1, 40) || !Text(s.Tag, 1, 40) || !Text(s.Text, 1, 6000) {
-				return fmt.Errorf("角色 %s 的技能需复用受支持模板，且不能重复", c.ID)
-			}
-			seen[s.ID] = true
+		if err := ValidateCharacter(c); err != nil {
+			return err
 		}
 		chars[c.ID] = true
+	}
+	if publishing {
+		for _, mode := range []struct {
+			key   string
+			count int
+		}{{"online.identity5", 5}, {"local.identity5", 5}, {"local.team4", 4}, {"local.landlord3", 3}} {
+			count := 0
+			for _, c := range d.Characters {
+				if _, ok := ResolveMode(c, mode.key); ok {
+					count++
+				}
+			}
+			if count < mode.count {
+				return fmt.Errorf("模式 %s 至少需要%d位可用角色（当前%d位）", mode.key, mode.count, count)
+			}
+		}
 	}
 	if len(d.Decks) != 2 {
 		return fmt.Errorf("需保留basic和junzheng两种牌组")

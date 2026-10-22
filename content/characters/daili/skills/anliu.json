@@ -1,0 +1,10 @@
+{
+  "id": "anliu",
+  "name": "暗流",
+  "tag": "主动技",
+  "text": "出牌阶段限一次，你可以将一张牌当作【暗杀】使用。你使用【暗杀】没有距离与对目标的体力限制，且可以额外选择一个目标。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/anliu@1"
+  }
+}

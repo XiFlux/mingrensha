@@ -7,7 +7,7 @@ try{
  const p=await browser.newPage({viewport:{width:1920,height:1080},reducedMotion:'no-preference'});
  p.on('pageerror',e=>errors.push(e.message));
  for(const kind of (process.argv.includes('--fenggong-only')?['fenggong']:['fenggong','huidi'])){
-  await p.goto(`http://localhost:5180/scripts/fixtures/skill-cutin.html?kind=${kind}`);
+  await p.goto(`http://127.0.0.1:5180/scripts/fixtures/skill-cutin.html?kind=${kind}`,{waitUntil:"domcontentloaded"});
   await p.evaluate(()=>document.fonts.ready);
   const start=new Date('2026-10-19T00:00:00Z');await p.clock.install({time:start});await p.clock.pauseAt(new Date(start.getTime()+1000));
   await p.getByRole('button',{name:'播放三秒演出'}).click();
@@ -39,21 +39,21 @@ try{
   report.push({kind,seconds:3,samples});await p.clock.resume();
  }
  // 游戏真实入口：毁堤锁定使用次数；逢共选择后直接落位，不再翻牌。
- await p.setViewportSize({width:1366,height:768});await p.goto('http://localhost:5180/?mode=jiang');
+ await p.setViewportSize({width:1366,height:768});await p.goto('http://127.0.0.1:5180/?mode=jiang',{waitUntil:'domcontentloaded'});
  const huidi=p.getByRole('button',{name:'毁堤 · 限定',exact:true});await huidi.waitFor();await p.waitForTimeout(1500);await huidi.click();
  await p.locator('.cutin-huidi').waitFor();assert.ok(await p.locator('.stage').evaluate(el=>el.inert));
  await p.waitForTimeout(1050);await p.screenshot({path:`${out}/game-huidi.png`});
  await p.locator('.skill-cutin').waitFor({state:'detached'});assert.ok(await p.getByRole('button',{name:'毁堤 · 已用',exact:true}).isDisabled());assert.equal(await p.locator('.stage').evaluate(el=>el.inert),false);
- await p.goto('http://localhost:5180/?mode=lanping&lpturns=2');await p.locator('.cutin-fenggong').waitFor();
+ await p.goto('http://127.0.0.1:5180/?mode=lanping&lpturns=2',{waitUntil:'domcontentloaded'});await p.locator('.cutin-fenggong').waitFor();
  await p.waitForTimeout(1050);await p.screenshot({path:`${out}/game-fenggong.png`});
  await p.locator('.skill-cutin').waitFor({state:'detached'});await p.locator('.fenggong-option').nth(1).click();await p.locator('.fenggong-option').nth(2).click();await p.getByRole('button',{name:/确认觉醒/}).click();
  await p.waitForTimeout(120);assert.equal(await p.locator('.slot-self .seat-name').innerText(),'江青');assert.equal(await p.locator('.is-awakening').count(),0);
- await p.emulateMedia({reducedMotion:'reduce'});await p.goto('http://localhost:5180/?mode=lanping&lpturns=2');await p.locator('.fenggong-panel').waitFor();assert.equal(await p.locator('.skill-cutin').count(),0);
+ await p.emulateMedia({reducedMotion:'reduce'});await p.goto('http://127.0.0.1:5180/?mode=lanping&lpturns=2',{waitUntil:'domcontentloaded'});await p.locator('.fenggong-panel').waitFor();assert.equal(await p.locator('.skill-cutin').count(),0);
  // 四种桌面尺寸，两段演出主体均在画面内。
  await p.emulateMedia({reducedMotion:'no-preference'});
  for(const [width,height] of [[1920,1080],[1366,768],[1280,720],[1068,871]]){
   for(const kind of ['fenggong','huidi']){
-   await p.setViewportSize({width,height});await p.goto(`http://localhost:5180/scripts/fixtures/skill-cutin.html?kind=${kind}`);await p.getByRole('button',{name:'播放三秒演出'}).click();await p.waitForTimeout(650);
+   await p.setViewportSize({width,height});await p.goto(`http://127.0.0.1:5180/scripts/fixtures/skill-cutin.html?kind=${kind}`,{waitUntil:"domcontentloaded"});await p.getByRole('button',{name:'播放三秒演出'}).click();await p.waitForTimeout(650);
    const boxes=await p.locator('.cutin-card,.cutin-title').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return{left:r.left,top:r.top,right:r.right,bottom:r.bottom};}));
    assert.ok(boxes.every(r=>r.left>=0&&r.top>=0&&r.right<=width&&r.bottom<=height),JSON.stringify({width,height,kind,boxes}));
    await p.screenshot({path:`${out}/${kind}-${width}x${height}.png`});report.push({case:'viewport',width,height,kind});

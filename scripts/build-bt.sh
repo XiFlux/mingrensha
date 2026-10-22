@@ -25,12 +25,14 @@ npm run build
 npm run build:admin
 (cd backend; "$go_bin" mod download; "$go_bin" mod verify; CGO_ENABLED=0 "$go_bin" build -mod=readonly -trimpath -ldflags='-s -w' -o "$candidate/bin/mingrensha" ./cmd/server)
 cp -a dist/. "$candidate/web/"
+mkdir -p "$candidate/character-packages"
+cp -a output/character-packages/. "$candidate/character-packages/"
 chmod 755 "$candidate/bin/mingrensha"
 chmod 755 "$MRS_ROOT/releases" "$candidate" "$candidate/bin"
 find "$candidate/web" -type d -exec chmod 755 {} +
 find "$candidate/web" -type f -exec chmod 644 {} +
 "$node_bin" scripts/check-static-build.mjs "$candidate/web"
-"$node_bin" -e 'const fs=require("fs");const [p,commit,go,node]=process.argv.slice(1);const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));fs.writeFileSync(p+"/release.json",JSON.stringify({version:pkg.releaseVersion??pkg.version,commit,go,node,builtAt:new Date().toISOString(),schema: 7,multiplayer:"identity5-skills-v2",compatibleEngines:["identity5-basic-v1","identity5-skills-v2"]},null,2)+"\n");' "$candidate" "$revision" "$go_version" "$node_version"
+"$node_bin" -e 'const fs=require("fs");const [p,commit,go,node]=process.argv.slice(1);const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));fs.writeFileSync(p+"/release.json",JSON.stringify({version:pkg.releaseVersion??pkg.version,commit,go,node,builtAt:new Date().toISOString(),schema: 8,multiplayer:"identity5-packages-v3",compatibleEngines:["identity5-basic-v1","identity5-skills-v2","identity5-packages-v3"]},null,2)+"\n");' "$candidate" "$revision" "$go_version" "$node_version"
 printf '%s\n' "$release_id" > "$MRS_ROOT/run/candidate.pending"
 mv -f -- "$MRS_ROOT/run/candidate.pending" "$MRS_ROOT/run/candidate"
 printf 'Built candidate %s. Current service is unchanged.\n' "$release_id"

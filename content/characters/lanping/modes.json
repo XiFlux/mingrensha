@@ -1,0 +1,14 @@
+{
+  "online.identity5": {
+    "enabled": true
+  },
+  "local.identity5": {
+    "enabled": true
+  },
+  "local.team4": {
+    "enabled": true
+  },
+  "local.landlord3": {
+    "enabled": true
+  }
+}

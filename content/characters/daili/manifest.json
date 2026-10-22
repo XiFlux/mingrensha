@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.daili",
+  "version": "1.0.0",
+  "characterId": "daili",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/anliu@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "anliu"
+  ]
+}

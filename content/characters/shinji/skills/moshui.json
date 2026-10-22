@@ -1,0 +1,11 @@
+{
+  "id": "moshui",
+  "name": "墨水牌",
+  "tag": "规则说明",
+  "derived": true,
+  "text": "墨水牌无法被看清，可以在任何时机使用或打出：使用或打出后将其明示，若不是正确的牌则无效并置入弃牌堆（响应时选了墨水牌，就不能再改用正确的牌）。角色受到伤害时，揭示其手牌中的墨水牌。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/moshui@1"
+  }
+}

@@ -7,6 +7,7 @@ const TITLES:Record<string,string>={response:'响应来牌',save:'濒死救援',
 export const onlineCardLabel=(c:OnlineCard)=>c.hidden?'未知牌':`${SUIT_SYMBOL[c.suit]}${RANK_TEXT[c.rank]??''} ${CARD_DEFS[c.kind].name}${c.virtual?'（虚）':''}${c.ink?'（墨）':''}`;
 export function OnlineDecision({view,busy,connected,onCommand}:{view:RoomView;busy:boolean;connected:boolean;onCommand:(kind:RoomCommand['kind'],extra?:Partial<RoomCommand>)=>void}){
  const d=view.decision!;
+ const title=d.title??TITLES[d.kind]??d.kind;
  const [picked,setPicked]=useState<string[]>([]),[target,setTarget]=useState(''),[number,setNumber]=useState(0),[choice,setChoice]=useState('add'),[picks,setPicks]=useState<string[]>([]);
  const orderCards=d.kind==='qibi-pool'?d.top??[]:d.kind==='ciyou-order'?d.cards??[]:[];
  const [order,setOrder]=useState(orderCards.map(c=>c.id));
@@ -17,7 +18,7 @@ export function OnlineDecision({view,busy,connected,onCommand}:{view:RoomView;bu
  const canPick=(c:OnlineCard)=>!responding||(d.selectableCardIds?d.selectableCardIds.includes(c.id):!!c.hidden||c.kind===d.required||(d.kind==='save'&&d.target===view.self&&c.kind==='jiu'));
  const selectedAllowed=!!picked[0]&&pool.some(c=>c.id===picked[0]&&canPick(c));
  const requiredName=CARD_DEFS[(d.required??'tao') as OnlineCard['kind']]?.name;
- useGameHint(responding?(!pool.some(canPick)?`没有可用的【${requiredName}】响应牌；可发动可用技能，或放弃响应。`:'选择符合要求的响应牌；墨水牌可以尝试响应。'):'请完成【'+(TITLES[d.kind]??d.kind)+'】选择','decision');
+ useGameHint(responding?(!pool.some(canPick)?`没有可用的【${requiredName}】响应牌；可发动可用技能，或放弃响应。`:'选择符合要求的响应牌；墨水牌可以尝试响应。'):'请完成【'+title+'】选择','decision');
  const multiple=d.kind==='qibi-pool'||d.kind==='chongyan';
  const targets=d.kind==='targets'||d.kind==='huomo-pool'?view.members.filter(p=>p.alive).map(p=>p.seat):d.targets??[];
  const needsTarget=['qibi','huomo','fudi','targets','huomo-pool'].includes(d.kind);
@@ -26,8 +27,8 @@ export function OnlineDecision({view,busy,connected,onCommand}:{view:RoomView;bu
  if(d.kind==='fenggong')payload.order=picks;
  const passLabel=['wanzun','chongyan','fenggong','ciyou-order','take','weian-take'].includes(d.kind)?'使用默认选择':d.kind==='response'||d.kind==='save'?'放弃响应':'跳过';
  const move=(i:number,delta:number)=>{const next=[...order],j=i+delta;if(j<0||j>=next.length)return;[next[i],next[j]]=[next[j],next[i]];setOrder(next);};
- return <section className="online-decision" aria-label={TITLES[d.kind]??d.kind}>
-  <h3>{TITLES[d.kind]??d.kind}</h3>
+ return <section className="online-decision" aria-label={title}>
+  <h3>{title}</h3>
   {d.card&&<p>当前牌：{onlineCardLabel(d.card)}{d.kind==='targets'?` · 原目标：${d.targets?.map(t=>view.members.find(p=>p.seat===t)?.nickname).join('、')||'无'}`:''}</p>}
   {(d.kind==='response'||d.kind==='save')&&<p>需要【{CARD_DEFS[(d.required??'tao') as OnlineCard['kind']]?.name}】{d.kind==='save'?'，濒死角色体力必须恢复至1以上。':'，或放弃并承受结算。'}</p>}
 

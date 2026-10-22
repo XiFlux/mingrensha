@@ -1,0 +1,10 @@
+{
+  "id": "huomo",
+  "name": "活墨",
+  "tag": "主动技",
+  "text": "出牌阶段限一次，你可以查看一名角色的手牌，若其中有墨水牌，你可以使用其中一张（不限距离且无次数限制）。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/huomo@1"
+  }
+}

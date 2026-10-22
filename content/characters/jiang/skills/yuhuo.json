@@ -1,0 +1,11 @@
+{
+  "id": "yuhuo",
+  "name": "余祸",
+  "tag": "衍生技能",
+  "derived": true,
+  "text": "摸牌阶段，你获得的牌数减半，向上取整。你的手牌上限 −1。若你有“盟”，失去此技能。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/yuhuo@1"
+  }
+}

@@ -4,18 +4,25 @@ import type { GameState } from '../game/types';
 import { CUTIN_MS, clamp01, sweepFront, wipeMask } from './skillTimeline';
 import '../styles/skill-cutin.css';
 import { playSfx } from '../audio/sfx';
+import {skillsOf} from '../game/skills';
 
 /** 技能演出：觉醒技【逢共】与限定技【毁堤】的 3 秒全屏过场 */
 export { CUTIN_MS } from './skillTimeline';
 
-export type CutinKind = 'fenggong' | 'huidi' | 'chaocuo-success' | 'chaocuo-fail';
+export type CutinKind = string;
 /** 换立绘的演出：觉醒与任务结局 */
-const SWAP = (k: CutinKind) => k === 'fenggong' || k.startsWith('chaocuo');
+const SWAP = (cutin: Cutin) => cutin.presentation ? ['petals', 'transform', 'form-change'].includes(cutin.presentation.preset) : cutin.kind === 'fenggong' || cutin.kind.startsWith('chaocuo');
+export type CutinPresentation = {
+  preset: string; asset?: string; durationMs?: number; title: string; tag: string; subtitle?: string;
+  before: { name: string; portrait: string }; after?: { name: string; portrait: string }; focus?: string;
+};
 export interface Cutin {
   key: number;
   kind: CutinKind;
   charId: string;
+  presentation?: CutinPresentation;
 }
+export const cutinDuration = (cutin: Cutin) => Math.min(5000, Math.max(100, cutin.presentation?.durationMs ?? CUTIN_MS));
 
 /** 监听对局状态：蓝萍觉醒、蒋介石发动毁堤时各触发一次演出；减少动态效果时不播放 */
 export function useSkillCutin(state: GameState, reduced: boolean): Cutin | null {
@@ -35,6 +42,10 @@ export function useSkillCutin(state: GameState, reduced: boolean): Cutin | null 
       seen.current.set(p.id, now);
     }
     if (found && !reduced) {
+      const character=charOf(found.charId),effect=character.presentation?.effects?.[found.kind];
+      if(effect){const key=found.kind.startsWith('chaocuo-')?'chaocuo':found.kind,skill=skillsOf(found.charId).find(s=>s.id===key);const form:Form=found.kind==='chaocuo-success'?'success':found.kind==='chaocuo-fail'?'fail':true;
+        found={...found,presentation:{...effect,title:skill?.name??found.kind,tag:found.kind.endsWith('-success')?'任务成功':found.kind.endsWith('-fail')?'任务失败':skill?.tag??'角色技能',before:displayOf(found.charId),after:displayOf(found.charId,form),focus:character.focus}};
+      }
       setCutin(found);
       playSfx(found.kind === 'huidi' ? 'huidi' : 'fenggong');
     } else if (found) playSfx('skill');
@@ -56,9 +67,12 @@ const TEXT: Record<CutinKind, { name: string; tag: string; sub: (from: string, t
 };
 
 /** 使用 LibTV 原始素材制作的透明视频；未解码时接同源透明关键帧。 */
-function EffectMedia({ kind }: { kind: CutinKind }) {
+const EFFECT_PRESETS: Record<string, 'petals' | 'wave' | null> = { petals: 'petals', wave: 'wave', transform: null, 'form-change': null };
+function EffectMedia({ preset, asset }: { preset: string; asset?: string }) {
   const [decoded, setDecoded] = useState(false);
-  const name = kind === 'fenggong' ? 'petals' : 'wave';
+  const name = EFFECT_PRESETS[preset];
+  if (asset) return <div className={`cutin-fx-actor fx-${name ?? 'petals'}`} aria-hidden="true"><img src={asset} alt="" /></div>;
+  if (!name) return null;
   return <div className={`cutin-fx-actor fx-${name}`} aria-hidden="true" data-media-source="libtv">
     {!decoded && <img src={`/assets/skill-fx/${name}-poster.png`} alt="" />}
     <video src={`/assets/skill-fx/${name}.webm`} muted autoPlay playsInline preload="auto" onLoadedData={() => setDecoded(true)} onError={() => setDecoded(false)} style={{ opacity: decoded ? 1 : 0 }} />
@@ -69,17 +83,20 @@ export function SkillCutinLayer({ cutin }: { cutin: Cutin | null }) {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!cutin || !root.current) return;
+    root.current.querySelectorAll<HTMLElement>('*').forEach(node => {
+      if (getComputedStyle(node).animationName !== 'none') node.style.animationDuration = `${cutinDuration(cutin)}ms`;
+    });
     let raf = 0, impact = -1;
     const started = performance.now();
     const frame = (now: number) => {
       const el = root.current;
       if (!el) return;
-      const ms = now - started;
+      const elapsed = now - started, ms = elapsed * CUTIN_MS / cutinDuration(cutin);
       const front = sweepFront(ms, innerWidth);
       el.style.setProperty('--sweep-front', `${front}px`);
       el.style.setProperty('--exit-push', `${clamp01((ms - 2000) / 350) * innerWidth * .9}px`);
       el.dataset.elapsed = String(Math.round(ms));
-      if (SWAP(cutin.kind)) {
+      if (SWAP(cutin)) {
         el.querySelectorAll<HTMLElement>('[data-wipe]').forEach(node => {
           const r = node.getBoundingClientRect();
           const mask = wipeMask(front, r.left, r.width, node.dataset.wipe === 'before');
@@ -95,19 +112,22 @@ export function SkillCutinLayer({ cutin }: { cutin: Cutin | null }) {
         card.style.translate = `${Math.sin(hit * .08) * strength * 14}px ${Math.cos(hit * .1) * strength * -6}px`;
         el.style.setProperty('--water-cover', `${Math.max(0, front / innerWidth * 100)}%`);
       }
-      if (ms < CUTIN_MS) raf = requestAnimationFrame(frame);
+      if (elapsed < cutinDuration(cutin)) raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   }, [cutin?.key]);
   if (!cutin) return null;
-  const ch = charOf(cutin.charId);
-  const before = displayOf(cutin.charId, false);
+  const ch = cutin.presentation ? undefined : charOf(cutin.charId);
+  const before = cutin.presentation?.before ?? displayOf(cutin.charId, false);
   const afterForm: Form = cutin.kind === 'chaocuo-success' ? 'success' : cutin.kind === 'chaocuo-fail' ? 'fail' : true;
-  const after = displayOf(cutin.charId, afterForm);
-  const text = TEXT[cutin.kind];
+  const after = cutin.presentation?.after ?? (cutin.presentation ? before : displayOf(cutin.charId, afterForm));
+  const text = cutin.presentation ? { name: cutin.presentation.title, tag: cutin.presentation.tag, sub: () => cutin.presentation!.subtitle ?? '' } : TEXT[cutin.kind] ?? { name: cutin.kind, tag: '角色技能', sub: () => '' };
+  const preset = cutin.presentation?.preset ?? (cutin.kind === 'huidi' ? 'wave' : cutin.kind === 'fenggong' ? 'petals' : 'transform');
+  const focus = cutin.presentation?.focus ?? ch?.focus;
+  const swap = SWAP(cutin);
   return (
-    <div ref={root} className={`skill-cutin cutin-${cutin.kind}${SWAP(cutin.kind) ? ' cutin-fenggong' : ''}`} key={cutin.key} role="status" aria-label={`${before.name}发动${text.tag}【${text.name}】`}>
+    <div ref={root} className={`skill-cutin cutin-${preset === 'wave' ? 'huidi' : cutin.kind}${swap ? ' cutin-fenggong' : ''}`} style={{ animationDuration: `${cutinDuration(cutin)}ms` }} key={cutin.key} role="status" aria-label={`${before.name}发动${text.tag}【${text.name}】`}>
       <div className="cutin-dim" />
       <div className="cutin-shade top" />
       <div className="cutin-shade bottom" />
@@ -117,18 +137,18 @@ export function SkillCutinLayer({ cutin }: { cutin: Cutin | null }) {
         <span className="cutin-band-deco" />
       </div>
 
-      {cutin.kind === 'huidi' && <div className="cutin-water-wake" aria-hidden="true" />}
+      {preset === 'wave' && <div className="cutin-water-wake" aria-hidden="true" />}
 
       <div className="cutin-card">
         <div className="cutin-card-art">
-          <img className="art-before" src={before.portrait} alt="" style={{ objectPosition: ch.focus }} draggable={false} />
-          {SWAP(cutin.kind) && <img data-wipe="after" className="art-after" src={after.portrait} alt="" style={{ objectPosition: ch.focus }} draggable={false} />}
+          <img className="art-before" src={before.portrait} alt="" style={{ objectPosition: focus }} draggable={false} />
+          {swap && <img data-wipe="after" className="art-after" src={after.portrait} alt="" style={{ objectPosition: focus }} draggable={false} />}
         </div>
         <span className="cutin-card-corner tl" />
         <span className="cutin-card-corner br" />
         <div className="cutin-card-name">
-          <span data-wipe={SWAP(cutin.kind) ? 'before' : undefined} className="name-before">{before.name}</span>
-          {SWAP(cutin.kind) && after.name !== before.name && <span data-wipe="after" className="name-after">{after.name}</span>}
+          <span data-wipe={swap ? 'before' : undefined} className="name-before">{before.name}</span>
+          {swap && after.name !== before.name && <span data-wipe="after" className="name-after">{after.name}</span>}
         </div>
       </div>
 
@@ -142,7 +162,7 @@ export function SkillCutinLayer({ cutin }: { cutin: Cutin | null }) {
         <span className="cutin-sub">{text.sub(before.name, after.name)}</span>
       </div>
 
-      {!cutin.kind.startsWith('chaocuo') && <EffectMedia key={`${cutin.key}-${cutin.kind}`} kind={cutin.kind} />}
+      <EffectMedia key={`${cutin.key}-${cutin.kind}`} preset={preset} asset={cutin.presentation?.asset} />
     </div>
   );
 }

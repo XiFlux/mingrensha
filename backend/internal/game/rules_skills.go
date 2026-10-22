@@ -19,6 +19,7 @@ func (r *Room) canRespondCard(actor int, x Step, card Card) bool {
 
 func (r *Room) activeSkill(actor int, c Command, now time.Time) error {
 	p := r.Members[actor]
+	c.Skill = r.commandSkillKey(actor, c.Skill)
 	if !r.has(actor, c.Skill) {
 		return invalid("当前没有此技能")
 	}

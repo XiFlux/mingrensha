@@ -1,8 +1,8 @@
 import type { GameConfig, GameState, Mode, Player, Team } from './types';
 import { CHARACTERS } from './characters';
-import { skillsOf } from './skills';
 import { shuffle } from './cards';
 import { isAlly } from './roles';
+import {localCharacter} from '../content/catalog';
 
 export type FormalMode = Exclude<Mode, 'demo6'>;
 export type PracticeRole = 'random' | 'landlord' | 'farmer';
@@ -56,10 +56,9 @@ export function modeGoal(s:Pick<GameState,'mode'|'players'>):string {
 }
 // 模式独立白名单；新增角色需要先完成规则验证再进入此名单。
 export const MODE_ROSTER_VERSION='2026-10-20.1';
-const TESTED=['jiang','songml','daili','zhangxl','luxun','lanping','wangyq','shinji','wangjw'];
-export function modePool():string[] {return CHARACTERS.filter(c=>TESTED.includes(c.id)&&skillsOf(c.id).length>0).map(c=>c.id);}
+export function modePool(mode:FormalMode='identity5'):string[] {return CHARACTERS.filter(c=>localCharacter(c.id,mode)).map(c=>c.id);}
 export interface DraftPlan {mode:'team4'|'landlord3';seed:number;humanSeat:number;pool:string[];order:number[];}
-export function createDraft(mode:DraftPlan['mode'],seed:number,practice:PracticeRole='random',pool=modePool()):DraftPlan {
+export function createDraft(mode:DraftPlan['mode'],seed:number,practice:PracticeRole='random',pool=modePool(mode)):DraftPlan {
   const count=MODES[mode].count;
   if(pool.length<count)throw new Error(`可用技能人物不足 ${count} 位，无法组局。`);
   const mixed=shuffle(pool,seed).out;

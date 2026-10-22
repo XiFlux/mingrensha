@@ -76,11 +76,11 @@ func (s *Service) isClosed() bool {
 func (s *Service) Done() <-chan struct{} { return s.done }
 func (s *Service) Initialize(ctx context.Context) error {
 	var ready bool
-	if err := s.store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name='007_room_lobby.sql')").Scan(&ready); err != nil || !ready {
-		return fmt.Errorf("online lobby unavailable; run migrate before serve (requires 007_room_lobby.sql)")
+	if err := s.store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name='008_character_packages.sql')").Scan(&ready); err != nil || !ready {
+		return fmt.Errorf("online lobby unavailable; run migrate before serve (requires 008_character_packages.sql)")
 	}
 	var active, incompatible int
-	if err := s.store.Pool.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE snapshot->>'engine' NOT IN ($1,$2)) FROM game_rooms WHERE NOT closed", game.Engine, game.SkillsEngine).Scan(&active, &incompatible); err != nil {
+	if err := s.store.Pool.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE snapshot->>'engine' NOT IN ($1,$2,$3)) FROM game_rooms WHERE NOT closed", game.Engine, game.SkillsEngine, game.PackagesEngine).Scan(&active, &incompatible); err != nil {
 		return fmt.Errorf("online rooms unavailable; run migrate before serve")
 	}
 	if active > s.maxRooms || incompatible > 0 {

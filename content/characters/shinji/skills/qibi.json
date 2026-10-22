@@ -1,0 +1,10 @@
+{
+  "id": "qibi",
+  "name": "起笔",
+  "tag": "主动技",
+  "text": "准备阶段，你观看一名角色的手牌与牌堆顶的 x 张牌（x 为你的体力值），你可以调换牌堆顶这些牌的顺序，并用墨水污染其中至多 x 张。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/qibi@1"
+  }
+}

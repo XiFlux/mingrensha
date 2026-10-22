@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"mingrensha/backend/internal/content"
 	"strings"
 )
 
@@ -63,8 +64,11 @@ func (r *Room) publicEventNote(e VisualEvent) string {
 			return "朝措·失败"
 		}
 		for _, ch := range r.Characters {
+			if e.Actor >= 0 && e.Actor < len(r.Members) && r.Members[e.Actor] != nil && ch.ID != r.Members[e.Actor].CharID {
+				continue
+			}
 			for _, s := range ch.Skills {
-				if s.ID == id {
+				if s.ID == id || content.SkillKey(s) == id {
 					return s.Name
 				}
 			}

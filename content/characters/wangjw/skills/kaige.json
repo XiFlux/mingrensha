@@ -1,0 +1,11 @@
+{
+  "id": "kaige",
+  "name": "慨歌",
+  "tag": "触发技",
+  "derived": true,
+  "text": "每回合限一次，其他角色使用牌指定目标时，若你手里有同名牌，你可以也对该目标使用一张（不受距离限制，插入结算），然后你摸一张牌。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/kaige@1"
+  }
+}

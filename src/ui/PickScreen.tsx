@@ -1,33 +1,36 @@
 import {FullscreenButton} from './GameDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CHARACTERS, charOf, startingHealth } from '../game/characters';
+import { charOf, startingHealth } from '../game/characters';
 import { candidates, HUMAN, rollIdentity } from '../game/reducer';
 import { ROLES } from '../game/roles';
 import type { GameConfig } from '../game/types';
 import { PickHealth } from './PickHealth';
 import { RoleBadge } from './RoleBadge';
 import { skillsOf, type SkillDef } from '../game/skills';
+import {modePool} from '../game/modes';
 
 const CAND = 3;
 
 /** 单一已选状态同时驱动卡片、详情、底栏和出战配置。 */
 export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (c: GameConfig) => void; onBack: () => void }) {
   // 正式对局只用已有技能的角色；白板角色等有了技能再纳入选角
-  const pool = CHARACTERS.filter(c => skillsOf(c.id).length).map(c => c.id);
+  const pool = modePool('identity5');
   const plan = useMemo(() => {
+    if(pool.length<5)return null;
     const { roles } = rollIdentity(seed);
     const commander = roles.indexOf('commander');
     const commanderChar = commander === HUMAN ? null : candidates(pool, [], 1, seed + 7)[0];
     const mine = candidates(pool, commanderChar ? [commanderChar] : [], CAND, seed + 13);
     return { roles, commander, commanderChar, mine };
-  }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [seed,pool.join('|')]);
   const [pick, setPick] = useState<string | null>(null);
-  useEffect(() => setPick(null), [seed]);
+  useEffect(() => setPick(null), [seed,pool.join('|')]);
+  if(!plan)return <main className="pick-screen"><button className="btn" onClick={onBack}>返回大厅</button><p role="alert">当前模式可用角色不足五位，请联系管理员检查角色包与模式配置。</p></main>;
   const myRole = plan.roles[HUMAN];
   const isCommander = myRole === 'commander';
 
   const start = () => {
-    if (!pick || !plan.mine.includes(pick)) return;
+    if (!plan || !pick || !plan.mine.includes(pick)) return;
     const chars: string[] = new Array(plan.roles.length).fill('');
     chars[HUMAN] = pick;
     if (plan.commanderChar) chars[plan.commander] = plan.commanderChar;

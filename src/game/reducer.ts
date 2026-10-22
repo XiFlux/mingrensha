@@ -177,7 +177,7 @@ export function createGame(config: GameConfig = DEMO6_CONFIG): GameState {
     }
     const role = config.mode === 'identity5' ? config.roles?.[i] ?? null : null;
     // 身份场五人局：司令体力上限 +1
-    const base = startingHealth(charId);
+    const base = startingHealth(charId,false,config.mode==='demo6'?'identity5':config.mode);
     const bonus = role === 'commander' ? 1 : team === 'landlord' ? MODE_BALANCE.landlord3.healthBonus : 0;
     const hp = base.hp + bonus, maxHp = base.maxHp + bonus;
     return { id: i, charId, hp, maxHp, hand, alive: true, seat: seats[i], isHuman: i === HUMAN, equips: {}, drunk: 0, jiuUsed: false, role, roleOpen: role === 'commander', meng: false, chongyan: false, yuhuo: false, huidiUsed: false, anliuUsed: false, wanzunUsed: false, turns: 0, lp: charId === 'lanping' ? { awakened: false, weian: 1, weianLost: false, xigu: true, luanquan: false } : undefined, wjw: charId === 'wangjw' ? { lost: 0, converted: 0, dealt: 0, prepDone: false, hitStreak: 0, missStreak: 0, mission: 'pending', kaigeUsed: false } : undefined };

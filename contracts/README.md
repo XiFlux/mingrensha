@@ -17,7 +17,7 @@
 | PATCH /api/v1/admin/users/{id} | 唯一管理员及CSRF | nickname/status和reason；兼容未变更的role，变更角色或封禁管理员返回409；状态变化撤销目标玩家会话 |
 | GET /api/v1/catalog/current | 公开 | 返回带 id、schemaVersion 的初始目录，支持 ETag 条件读取 |
 | GET /health/live | 公开 | 进程存活 |
-| GET /health/ready | 公开 | 数据库、001—007迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
+| GET /health/ready | 公开 | 数据库、001—008迁移和初始目录就绪；停机期间503。首次初始化前仍可200，以便提供初始化流程 |
 
 ## 联网房间（v0.1.5.1）
 
@@ -78,7 +78,20 @@ relationship为self/none/outgoing/incoming/friends。request重复发送幂等�
 
 保存草稿/发布/回滚以 revision 防止覆盖，冲突为409 REVISION_CONFLICT。格式错误400 INVALID_JSON；内容校验失败422 INVALID_CONTENT；图片无效422 INVALID_IMAGE；上传超限413 IMAGE_TOO_LARGE；图片引用保护409 ASSET_REFERENCED；不存在404 CONTENT_NOT_FOUND。图片处理最多并发2个请求，超出返回429 BUSY。
 
-牌组的kind引用卡牌定义id；卡牌kind/behaviorKey引用现有行为模板。这两种标识不能混淆。原单机游戏尚未消费当前发布目录。
+牌组的kind引用卡牌定义id；卡牌kind/behaviorKey引用现有行为模板。这两种标识不能混淆。本地角色、图鉴和选角读取已发布角色目录；进行中的本地局固定资料，卡牌本地规则仍由现有TS引擎执行。
+
+v0.1.5.8 角色包接口（唯一管理员；写入仍需CSRF）：
+
+| 方法与路径 | 请求/响应 |
+| --- | --- |
+| GET /api/v1/admin/character-packages/capabilities | 格式、能力、可配置参数、模式支持与大小限制 |
+| GET /api/v1/admin/character-packages | 已上传原始包版本元数据 items |
+| POST /api/v1/admin/character-packages/import | multipart：file、revision、reason、可选replaceId；返回draft、package、duplicate；新角色默认停用 |
+| GET /api/v1/admin/character-packages/{id}/export?source=draft | 下载带素材与当前配置的单角色包，使用新导出身份与origin |
+| GET /api/v1/admin/character-packages/{id}/export?source=version&version=...&packageId=... | 下载精确的原始上传版本 |
+| GET /api/v1/admin/character-packages/export-all?source=draft | 下载含各独立角色ZIP的集合包，首版不支持集合直接上传 |
+
+导入/导出共享一个处理槽，忙时429 BUSY。ZIP校验失败422 INVALID_CHARACTER_PACKAGE，同ID/version不同内容409；重复原包返回duplicate，不覆盖后续编辑。新局引擎identity5-packages-v3，兼容旧v1/v2；room.ts增加activeSkills/currentForm/skillActions/decision.title，角色带packageRef与presentation。角色模式配置在content.ts定义。
 
 登录也返回connection。真实IP/协议仅在TCP对端命中TRUSTED_PROXIES时解析X-Forwarded-For/Proto；否则忽略转发头。request_id由可信代理提供或服务端生成，在响应X-Request-ID和JSON日志中关联。没有添加跨域CORS或把token存入localStorage。
 

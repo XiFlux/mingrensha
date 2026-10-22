@@ -55,6 +55,9 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	s.StaticAssetRoot = c.StaticDir
+	s.CharacterPackageDir = c.CharacterPackageDir
+	s.AppRoot = c.AppRoot
 	defer func() {
 		done := make(chan struct{})
 		go func() { s.Pool.Close(); close(done) }()

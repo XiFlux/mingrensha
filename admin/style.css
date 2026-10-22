@@ -56,3 +56,8 @@ input, select, textarea { width: 100%; border: 1px solid #8a7757; border-radius:
 .admin-content input[type=file] { font-size:13px; max-width:100%; }
 .admin-content input[type=color] { padding:4px; }
 @media(max-width:800px) { .admin-content-columns { grid-template-columns:1fr; } .admin-image-editor { position:static; } }
+.character-rule-box { border:1px solid #b5986080; background:#f5eddd; padding:16px; margin:16px 0; min-width:0; }
+.character-rule-box h4 { margin:0; font-family:var(--serif); font-size:18px; }
+.package-json { overflow:auto; max-height:380px; padding:12px; background:#f5eddd; border:1px solid #b5986080; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.package-download { display:inline-block; color:#174438; padding:12px 0; }
+.admin-paper td a { color:#174438; }

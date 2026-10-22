@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.ruan",
+  "version": "1.0.0",
+  "characterId": "ruan",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [],
+    "uiCapabilities": []
+  },
+  "skillOrder": []
+}

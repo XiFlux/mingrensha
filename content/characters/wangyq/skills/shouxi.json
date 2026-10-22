@@ -1,0 +1,10 @@
+{
+  "id": "shouxi",
+  "name": "受袭",
+  "tag": "触发技",
+  "text": "你即将受到伤害时，可以进行一次判定：红色，此伤害 −1；黑色，此伤害 +1。有“奸”的角色可以按座次用一张“奸”替换此判定牌。",
+  "implementation": {
+    "type": "native",
+    "handler": "builtin/shouxi@1"
+  }
+}

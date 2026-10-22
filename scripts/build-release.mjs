@@ -34,11 +34,13 @@ if (bytes.subarray(0, 4).toString('hex') !== '7f454c46' || bytes.readUInt16LE(18
 function files(dir) { return readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]); }
 function copy(from, to) { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); }
 for (const file of files(join(root, 'dist'))) copy(file, join(release, 'web', relative(join(root, 'dist'), file)));
+for (const file of files(join(root, 'output/character-packages'))) copy(file, join(release, 'character-packages', relative(join(root, 'output/character-packages'), file)));
+copy(join(root, 'docs/v0.1.5.8角色包使用说明.md'), join(stage, 'CHARACTER_PACKAGES.md'));
 for (const file of ['start.sh', 'stop.sh', '.env.example', 'scripts/lib/lifecycle.sh', 'scripts/activate.sh', 'scripts/rollback.sh', 'scripts/backup.sh', 'scripts/render-nginx.sh', 'deploy/baota/nginx.conf.example', 'deploy/baota/DEPLOY.md']) copy(join(root, file), join(stage, file));
 copy(join(root, 'deploy/baota/DEPLOY.md'), join(stage, 'DEPLOY.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'ONLINE.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'deploy/baota/ONLINE.md'));
-const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 7, multiplayer: 'identity5-skills-v2', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2'], linuxRuntimeVerified: false };
+const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 8, multiplayer: 'identity5-packages-v3', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2','identity5-packages-v3'], linuxRuntimeVerified: false };
 writeFileSync(join(release, 'release.json'), JSON.stringify(metadata, null, 2) + '\n');
 mkdirSync(join(stage, 'run'), { recursive: true }); writeFileSync(join(stage, 'run/candidate'), releaseID + '\n');
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');

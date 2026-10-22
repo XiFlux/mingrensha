@@ -4,7 +4,7 @@ import {screenAnchors} from '../scene/TableScene';
 import {CardFace} from './CardFace';
 import {AimBeam,type AimGeom} from './AimBeam';
 import {skillsOf} from '../game/skills';
-import {SkillCutinLayer,type Cutin,CUTIN_MS} from './SkillCutin';
+import {SkillCutinLayer,type Cutin,cutinDuration} from './SkillCutin';
 type Point={x:number;y:number};
 type Effect={event:RoomEvent;from:Point;to:Point;key:string;beam?:AimGeom;label?:string};
 const center=(seat:number):Point=>{const rect=document.querySelector(`[data-online-seat="${seat}"] .online-seat`)?.getBoundingClientRect();return rect?{x:rect.x+rect.width/2,y:rect.y+rect.height/2}:{x:innerWidth/2,y:innerHeight/2};};
@@ -12,7 +12,7 @@ const center=(seat:number):Point=>{const rect=document.querySelector(`[data-onli
 export function OnlineEffects({view,reduced,initialSeq}:{view:RoomView;reduced:boolean;initialSeq:number}){
  const seen=useRef(initialSeq),timers=useRef<ReturnType<typeof setTimeout>[]>([]),[effects,setEffects]=useState<Effect[]>([]);
  const [cutin,setCutin]=useState<Cutin|null>(null);
- useEffect(()=>{if(!cutin)return;const t=setTimeout(()=>setCutin(null),CUTIN_MS);return()=>clearTimeout(t);},[cutin]);
+ useEffect(()=>{if(!cutin)return;const t=setTimeout(()=>setCutin(null),cutinDuration(cutin));return()=>clearTimeout(t);},[cutin]);
  useEffect(()=>()=>{timers.current.forEach(clearTimeout);timers.current=[];seen.current=initialSeq;},[]);
  useEffect(()=>{
   seen.current=Math.max(seen.current,initialSeq);
@@ -23,9 +23,20 @@ export function OnlineEffects({view,reduced,initialSeq}:{view:RoomView;reduced:b
    if(screenAnchors.deck.x===0&&performance.now()-started<2500){const t=setTimeout(()=>{timers.current=timers.current.filter(x=>x!==t);render();},40);timers.current.push(t);return;}
    const additions:Effect[]=[];
    for(const event of fresh){
-    if(event.kind==='skill'&&['huidi','fenggong','chaocuo-success','chaocuo-fail'].includes(event.skill??'')){
-     const member=view.members.find(p=>p.seat===event.actor);
-     if(member&&['jiang','lanping','wangjw'].includes(member.charId))setCutin({key:event.seq,kind:event.skill as Cutin['kind'],charId:member.charId});
+    if(event.kind==='skill'){
+     const member=view.members.find(p=>p.seat===event.actor),character=view.characters.find(c=>c.id===member?.charId),key=event.skill??'';
+     const abilityKey=key.startsWith('chaocuo-')?'chaocuo':key;
+     const boundSkill=character?.skills?.find(s=>s.id===abilityKey||(s.implementation?.handler??`builtin/${s.id}@1`)===`builtin/${abilityKey}@1`);
+     const effectKey=boundSkill?boundSkill.id+key.slice(abilityKey.length):key;
+     const effect=character?.presentation?.effects?.[effectKey]??character?.presentation?.effects?.[key]??({'huidi':{preset:'wave'},'fenggong':{preset:'petals'},'chaocuo-success':{preset:'transform'},'chaocuo-fail':{preset:'transform'}} as Record<string,{preset:string;asset?:string;durationMs?:number}>)[key];
+     if(member&&character&&effect&&['wave','petals','transform','form-change'].includes(effect.preset)){
+      const skill=boundSkill;
+      const condition=key==='fenggong'?'awakened':key==='chaocuo-success'?'mission_success':key==='chaocuo-fail'?'mission_fail':null;
+      const configured=Object.values(character.presentation?.forms??{}).find(f=>f.condition===condition);
+      const legacy=key==='fenggong'?{name:character.awakenedName,portrait:character.awakenedPortrait}:character.forms?.[key==='chaocuo-success'?'success':key==='chaocuo-fail'?'fail':''];
+      const after=configured??(legacy?.portrait?legacy:member.currentForm);
+      setCutin({key:event.seq,kind:key,charId:member.charId,presentation:{...effect,title:skill?.name??key,tag:key==='chaocuo-success'?'任务成功':key==='chaocuo-fail'?'任务失败':skill?.tag??'角色技能',before:{name:character.name,portrait:character.portrait},after:after?.portrait?{name:after.name??character.name,portrait:after.portrait}:undefined,focus:character.focus}});
+     }
     }
     const origin=center(event.actor),destinations=event.targets?.length?event.targets:[event.actor];
     if(event.kind==='aim')destinations.filter(t=>t!==event.actor).forEach((t,i)=>{const to=center(t);additions.push({event:{...event,targets:[t]},from:origin,to,key:`${event.seq}-${t}`,beam:{x1:origin.x,y1:origin.y,x2:to.x,y2:to.y,key:event.seq*5+t,delay:i*100}});});
@@ -34,8 +45,9 @@ export function OnlineEffects({view,reduced,initialSeq}:{view:RoomView;reduced:b
      const to=event.kind==='discard'?screenAnchors.discard:event.kind==='put-deck'?screenAnchors.deck:event.kind==='reveal'?{x:innerWidth*.48,y:innerHeight*.45}:center(destinations[0]);
      for(let i=0;i<Math.min(event.count??1,6);i++)additions.push({event,from:{...from},to:{...to},key:`${event.seq}-${i}`});
     }else if(['hurt','heal','death','skill'].includes(event.kind)){
-     const at=center(['hurt','heal'].includes(event.kind)?destinations[0]:event.actor),skill=view.characters.flatMap(c=>c.skills??[]).find(s=>s.id===event.skill)??view.members.flatMap(p=>skillsOf(p.charId)).find(s=>s.id===event.skill);
-     const label=event.kind==='hurt'?`−${event.count}`:event.kind==='heal'?`+${event.count}`:event.kind==='death'?'阵亡':event.skill?.startsWith('chaocuo-')?`朝措 · ${event.skill.endsWith('success')?'任务成功':'任务失败'}`:skill?.name??({'vest':'防弹衣','shinjibag':'墨水书包','huobi':'活笔'}[event.skill??'']??event.skill);
+     const at=center(['hurt','heal'].includes(event.kind)?destinations[0]:event.actor),actor=view.members.find(p=>p.seat===event.actor),character=view.characters.find(c=>c.id===actor?.charId);
+     const skill=(character?.skills??actor?.activeSkills??[]).find(s=>s.id===event.skill||(s.implementation?.handler??`builtin/${s.id}@1`)===`builtin/${event.skill?.startsWith('chaocuo-')?'chaocuo':event.skill}@1`)??(actor?skillsOf(actor.charId).find(s=>s.id===event.skill):undefined);
+     const label=event.kind==='hurt'?`−${event.count}`:event.kind==='heal'?`+${event.count}`:event.kind==='death'?'阵亡':event.skill?.startsWith('chaocuo-')?`${skill?.name??'朝措'} · ${event.skill.endsWith('success')?'任务成功':'任务失败'}`:skill?.name??({'vest':'防弹衣','shinjibag':'墨水书包','huobi':'活笔'}[event.skill??'']??event.skill);
      additions.push({event,from:at,to:at,key:`${event.seq}`,label});
     }
    }

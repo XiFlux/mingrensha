@@ -1,0 +1,17 @@
+{
+  "id": "songml",
+  "name": "宋美龄",
+  "faction": "国民党",
+  "female": true,
+  "initialHp": 2,
+  "maxHp": 3,
+  "portrait": "assets/portraits/songml.jpg",
+  "focus": "50% 18%",
+  "tone": [
+    "#1f2c48",
+    "#4a4a52"
+  ],
+  "brief": "1943年，登上美国国会讲坛。",
+  "biography": "近代政治与社会活动人物，蒋介石之妻。早年在美国求学，熟悉英语及西方社会。抗战期间参与对外宣传和争取国际援助，1943年在美国国会发表演说。她在国民政府的对外交往及社会动员中扮演了重要角色。",
+  "hp": 2
+}

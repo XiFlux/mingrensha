@@ -11,7 +11,10 @@ export function OnlineControls({view,connected,busy,reduced,targets,onTargets,on
  const [selected,setSelected]=useState<string[]>([]),[mode,setMode]=useState('play'),[declaration,setDeclaration]=useState<OnlineCard['kind']>('sha'),[cost,setCost]=useState('');
  const [preview,setPreview]=useState<string|null>(null);
  const me=view.members.find(p=>p.seat===view.self)!,ch=view.characters.find(c=>c.id===me.charId),d=view.decision;
- const has=(id:string)=>!!ch?.skills?.some(s=>s.id===id&&!s.derived);
+ const skills=me.activeSkills??ch?.skills?.filter(s=>!s.derived)??[];
+ const skillFor=(id:string)=>skills.find(s=>(s.implementation?.handler??`builtin/${s.id}@1`)===`builtin/${id}@1`);
+ const has=(id:string)=>!!skillFor(id);
+ const skillID=(id:string)=>skillFor(id)?.id??id;
  const cards=view.hand.filter(c=>selected.includes(c.id)),card=cards[0],myTurn=view.status==='playing'&&view.turn===view.self&&!d,canAct=connected&&!busy&&me.alive&&myTurn;
  const guilu=has('guilu')&&me.skills.mission!=='fail'&&me.skills.converted<me.skills.lost;
  useEffect(()=>{if(guilu)setDeclaration('ansha');},[guilu]);
@@ -33,7 +36,8 @@ export function OnlineControls({view,connected,busy,reduced,targets,onTargets,on
  const choosingTarget=!!canAct&&!view.discarding&&(mode==='assassinate'||(!!card&&(!!targeted||mode==='place')));
  useEffect(()=>{onTargetingChange(choosingTarget);return()=>onTargetingChange(false);},[choosingTarget,onTargetingChange]);
  const equipping=mode==='play'&&!!kind&&!!CARD_DEFS[kind].equip;
- const command=(kind:RoomCommand['kind'],extra:Partial<RoomCommand>={})=>{onCommand(kind,extra);};
+ const command=(kind:RoomCommand['kind'],extra:Partial<RoomCommand>={})=>{onCommand(kind,{...extra,...(extra.skill?{skill:skillID(extra.skill)}:{})});};
+ const activeActions=view.skillActions??(['huidi','bangzhu','wanzun','huomo'] as const).filter(has).map(kind=>({id:skillID(kind),handler:`builtin/${kind}@1`,name:skillFor(kind)?.name??kind,kind}));
  const counted=view.hand.filter(c=>!c.virtual&&!(c.ink&&has('dafen'))).length;
  const limit=view.combat?.handLimit??Math.max(0,me.hp+(has('lizhi')?2:0)+(me.equips?.armor?.kind==='shinjibag'?2:0)-(me.skills.flags?.yuhuo?1:0));
  const playable=canAct&&!view.discarding&&!!card&&(option?.ok??!view.playOptions)&&(!targeted||(targets.length>0&&targets.length<=(option?.maxTargets??1)&&targets.every(t=>legalTargets.includes(t))));
@@ -68,7 +72,7 @@ export function OnlineControls({view,connected,busy,reduced,targets,onTargets,on
     <button className="btn btn-secondary" disabled={!selected.length&&!targets.length} onClick={()=>{if(targets.length)onTargets([]);else setSelected([]);setPreview(null);}}>{targets.length?'取消目标':'取消选牌'}</button>
     <button className="btn btn-secondary" disabled={!canAct} onClick={()=>command('end')}>结束回合</button>
     {(view.discarding||counted>limit)&&<button className="btn btn-secondary" disabled={!canAct||!card||card.virtual||card.ink&&has('dafen')||counted<=limit||!!me.skills.flags?.luanquan} onClick={()=>command('discard',{cardId:card!.id})}>弃置选中牌</button>}
-    {(['huidi','bangzhu','wanzun','huomo'] as const).filter(has).map(id=><button key={id} className="btn btn-secondary" disabled={!canAct||view.discarding||!!me.skills.used?.[id]||(id==='huidi'&&!!me.skills.flags?.huidiUsed)} onClick={()=>command('skill',{skill:id})}>{ch?.skills?.find(s=>s.id===id)?.name}</button>)}
+    {activeActions.filter(action=>['huidi','bangzhu','wanzun','huomo'].includes(action.kind)).map(action=><button key={action.id} className="btn btn-secondary" disabled={!canAct||view.discarding||!!me.skills.used?.[action.kind]||(action.kind==='huidi'&&!!me.skills.flags?.huidiUsed)} onClick={()=>command('skill',{skill:action.id})}>{action.name}</button>)}
    </>}</div>
   </div><Hand cards={view.hand} appearances={view.cardFaces} selectedIds={selected} mode={view.discarding?'discard':'play'} usable={c=>view.discarding?(c.virtual||c.ink&&has('dafen')?{ok:false,reason:'此牌不计入手牌上限，无需弃置'}:{ok:true}):mode==='place'||mode==='assassinate'?{ok:true}:usability(c)} interactive={canAct} reduced={reduced} isInkHidden={c=>!!(c as OnlineCard).hidden} onSelect={toggle} onPreview={setPreview}/></div>
   <CardDetail card={detailCard} notes={detailNotes} asKind={detailAs} appearances={view.cardFaces}/>

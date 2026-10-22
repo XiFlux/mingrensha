@@ -69,7 +69,7 @@ func (a *API) Handler() http.Handler {
 			problem(w, 503, "NOT_READY", "服务正在停止")
 			return
 		}
-		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=7 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql','005_player_social.sql','006_online_rooms.sql','007_room_lobby.sql'))").Scan(&initialized); err != nil || !initialized {
+		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=8 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql','005_player_social.sql','006_online_rooms.sql','007_room_lobby.sql','008_character_packages.sql'))").Scan(&initialized); err != nil || !initialized {
 			problem(w, 503, "NOT_READY", "数据库或初始卡牌目录尚未就绪")
 			return
 		}
@@ -119,7 +119,7 @@ func (a *API) middleware(next http.Handler) http.Handler {
 				return
 			}
 			content, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-			isUpload := r.Method == "POST" && r.URL.Path == "/api/v1/admin/assets" && content == "multipart/form-data"
+			isUpload := r.Method == "POST" && (r.URL.Path == "/api/v1/admin/assets" || r.URL.Path == "/api/v1/admin/character-packages/import") && content == "multipart/form-data"
 			if err != nil || (content != "application/json" && !isUpload) {
 				problem(w, 415, "JSON_REQUIRED", "请使用 JSON 请求")
 				return

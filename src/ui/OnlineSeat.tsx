@@ -11,6 +11,7 @@ import {onlineRole,onlineRoleName} from './onlineText';
 import {SeatEquipment,SeatFrame,SeatIndicators} from './SeatChrome';
 
 function currentSkills(character:OnlineCharacter|undefined,member:RoomMember):OnlineSkill[]{
+ if(member.activeSkills!==undefined)return member.activeSkills;
  const flags=member.skills?.flags??{},mission=member.skills?.mission;
  const skills=(character?.skills??[]).filter(s=>!s.derived&&!(s.id==='weian'&&flags.weianLost)&&!(s.id==='xigu'&&flags.xiguLost)&&!(s.id==='fenggong'&&flags.awakened)&&!(s.id==='guilu'&&mission==='fail')&&!(s.id==='chaocuo'&&mission&&mission!=='pending')).map(s=>s.id==='weian'&&flags.weianUp?{...s,name:'危安·二'}:s);
  const add=(id:string,fallback:OnlineSkill[])=>{const skill=character?.skills?.find(s=>s.id===id)??fallback.find(s=>s.id===id);if(skill&&!skills.some(s=>s.id===id))skills.push(skill);};
@@ -27,9 +28,9 @@ export function OnlineSeat({member:p,character:ch,pos,self,isTurn,phaseText,targ
  useEffect(()=>{if(!open)return;const outside=(e:PointerEvent)=>{if(!root.current?.contains(e.target as Node))setOpen(false);};const escape=(e:KeyboardEvent)=>{if(e.key==='Escape')setOpen(false);};window.addEventListener('pointerdown',outside);window.addEventListener('keydown',escape);return()=>{window.removeEventListener('pointerdown',outside);window.removeEventListener('keydown',escape);};},[open]);
  useEffect(()=>{if(targetable)setOpen(false);},[targetable]);
  const flags=p.skills?.flags??{},form=p.skills?.mission==='success'?ch?.forms?.success:p.skills?.mission==='fail'?ch?.forms?.fail:undefined;
- const name=flags.awakened?ch?.awakenedName||'江青':form?.name||ch?.name||p.charId,portrait=flags.awakened?ch?.awakenedPortrait||ch?.portrait:form?.portrait||ch?.portrait;
+ const name=p.currentForm?.name??(flags.awakened?ch?.awakenedName||ch?.name||p.charId:form?.name||ch?.name||p.charId),portrait=p.currentForm?.portrait??(flags.awakened?ch?.awakenedPortrait||ch?.portrait:form?.portrait||ch?.portrait);
  const skills=basic?[]:currentSkills(ch,p),spent:Record<string,string>={};
- for(const [id,used] of Object.entries(p.skills?.used??{}))if(used)spent[id]='本回合已用';if(flags.huidiUsed)spent.huidi='本局已用';
+ for(const skill of skills){const key=(skill.implementation?.handler??`builtin/${skill.id}@1`).replace(/^builtin\//,'').replace(/@1$/,'');if(p.skills?.used?.[key])spent[skill.id]='本回合已用';if(key==='huidi'&&flags.huidiUsed)spent[skill.id]='本局已用';}
  return <div className={`seat-slot slot-${pos}`} data-online-seat={p.seat} ref={root}>
   <div className={`seat online-seat seat-pos-${pos} ${self?'seat-big':''} ${isTurn?'is-turn':''} ${targeted?'is-targeted':''} ${targetable?'is-targetable':''} ${!p.alive?'is-dead':''} ${phaseText==='濒死'?'is-dying':''}`}>
    <SeatFrame name={name} number={SEAT_LABEL[p.seat]} portrait={<span className="portrait"><img src={portrait} alt={`${name}立绘`} style={{objectPosition:ch?.focus}} draggable={false}/></span>}>

@@ -35,7 +35,7 @@ func TestSkillDecisionPersistencePrivacyAndLegacyCompatibility(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if v.Engine != game.SkillsEngine {
+	if v.Engine != game.PackagesEngine {
 		t.Fatal("new rooms must use skills engine")
 	}
 	_, e = s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {

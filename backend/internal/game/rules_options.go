@@ -15,7 +15,7 @@ func (r *Room) declaredPlay(actor int, real Card, c Command, forcedFree bool) (c
 	p := r.Members[actor]
 	card, free = real, forcedFree || r.free(actor, real)
 	converted = r.has(actor, "guilu") && p.Skills.Converted < p.Skills.Lost
-	anliu = c.Skill == "anliu"
+	anliu = r.commandSkillKey(actor, c.Skill) == "anliu"
 	if anliu {
 		if !r.has(actor, "anliu") || p.Skills.Used["anliu"] {
 			err = invalid("暗流本回合不可用")

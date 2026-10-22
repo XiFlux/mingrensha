@@ -1,0 +1,15 @@
+{
+  "forms": {
+    "awakened": {
+      "condition": "awakened",
+      "name": "江青",
+      "portrait": "assets/portraits/jiangqing.jpg"
+    }
+  },
+  "effects": {
+    "fenggong": {
+      "preset": "petals",
+      "durationMs": 3000
+    }
+  }
+}

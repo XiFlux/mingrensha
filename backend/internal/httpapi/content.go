@@ -15,6 +15,7 @@ import (
 )
 
 func (a *API) contentRoutes(mux *http.ServeMux) {
+	a.characterPackageRoutes(mux)
 	routes := map[string]http.HandlerFunc{
 		"GET /api/v1/admin/catalog/draft":       a.draft,
 		"GET /api/v1/admin/catalog/templates":   func(w http.ResponseWriter, r *http.Request) { write(w, 200, content.Templates()) },

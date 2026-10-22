@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/media"
 	"mingrensha/backend/migrations"
 )
@@ -27,6 +28,10 @@ var (
 type Store struct {
 	Pool  *pgxpool.Pool
 	Media *media.Disk
+	// StaticAssetRoot contains only public build assets, never the application root.
+	StaticAssetRoot     string
+	CharacterPackageDir string
+	AppRoot             string
 }
 type User struct {
 	ID           string    `json:"id"`
@@ -314,6 +319,20 @@ func (s *Store) ImportCatalog(ctx context.Context, data []byte) error {
 	if err := json.Unmarshal(data, &doc); err != nil || doc.ID == "" || doc.SchemaVersion != 1 || len(doc.Cards) != 20 || len(doc.Characters) != 16 {
 		return fmt.Errorf("invalid initial catalog")
 	}
+	// Persist the same typed representation used by subsequent draft saves.
+	// The source checksum deliberately remains unchanged: existing seed imports
+	// keep their idempotency and an edited source cannot reuse a release ID.
+	var document content.Document
+	if err := json.Unmarshal(data, &document); err != nil {
+		return fmt.Errorf("invalid initial catalog")
+	}
+	if err := content.Validate(document, true); err != nil {
+		return fmt.Errorf("invalid initial catalog: %w", err)
+	}
+	normalized, err := json.Marshal(document)
+	if err != nil {
+		return err
+	}
 	h := sha256.Sum256(data)
 	checksum := hex.EncodeToString(h[:])
 	tx, err := s.Pool.Begin(ctx)
@@ -321,7 +340,7 @@ func (s *Store) ImportCatalog(ctx context.Context, data []byte) error {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err = tx.Exec(ctx, "INSERT INTO catalog_releases(id,checksum,document) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING", doc.ID, checksum, data); err != nil {
+	if _, err = tx.Exec(ctx, "INSERT INTO catalog_releases(id,checksum,document) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING", doc.ID, checksum, normalized); err != nil {
 		return err
 	}
 	var existing string

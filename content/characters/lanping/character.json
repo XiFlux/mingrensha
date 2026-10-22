@@ -1,0 +1,18 @@
+{
+  "id": "lanping",
+  "name": "蓝萍",
+  "faction": "中立",
+  "female": true,
+  "maxHp": 3,
+  "portrait": "assets/portraits/lanping.jpg",
+  "focus": "50% 18%",
+  "tone": [
+    "#2f4038",
+    "#5a5444"
+  ],
+  "brief": "上海滩话剧与电影演员，艺名蓝萍。",
+  "awakenedName": "江青",
+  "awakenedPortrait": "assets/portraits/jiangqing.jpg",
+  "biography": "本名李云鹤，1930 年代以艺名“蓝苹”活跃于上海话剧与电影界，参演《娜拉》等剧目。后赴延安，改名江青，此后长期活跃于政治舞台。游戏中以“蓝萍”与觉醒后的“江青”两种面貌出现。",
+  "hp": 3
+}

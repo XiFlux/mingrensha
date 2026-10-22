@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.jiang",
+  "version": "1.0.0",
+  "characterId": "jiang",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/lianmou@1",
+      "builtin/huidi@1",
+      "builtin/chongyan@1",
+      "builtin/yuhuo@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "lianmou",
+    "huidi",
+    "chongyan",
+    "yuhuo"
+  ]
+}

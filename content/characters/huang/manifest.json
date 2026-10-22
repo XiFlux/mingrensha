@@ -1,0 +1,12 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.huang",
+  "version": "1.0.0",
+  "characterId": "huang",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [],
+    "uiCapabilities": []
+  },
+  "skillOrder": []
+}

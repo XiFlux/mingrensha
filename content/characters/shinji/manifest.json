@@ -1,0 +1,22 @@
+{
+  "formatVersion": 1,
+  "packageId": "org.neutrdice.character.shinji",
+  "version": "1.0.0",
+  "characterId": "shinji",
+  "entry": "character.json",
+  "requires": {
+    "engineCapabilities": [
+      "builtin/qibi@1",
+      "builtin/huomo@1",
+      "builtin/dafen@1",
+      "builtin/moshui@1"
+    ],
+    "uiCapabilities": []
+  },
+  "skillOrder": [
+    "qibi",
+    "huomo",
+    "dafen",
+    "moshui"
+  ]
+}
