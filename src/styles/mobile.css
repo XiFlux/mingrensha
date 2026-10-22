@@ -26,6 +26,7 @@
  .app .stage .slot-topLeft{left:23%;top:calc(var(--top-h) + 14px)}.app .stage .slot-topRight{right:23%;top:calc(var(--top-h) + 14px)}.app .stage .slot-top{top:calc(var(--top-h) + 14px)}.app .stage .slot-self{left:var(--edge-left);bottom:var(--footer)}
  .app .stage .seat .seat-name,.app .stage .online-seat .seat-name{font-size:clamp(10px,1.7vw,14px);letter-spacing:.02em;padding:13px 2px 4px}.app .stage .seat-big .seat-name{font-size:14px}.app .seat .seat-no,.app .online-seat .seat-no{top:3px;left:17px;padding:2px;font-size:9px;max-width:none}
  .app .seat-side .health-rail{padding:4px 0;gap:3px}.app .hp-count{font-size:10px}.app .hp-sun-slot{width:10px;height:10px}.app .hp-suns{gap:2px}.app .seat .hand-chip,.app .seat-big .hand-chip{width:16px;height:16px;left:calc(100% + 1px);bottom:-22px}.app .hand-chip b{font-size:10px}
+ .app .stage .seat .hand-chip{left:calc(100% + 1px)}
  .app[data-screen=game] .stage .slot-self{bottom:calc(var(--footer) + 24px)}
  .app .seat .seat-skills{display:none}.app .seat .seat-phase{top:-12px;padding:2px 5px;font-size:10px;left:50%;right:auto;transform:translateX(-50%)}.app .seat .target-tag{bottom:-9px;padding:1px 7px;font-size:10px;white-space:nowrap}
  .app .online-player-label{font-size:10px;line-height:1.2;padding:4px 0;gap:2px}.app .online-player-label>strong{line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.app .online-player-label>span{font-size:9px}.app .seat-slot:has(.is-targeted) .online-player-label{padding-top:11px}
