@@ -39,6 +39,14 @@ type SkillPublic struct {
 	MissStreak int             `json:"missStreak"`
 }
 
+// CombatView describes only the viewer's own current combat modifiers. Rules
+// remain authoritative; the UI must not reconstruct them from character IDs.
+type CombatView struct {
+	AttackRange int `json:"attackRange"`
+	HandLimit   int `json:"handLimit"`
+	Drunk       int `json:"drunk"`
+}
+
 // Step is an internal continuation, never serialized into a player's projection.
 type Step struct {
 	Kind                                 string
@@ -175,6 +183,9 @@ func (r *Room) projectRules(v *View, self int) {
 	v.EventSeq = s.Seq
 	v.Table = s.Table
 	v.PlayOptions = r.playOptions(self)
+	if self >= 0 && self < len(r.Members) && r.Members[self] != nil {
+		v.Combat = &CombatView{AttackRange: r.attackRangeRules(self), HandLimit: r.handLimit(self), Drunk: r.Members[self].Skills.Drunk}
+	}
 	// Ink hides actual kind, suit and rank even from the card's owner. Stable opaque
 	// IDs permit choosing a gamble without revealing its contents through the API.
 	for i, c := range v.Hand {

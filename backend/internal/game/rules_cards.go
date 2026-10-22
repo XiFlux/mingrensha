@@ -5,6 +5,19 @@ import (
 	"time"
 )
 
+func (r *Room) attackRangeRules(actor int) int {
+	switch r.Members[actor].Equips["weapon"].Kind {
+	case "browning":
+		return 2
+	case "mauser":
+		return 3
+	case "sniper":
+		return 5
+	default:
+		return 1
+	}
+}
+
 func (r *Room) legalTargets(actor int, card Card, free bool) []int {
 	p := r.Members[actor]
 	out := []int{}
@@ -20,16 +33,7 @@ func (r *Room) legalTargets(actor int, card Card, free bool) []int {
 		case "wuzhong", "jiu":
 			ok = true
 		case "sha":
-			reach := 1
-			switch p.Equips["weapon"].Kind {
-			case "browning":
-				reach = 2
-			case "mauser":
-				reach = 3
-			case "sniper":
-				reach = 5
-			}
-			ok = t != actor && (free || r.distanceRules(actor, t) <= reach)
+			ok = t != actor && (free || r.distanceRules(actor, t) <= r.attackRangeRules(actor))
 		case "ansha":
 			ok = t != actor && (free || r.has(actor, "anliu") || r.distanceRules(actor, t) <= 1) && (card.Converted || r.has(actor, "anliu") || r.has(actor, "chujian") || q.HP >= p.HP)
 		case "juedou":

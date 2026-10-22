@@ -171,6 +171,7 @@ type View struct {
 	Table        []TablePlay                      `json:"table"`
 	Phase        string                           `json:"phase"`
 	PlayOptions  map[string]map[string]PlayOption `json:"playOptions,omitempty"`
+	Combat       *CombatView                      `json:"combat,omitempty"`
 }
 
 func RandomID() string {

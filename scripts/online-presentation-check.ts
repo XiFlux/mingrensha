@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {onlineLogText,onlineResultName,onlineRole,onlineRoleName} from '../src/ui/onlineText';
+import {onlineLogText,onlineResultName,onlineRole,onlineRoleName,onlinePhaseText} from '../src/ui/onlineText';
+import type {RoomView} from '../contracts/room';
 for(const [key,name] of Object.entries({commander:'司令',staff:'参谋',agent:'特务',rebel:'叛徒'}))assert.equal(onlineRoleName(key),name);
 assert.equal(onlineRole('unexpected'),'hidden');assert.equal(onlineRoleName(undefined),'身份隐藏');
 assert.equal(onlineResultName('commander'),'司令与参谋获胜');
@@ -10,3 +11,15 @@ assert.equal(onlineLogText('commander 创建了房间'),'commander 创建了房�
 assert.equal(onlineLogText('sha 使用了 juedou'),'sha 使用了 决斗');
 assert.equal(onlineLogText('司令与参谋获胜'),'司令与参谋获胜');
 console.log('Online role/result labels and saved-room legacy messages preserve nicknames and hidden identities.');
+
+const view={status:'playing',turn:0,members:[{seat:0,alive:true},{seat:1,alive:true},{seat:2,alive:true}],discarding:false} as RoomView;
+assert.equal(onlinePhaseText(view,0),'出牌中');assert.equal(onlinePhaseText(view,1),null);
+view.discarding=true;assert.equal(onlinePhaseText(view,0),'弃牌中');
+view.decision={kind:'response',responder:1,target:1} as RoomView['decision'];
+assert.equal(onlinePhaseText(view,0),'结算中');assert.equal(onlinePhaseText(view,1),'响应中');
+view.decision={kind:'save',responder:2,target:1} as RoomView['decision'];
+assert.equal(onlinePhaseText(view,1),'濒死');assert.equal(onlinePhaseText(view,2),'响应中');
+view.decision={kind:'ciyou',responder:2,target:2} as RoomView['decision'];assert.equal(onlinePhaseText(view,2),'技能中');
+view.members[2].alive=false;assert.equal(onlinePhaseText(view,2),null);
+view.status='finished';assert.equal(onlinePhaseText(view,0),null);
+console.log('Phase plaques distinguish acting, responding, discarding, dying and finished seats.');

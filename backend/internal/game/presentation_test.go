@@ -65,3 +65,32 @@ func TestDeathAndResultLabelsDoNotChangeIdentityRules(t *testing.T) {
 		}
 	}
 }
+
+func TestCombatDetailsFollowAuthoritativeRulesAndViewer(t *testing.T) {
+	r := cardAuditRoom(t)
+	r.Members[0].Equips = map[string]Card{"weapon": testCard("gun", "mauser"), "armor": testCard("bag", "shinjibag")}
+	r.Members[0].Skills.Drunk = 1
+	r.Members[0].Skills.Flags["yuhuo"] = true
+	r.Members[1].Skills.Drunk = 2
+	for _, pair := range []struct {
+		user string
+		seat int
+	}{{"u0", 0}, {"u1", 1}} {
+		v := r.View(pair.user, rulesNow)
+		if v.Combat == nil || v.Combat.AttackRange != r.attackRangeRules(pair.seat) || v.Combat.HandLimit != r.handLimit(pair.seat) || v.Combat.Drunk != r.Members[pair.seat].Skills.Drunk {
+			t.Fatalf("combat details must describe only the viewer: %s %+v", pair.user, v.Combat)
+		}
+	}
+	if r.View("unknown-user", rulesNow).Combat != nil {
+		t.Fatal("nonmembers must not receive another player's combat details")
+	}
+	for _, pair := range []struct {
+		kind  string
+		reach int
+	}{{"tommy", 1}, {"browning", 2}, {"mauser", 3}, {"sniper", 5}} {
+		r.Members[0].Equips["weapon"] = testCard("gun", pair.kind)
+		if got := r.View("u0", rulesNow).Combat.AttackRange; got != pair.reach {
+			t.Fatalf("weapon %s: displayed reach %d != %d", pair.kind, got, pair.reach)
+		}
+	}
+}

@@ -86,6 +86,7 @@ export type RoomView = {
     table:RoomTableCard[]|null;
     phase:string;
     playOptions?:Record<string,Record<string,CardPlayOption>>;
+    combat?:{attackRange:number;handLimit:number;drunk:number};
 };
 export type RoomCommand = {
     commandId: string;

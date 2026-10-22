@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { CARD_DEFS } from '../game/cards';
 import { charOf, displayOf, formOf, SEAT_LABEL, type Form } from '../game/characters';
 import type { FxHurt, Player } from '../game/types';
 import { currentSkills, JIANG_SKILLS } from '../game/skills';
@@ -7,6 +6,7 @@ import { HealthRail } from './HealthRail';
 import { CUTIN_MS } from './skillTimeline';
 import { RoleBadge, type BadgeRole } from './RoleBadge';
 import {CharacterSkillCard} from './CharacterSkillCard';
+import {SeatEquipment,SeatFrame,SeatIndicators} from './SeatChrome';
 
 /** 立绘：加载失败时明确标注缺失，不用占位图冒充 */
 export function Portrait({ charId, dead = false, awakened = false }: { charId: string; dead?: boolean; awakened?: Form }) {
@@ -133,11 +133,7 @@ export function Seat({ player, isTurn, phaseText, targetable, targeted, aimedAt,
 
   return (
     <div className={cls} aria-label={label} ref={rootRef}>
-      <div className="seat-frame">
-        <Portrait charId={player.charId} dead={!player.alive} awakened={shownAwake} />
-        <span className="deco-corner tl" />
-        <span className="deco-corner tr" />
-        {!badge && <span className="seat-no">{SEAT_LABEL[player.id]}</span>}
+      <SeatFrame name={ch.name} number={badge?undefined:SEAT_LABEL[player.id]} portrait={<Portrait charId={player.charId} dead={!player.alive} awakened={shownAwake} />}>
         {(!!marks.length || (!big && !!derived.length)) && (
           <div className="seat-marks">
             {player.meng && (
@@ -172,9 +168,8 @@ export function Seat({ player, isTurn, phaseText, targetable, targeted, aimedAt,
             −{hurt?.amount ?? 1}
           </div>
         )}
-        <EquipIcons player={player} />
-        <span className="seat-name">{ch.name}</span>
-      </div>
+        <SeatEquipment equips={player.equips} alive={player.alive}/>
+      </SeatFrame>
       {player.alive && (
         <span className="hand-chip" title={`手牌 ${realN} 张`} aria-label={`手牌 ${realN} 张`}>
           <b>{realN}</b>
@@ -190,34 +185,8 @@ export function Seat({ player, isTurn, phaseText, targetable, targeted, aimedAt,
       )}
       {infoOpen && <SkillCard player={player} skills={[...ownSkills, ...derived]} pos={player.seat} />}
       {badge && (onGuessRole ? <button type="button" className="seat-role-button" onClick={e => { e.stopPropagation(); onGuessRole(e.currentTarget); }} aria-label={`标注${ch.name}身份，${badge.guessed ? `当前猜测${badge.text}` : '尚未猜测'}`} title={badge.guessed ? `你的猜测：${badge.text}，点击修改` : '身份未公开，点击添加你的猜测'}><RoleBadge role={badge.role} guessed={badge.guessed} /></button> : <span className="seat-role-static"><RoleBadge role={badge.role} label={player.team ? `${player.logicalSeat}号 · ${badge.text}` : undefined} /></span>)}
-      {phaseText && <div className="seat-phase">{phaseText}</div>}
-
-      {targeted && <div className="target-tag">目标</div>}
+      <SeatIndicators phase={phaseText} targeted={targeted}/>
       {note && <div className="seat-note">{note}</div>}
-    </div>
-  );
-}
-
-/** 装备：2×2 文字格，左上武器、右上防具、左下 +1、右下 −1；武器与防具用至多三字的简称，空槽留白。详情见悬停说明。 */
-function EquipIcons({ player }: { player: Player }) {
-  if (!player.alive) return null;
-  const e = player.equips;
-  if (!e.weapon && !e.armor && !e.plus && !e.minus) return null;
-  const cell = (slot: 'weapon' | 'armor' | 'plus' | 'minus') => {
-    const c = e[slot];
-    if (!c) return <span key={slot} className={`eq-cell eq-${slot} eq-empty`} aria-hidden />;
-    const def = CARD_DEFS[c.kind];
-    const text = slot === 'plus' ? '+1' : slot === 'minus' ? '−1' : def.name.slice(0, 3);
-    return (
-      <span key={slot} className={`eq-cell eq-${slot}`} title={`${def.name}：${def.text}`} aria-label={def.name}>
-        {text}
-      </span>
-    );
-  };
-  return (
-    <div className="equip-grid" aria-label="装备">
-      {(e.weapon || e.armor) && [cell('weapon'), cell('armor')]}
-      {(e.plus || e.minus) && [cell('plus'), cell('minus')]}
     </div>
   );
 }

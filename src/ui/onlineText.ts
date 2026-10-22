@@ -1,6 +1,17 @@
 import {ROLES} from '../game/roles';
 import type {Role} from '../game/types';
 import {CARD_DEFS} from '../game/cards';
+import type {RoomView} from '../../contracts/room';
+
+export function onlinePhaseText(view:RoomView,seat:number):string|null{
+ if(view.status!=='playing'||!view.members.find(p=>p.seat===seat)?.alive)return null;
+ const d=view.decision;
+ if(d?.kind==='save'&&d.target===seat)return '濒死';
+ const responder=d?.responder??view.prompt?.responder;
+ if(responder===seat)return !d||d.kind==='response'||d.kind==='save'?'响应中':'技能中';
+ if(view.turn!==seat)return null;
+ return d||view.prompt?'结算中':view.discarding?'弃牌中':'出牌中';
+}
 
 export const onlineRole=(role?:string):Role|'hidden'=>role&&Object.prototype.hasOwnProperty.call(ROLES,role)?role as Role:'hidden';
 export const onlineRoleName=(role?:string)=>{const key=onlineRole(role);return key==='hidden'?'身份隐藏':ROLES[key].name;};

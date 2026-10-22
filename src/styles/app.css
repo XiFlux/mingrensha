@@ -495,7 +495,9 @@ button.seat {
     0 10px 22px rgba(0, 0, 0, 0.55);
 }
 .seat.is-targeted .seat-frame,
-.seat.is-aimed .seat-frame {
+.seat.is-aimed .seat-frame,
+.seat.is-targetable.is-targeted:hover .seat-frame,
+.seat.is-targetable.is-aimed:hover .seat-frame {
   border-color: #f0b4ab;
   box-shadow:
     0 0 0 1px rgba(10, 6, 4, 0.9),
