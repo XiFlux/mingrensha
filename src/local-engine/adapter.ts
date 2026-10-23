@@ -27,14 +27,22 @@ export function createGame(config?:GameConfig):GameState{
  return call<GameState>('createGame',...(actual?[actual]:[]));
 }
 export function reducer(state:GameState,action:Action):GameState{
- const next=call<GameState>('reducer',state,action);
- return equal(next,state)?state:next;
+ return reuseUnchanged(state,call<GameState>('reducer',state,action));
 }
-function equal(a:unknown,b:unknown):boolean{
- if(a===b)return true;
- if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
- const ak=Object.keys(a),bk=Object.keys(b);if(ak.length!==bk.length)return false;
- return ak.every(k=>Object.prototype.hasOwnProperty.call(b,k)&&equal((a as Record<string,unknown>)[k],(b as Record<string,unknown>)[k]));
+/** Go's JSON bridge recreates every object. Preserve unchanged snapshot branches
+ * so React does not replay old hurt/aim/log effects when only selection changes.
+ * Only the freshly decoded next snapshot is modified; previous states stay intact. */
+function reuseUnchanged<T>(previous:T,next:T):T{
+ if(previous===next)return previous;
+ if(!previous||!next||typeof previous!=='object'||typeof next!=='object'||Array.isArray(previous)!==Array.isArray(next))return next;
+ const before=previous as Record<string,unknown>,after=next as Record<string,unknown>;
+ const keys=Object.keys(after);let same=keys.length===Object.keys(before).length;
+ for(const key of keys){
+  if(!Object.prototype.hasOwnProperty.call(before,key)){same=false;continue;}
+  after[key]=reuseUnchanged(before[key],after[key]);
+  if(after[key]!==before[key])same=false;
+ }
+ return same?previous:next;
 }
 export const aiDecide=(s:GameState)=>call<Action|null>('aiDecide',s);
 export const nameOf=(s:GameState,pid:number)=>call<string>('nameOf',s,pid);
@@ -58,7 +66,7 @@ export const dyingAsker=(s:GameState)=>call<number|null>('dyingAsker',s);
 export const predictDamage=(s:GameState,target:number,source:number,base:number,bySha:boolean)=>call<{amount:number;uncertain:boolean}>('predictDamage',s,target,source,base,bySha);
 export const takeView=(s:GameState)=>call<TakeView|null>('takeView',s);
 export function putCardsIntoDeck(s:GameState,entries:{playerId:number;cardId:string}[],end:'top'|'bottom'='bottom'):GameState{
- const next=call<GameState>('putCardsIntoDeck',s,entries,end);return equal(next,s)?s:next;
+ return reuseUnchanged(s,call<GameState>('putCardsIntoDeck',s,entries,end));
 }
 export const ciyouRecipients=(s:GameState,source:number)=>call<number[]>('ciyouRecipients',s,source);
 export const wanzunUsability=(s:GameState,pid:number)=>call<Usability>('wanzunUsability',s,pid);
