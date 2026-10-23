@@ -38,10 +38,8 @@ export const MODE_BALANCE = {
   team4:{ baseHand:4, fourthHand:5, firstDrawPenalty:1, deathDraw:1 },
   landlord3:{ baseHand:4, healthBonus:1, prepareDraw:1, shaBonus:1, deathDraw:1 },
 } as const;
-export function isTeamMode(mode:Mode): mode is 'team4'|'landlord3' { return mode==='team4'||mode==='landlord3'; }
-export function teamAt(mode:Mode, seat:number): Team|undefined {
-  return mode==='team4' ? (seat===1||seat===4?'alpha':'beta') : mode==='landlord3' ? (seat===1?'landlord':'farmers') : undefined;
-}
+export function isTeamMode(mode:Mode): mode is 'team4'|'landlord3' { return localCall<boolean>('isTeamMode',mode); }
+export function teamAt(mode:Mode, seat:number): Team|undefined {return localCall<Team|''>('teamAt',mode,seat)||undefined;}
 export function allied(s:Pick<GameState,'mode'|'players'>,a:number,b:number):boolean{return localCall<boolean>('allied',s,a,b);}
 export function allegiance(p:Player):string{return localCall<string>('allegiance',p);}
 export function modeGoal(s:Pick<GameState,'mode'|'players'>):string{return localCall<string>('modeGoal',s);}

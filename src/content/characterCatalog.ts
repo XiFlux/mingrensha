@@ -1,6 +1,7 @@
 import type {SeatPos} from '../game/types';
 import type {CharacterDefinition} from '../../contracts/content';
-import {builtinCharacters,catalogCharacters,localCharacter} from './catalog';
+import {builtinCharacters,catalogCharacters,catalogGeneration,localCharacter} from './catalog';
+import {callLocalEngine,localEngineReady} from '../local-engine/client';
 
 export type Faction=string;
 export type CharacterDef=Omit<CharacterDefinition,'tone'|'forms'>&{tone:[string,string];forms?:Record<string,{name?:string;portrait:string}>};
@@ -25,6 +26,7 @@ export function formOf(p:{lp?:{awakened:boolean};wjw?:{mission:'pending'|'succes
  if(p.lp?.awakened)return true;if(p.wjw&&p.wjw.mission!=='pending')return p.wjw.mission;return false;
 }
 export function startingHealth(id:string,commander=false,mode='identity5'):{hp:number;maxHp:number}{
+ if(localEngineReady())return callLocalEngine<{hp:number;maxHp:number}>('startingHealth',[id,commander,mode],catalogCharacters,catalogGeneration());
  const ch=localCharacter(id,mode)??charOf(id),bonus=commander?1:0;
  return {hp:(ch.initialHp??ch.hp??ch.maxHp??4)+bonus,maxHp:(ch.maxHp??4)+bonus};
 }
