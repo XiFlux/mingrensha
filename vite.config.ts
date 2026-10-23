@@ -9,6 +9,7 @@ export default defineConfig({
     });
   } }],
   base: '/',
+  optimizeDeps: { entries: ['index.html'] },
   build: { outDir: 'dist', assetsDir: '_app', emptyOutDir: true },
-  server: { proxy: { '/api': process.env.DEV_API_ORIGIN ?? 'http://127.0.0.1:8080', '/health': process.env.DEV_API_ORIGIN ?? 'http://127.0.0.1:8080' }, fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/**', '**/backend/**', '**/data/**', '**/run/**', '**/backups/**', '**/.aiproject/**', '**/.cache/**', '**/releases/**', '**/current/**', '**/previous/**'] } },
+  server: { watch: { ignored: ['**/.tools/**','**/output/**','**/backend/**','**/data/**','**/.cache/**','**/releases/**'] }, proxy: { '/api': process.env.DEV_API_ORIGIN ?? 'http://127.0.0.1:8080', '/health': process.env.DEV_API_ORIGIN ?? 'http://127.0.0.1:8080' }, fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/**', '**/backend/**', '**/data/**', '**/run/**', '**/backups/**', '**/.aiproject/**', '**/.cache/**', '**/releases/**', '**/current/**', '**/previous/**'] } },
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { charOf, displayOf, formOf, SEAT_LABEL, type Form } from '../game/characters';
+import { charOf, displayOf, SEAT_LABEL, type Form } from '../game/characters';
 import type { FxHurt, Player } from '../game/types';
-import { currentSkills, JIANG_SKILLS } from '../game/skills';
+import type {SkillDef} from '../game/skills';
 import { HealthRail } from './HealthRail';
 import { CUTIN_MS } from './skillTimeline';
 import { RoleBadge, type BadgeRole } from './RoleBadge';
@@ -34,6 +34,7 @@ export function Portrait({ charId, dead = false, awakened = false }: { charId: s
 }
 
 interface SeatProps {
+  skillView:{own:SkillDef[];derived:SkillDef[];form:Form};
   player: Player;
   isTurn: boolean;
   phaseText: string | null;
@@ -56,9 +57,9 @@ interface SeatProps {
   fudiBy?: string[];
 }
 
-export function Seat({ player, isTurn, phaseText, targetable, targeted, aimedAt, hurt, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [] }: SeatProps) {
+export function Seat({ player, skillView, isTurn, phaseText, targetable, targeted, aimedAt, hurt, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [] }: SeatProps) {
   // 立绘形态：觉醒（蓝萍）或任务结局（汪精卫）
-  const awakened = formOf(player);
+  const awakened = skillView.form;
   // 立绘的变化已在三秒全屏演出中完成；回桌后不再重复翻牌。
   const [shownAwake, setShownAwake] = useState(awakened);
   useEffect(() => {
@@ -107,8 +108,8 @@ export function Seat({ player, isTurn, phaseText, targetable, targeted, aimedAt,
   const realN = player.hand.filter((c) => !c.virtual).length;
   const jianN = player.alive ? player.jian?.length ?? 0 : 0;
   const marks = [...(player.meng ? ['盟'] : []), ...(jianN ? [`奸 ${jianN} 张`] : []), ...fudiBy.map((f) => `附敌 ${f}`)];
-  const ownSkills = [...currentSkills(player), ...(player.team==='landlord' ? [{id:'bahu',name:'跋扈',tag:'模式技能',text:'准备阶段先摸一张；本回合普通杀的次数上限 +1。先结算此模式摸牌，再处理人物准备技能。'}] : [])];
-  const derived = JIANG_SKILLS.filter((s) => (s.id === 'chongyan' && player.chongyan) || (s.id === 'yuhuo' && player.yuhuo));
+  const ownSkills = skillView.own;
+  const derived = skillView.derived;
   // 只有本人在场上常驻显示技能签；其他角色点击头像展开技能卡
   const activeSkills = big ? [...ownSkills, ...derived] : [];
   const [infoOpen, setInfoOpen] = useState(false);
@@ -183,7 +184,7 @@ export function Seat({ player, isTurn, phaseText, targetable, targeted, aimedAt,
       {!targetable && (
         <button className="seat-info-btn" type="button" aria-expanded={infoOpen} aria-label={`查看${ch.name}的技能与装备`} title="点击查看技能与装备" onClick={() => setInfoOpen((v) => !v)} />
       )}
-      {infoOpen && <SkillCard player={player} skills={[...ownSkills, ...derived]} pos={player.seat} />}
+      {infoOpen && <SkillCard player={player} skills={[...ownSkills, ...derived]} pos={player.seat} form={skillView.form} />}
       {badge && (onGuessRole ? <button type="button" className="seat-role-button" onClick={e => { e.stopPropagation(); onGuessRole(e.currentTarget); }} aria-label={`标注${ch.name}身份，${badge.guessed ? `当前猜测${badge.text}` : '尚未猜测'}`} title={badge.guessed ? `你的猜测：${badge.text}，点击修改` : '身份未公开，点击添加你的猜测'}><RoleBadge role={badge.role} guessed={badge.guessed} /></button> : <span className="seat-role-static"><RoleBadge role={badge.role} label={player.team ? `${player.logicalSeat}号 · ${badge.text}` : undefined} /></span>)}
       <SeatIndicators phase={phaseText} targeted={targeted}/>
       {note && <div className="seat-note">{note}</div>}
@@ -192,8 +193,8 @@ export function Seat({ player, isTurn, phaseText, targetable, targeted, aimedAt,
 }
 
 /** Local and online modes share the same character information card. */
-function SkillCard({player,skills,pos}:{player:Player;skills:{id:string;name:string;tag:string;text:string;derived?:boolean}[];pos:string}){
- const ch={...charOf(player.charId),...displayOf(player.charId,formOf(player))};
+function SkillCard({player,skills,pos,form}:{player:Player;skills:{id:string;name:string;tag:string;text:string;derived?:boolean}[];pos:string;form:Form}){
+ const ch={...charOf(player.charId),...displayOf(player.charId,form)};
  const equips=player.alive?(['weapon','armor','plus','minus'] as const).flatMap(slot=>player.equips[slot]?[player.equips[slot]!]:[]):[];
  return <CharacterSkillCard name={ch.name} faction={ch.faction} brief={ch.brief} skills={skills} pos={pos} equips={equips} spent={player.huidiUsed?{huidi:'已使用'}:{}}/>;
 }

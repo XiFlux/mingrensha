@@ -1,7 +1,7 @@
 import type { GameConfig, GameState, Mode, Player, Team } from './types';
 import { CHARACTERS } from './characters';
-import { shuffle } from './cards';
-import { isAlly } from './roles';
+import {localCall} from '../local-engine/adapter';
+import {localEngineReady} from '../local-engine/client';
 import {localCharacter} from '../content/catalog';
 
 export type FormalMode = Exclude<Mode, 'demo6'>;
@@ -42,41 +42,13 @@ export function isTeamMode(mode:Mode): mode is 'team4'|'landlord3' { return mode
 export function teamAt(mode:Mode, seat:number): Team|undefined {
   return mode==='team4' ? (seat===1||seat===4?'alpha':'beta') : mode==='landlord3' ? (seat===1?'landlord':'farmers') : undefined;
 }
-export function allied(s:Pick<GameState,'mode'|'players'>,a:number,b:number):boolean {
-  if(a===b)return true;
-  const p=s.players[a],q=s.players[b];
-  return isTeamMode(s.mode) ? !!p.team&&p.team===q.team : isAlly(p.role,q.role);
-}
-export function allegiance(p:Player):string { return p.team ? `${p.logicalSeat}号 · ${TEAM_NAMES[p.team]}` : ''; }
-export function modeGoal(s:Pick<GameState,'mode'|'players'>):string {
-  const p=s.players[0];
-  if(s.mode==='team4')return `${TEAM_NAMES[p.team!]} · 消灭敌队两人`;
-  if(s.mode==='landlord3')return p.team==='landlord'?'地主 · 消灭两名农民':'农民 · 击败地主';
-  return '';
-}
+export function allied(s:Pick<GameState,'mode'|'players'>,a:number,b:number):boolean{return localCall<boolean>('allied',s,a,b);}
+export function allegiance(p:Player):string{return localCall<string>('allegiance',p);}
+export function modeGoal(s:Pick<GameState,'mode'|'players'>):string{return localCall<string>('modeGoal',s);}
 // 模式独立白名单；新增角色需要先完成规则验证再进入此名单。
 export const MODE_ROSTER_VERSION='2026-10-20.1';
-export function modePool(mode:FormalMode='identity5'):string[] {return CHARACTERS.filter(c=>localCharacter(c.id,mode)).map(c=>c.id);}
+export function modePool(mode:FormalMode='identity5'):string[]{return localEngineReady()?localCall<string[]>('modePool',mode):CHARACTERS.filter(c=>localCharacter(c.id,mode)).map(c=>c.id);}
 export interface DraftPlan {mode:'team4'|'landlord3';seed:number;humanSeat:number;pool:string[];order:number[];}
-export function createDraft(mode:DraftPlan['mode'],seed:number,practice:PracticeRole='random',pool=modePool(mode)):DraftPlan {
-  const count=MODES[mode].count;
-  if(pool.length<count)throw new Error(`可用技能人物不足 ${count} 位，无法组局。`);
-  const mixed=shuffle(pool,seed).out;
-  const humanSeat=mode==='team4' ? seed%4+1 : practice==='landlord'?1:practice==='farmer'?2+seed%2:seed%3+1;
-  return {mode,seed,humanSeat,pool:mode==='team4'?mixed.slice(0,8):mixed,order:mode==='team4'?[2,1,4,3]:[1,2,3]};
-}
-export function draftCandidates(plan:DraftPlan,picks:Record<number,string>,seat:number):string[] {
-  const remaining=plan.pool.filter(id=>!Object.values(picks).includes(id));
-  if(plan.mode==='team4')return remaining;
-  if(seat===1)return plan.pool.slice(0,5);
-  const rest=shuffle(plan.pool.filter(id=>id!==picks[1]),plan.seed+31).out;
-  const n=Math.min(3,Math.floor(rest.length/2));
-  return rest.slice((seat-2)*n,(seat-1)*n);
-}
-export function draftConfig(plan:DraftPlan,picks:Record<number,string>):GameConfig {
-  if(plan.order.some(seat=>!picks[seat]))throw new Error('尚未完成选将');
-  const n=MODES[plan.mode].count;
-  const chars=Array.from({length:n},(_,i)=>picks[(plan.humanSeat-1+i)%n+1]);
-  if(new Set(chars).size!==n||chars.some(id=>!plan.pool.includes(id)))throw new Error('人物配置不合法');
-  return {mode:plan.mode,seed:plan.seed,chars,humanSeat:plan.humanSeat};
-}
+export function createDraft(mode:DraftPlan['mode'],seed:number,practice:PracticeRole='random',pool=modePool(mode)):DraftPlan{return localCall<DraftPlan>('createDraft',mode,seed,practice,pool);}
+export function draftCandidates(plan:DraftPlan,picks:Record<number,string>,seat:number):string[]{return localCall<string[]>('draftCandidates',plan,picks,seat);}
+export function draftConfig(plan:DraftPlan,picks:Record<number,string>):GameConfig{return localCall<GameConfig>('draftConfig',plan,picks);}

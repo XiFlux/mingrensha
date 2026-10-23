@@ -168,12 +168,12 @@ func TestPackageValidationRejectsUnknownOrMisleadingCapabilities(t *testing.T) {
 	}
 	delete(c.ModeProfiles, "online.team4")
 	c.ModeProfiles["local.identity5"] = content.ModeProfile{Enabled: true}
-	if content.ValidateCharacter(c) == nil {
-		t.Fatal("new alias incorrectly declared local compatible")
+	if err := content.ValidateCharacter(c); err != nil {
+		t.Fatal("registered local Go alias rejected", err)
 	}
 	c.ModeProfiles = nil
-	if _, ok := content.ResolveMode(c, "local.identity5"); ok {
-		t.Fatal("implicit local support bypass")
+	if _, ok := content.ResolveMode(c, "local.identity5"); !ok {
+		t.Fatal("registered ability unavailable in local Go engine")
 	}
 	var builtin content.Character
 	for _, ch := range d.Characters {
@@ -183,8 +183,8 @@ func TestPackageValidationRejectsUnknownOrMisleadingCapabilities(t *testing.T) {
 	}
 	builtin.Skills = builtin.Skills[:1]
 	builtin.ModeProfiles = map[string]content.ModeProfile{"local.identity5": {Enabled: true}}
-	if content.ValidateCharacter(builtin) == nil {
-		t.Fatal("local hardcoded skills could diverge from enabled configuration")
+	if err := content.ValidateCharacter(builtin); err != nil {
+		t.Fatal("valid local Go skill override rejected", err)
 	}
 }
 func TestLegacyRulesAndBasicSnapshotsStillSupported(t *testing.T) {

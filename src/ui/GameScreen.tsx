@@ -6,6 +6,7 @@ import { isTeamMode, modeGoal, MODES, TEAM_NAMES } from '../game/modes';
 import { ModeRules } from './ModeRules';
 import { CHARACTERS } from '../game/characters';
 import { skillsOf } from '../game/skills';
+import {hasLocalSkill,localSeatPresentation,markLocalSnapshot} from '../local-engine/adapter';
 import {
   aiDecide,
   aoeTargets,
@@ -61,7 +62,8 @@ import { TutorialCoach } from './TutorialCoach';
 import { RoleGuessMenu } from './RoleGuessMenu';
 import {FullscreenButton} from './GameDisplay';
 import { useGameSfx, useSfxPrefs } from '../audio/useGameSfx';
-import { SkillCutinLayer, useSkillCutin } from './SkillCutin';
+import { SkillCutinLayer } from './SkillCutin';
+import {useLocalSkillCutin} from '../local-engine/useLocalSkillCutin';
 
 function phaseLabel(s: GameState) {
   if (s.phase === 'skill' && s.skillPrompt?.type === 'fenggong') return '逢共 · 准备阶段';
@@ -104,8 +106,9 @@ interface Props {
 export function GameScreen(props:Props){return <GameNotices><GameScreenBody {...props}/></GameNotices>;}
 function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: Props) {
   const [state, rawDispatch] = useReducer(reducer, config, createGame);
+  markLocalSnapshot(state);
   useGameSfx(state);
-  const cutin = useSkillCutin(state, reduced);
+  const cutin = useLocalSkillCutin(state, reduced);
   const [sfx, setSfx] = useSfxPrefs();
   const dispatch = useCallback((action: Parameters<typeof reducer>[1]) => { captureTransferAnchors(); rawDispatch(action); }, []);
   const pickerView = takeView(state);
@@ -298,7 +301,7 @@ function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: 
   else if (skill?.type === 'wanzun') hint = `【挽尊】等待 ${nameOf(state, skill.queue[0])} 选择一张牌置底`;
   else if (skill?.type === 'ciyou') hint = skill.stage === 'choose' ? `【慈幼】此次置入 ${skill.count} 张牌，选择展示位置` : '【慈幼】排列展示的牌，再确认发放';
   else if (myTurn) {
-    if (!sel) hint = state.anliuMode ? '【暗流】：选择一张手牌当作【暗杀】使用' : human.charId === 'songml' ? `选择一张手牌 · 丽质：手牌上限 ${handLimit(state, HUMAN)}` : '选择一张手牌';
+    if (!sel) hint = state.anliuMode ? '【暗流】：选择一张手牌当作【暗杀】使用' : hasLocalSkill(state,HUMAN,'lizhi') ? `选择一张手牌 · 丽质：手牌上限 ${handLimit(state, HUMAN)}` : '选择一张手牌';
     else if (!playState.ok) hint = converting ? `【归路】当作【${state.guiluAs === 'juedou' ? '决斗' : '暗杀'}】：${playState.reason}` : playState.reason;
     else if (CARD_DEFS[sel.kind].needsTarget) {
       const max = maxTargets(state, HUMAN, sel);
@@ -326,7 +329,7 @@ function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: 
       detailNotes.push(`当前攻击范围 ${attackRange(state, HUMAN)}${human.equips.weapon ? `（${CARD_DEFS[human.equips.weapon.kind].name}）` : '（无武器）'}`);
       if (human.drunk) detailNotes.push(`已饮【酒】：这张【杀】伤害为 ${1 + human.drunk}`);
     }
-    if (kind === 'ansha' && human.charId === 'daili') detailNotes.push('戴笠：无距离与体力限制，可额外选择一个目标');
+    if (kind === 'ansha' && hasLocalSkill(state,HUMAN,'anliu')) detailNotes.push(`${nameOf(state,HUMAN)}：无距离与体力限制，可额外选择一个目标`);
     if ((myTurn || responding) && !u.ok) detailNotes.push(`现在不能使用：${u.reason}`);
   }
   const turnName = nameOf(state, state.turn);
@@ -445,6 +448,7 @@ function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: 
           return (
             <div key={p.id} className={`seat-slot slot-${p.seat}${pickerView?.target === p.id ? ' is-zone-target' : ''}`} data-pid={p.id}>
               <Seat
+                skillView={localSeatPresentation(state,p.id)}
                 player={p}
                 reduced={reduced}
                 big={p.id === HUMAN}
@@ -554,21 +558,21 @@ function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: 
                   <button type="button" className="btn btn-ghost" disabled={!!state.inkCommit} title={state.inkCommit ? '明示的墨水牌必须先使用' : undefined} onClick={() => dispatch({ type: 'END_TURN' })}>
                     结束回合
                   </button>
-                  {human.charId === 'daili' && (
+                  {hasLocalSkill(state,HUMAN,'anliu') && (
                     <button type="button" className={`btn btn-skill ${state.anliuMode ? 'is-on' : ''}`} aria-pressed={state.anliuMode} disabled={!state.anliuMode && !anliuState.ok} title={state.anliuMode ? '再次点击取消暗流' : anliuState.ok ? '出牌阶段限一次：将一张牌当作【暗杀】使用' : anliuState.reason} onClick={() => dispatch({ type: 'TOGGLE_ANLIU' })}>
                       {state.anliuMode ? '取消暗流' : human.anliuUsed ? '暗流 · 已用' : '暗流'}
                     </button>
                   )}
-                  {human.charId === 'shinji' && <button type="button" className="btn btn-skill" disabled={!huomoState.ok} title={huomoState.ok ? '出牌阶段限一次：查看一名角色的手牌，可以使用其中一张墨水牌（不限距离与次数）' : huomoState.reason} onClick={() => dispatch({ type: 'HUOMO_START', playerId: HUMAN })}>{human.huomoPlay ? '活墨 · 已用' : '活墨'}</button>}
-                  {human.charId === 'zhangxl' && <button type="button" className="btn btn-skill" disabled={!bangzhuState.ok} title={bangzhuState.ok ? '出牌阶段限一次：失去 1 点体力，视为使用【帮派火并】' : bangzhuState.reason} onClick={() => dispatch({ type: 'BANGZHU', playerId: HUMAN })}>{human.bangzhuUsed ? '帮主 · 已用' : '帮主'}</button>}
-                  {human.charId === 'wangyq' && (
+                  {hasLocalSkill(state,HUMAN,'huomo') && <button type="button" className="btn btn-skill" disabled={!huomoState.ok} title={huomoState.ok ? '出牌阶段限一次：查看一名角色的手牌，可以使用其中一张墨水牌（不限距离与次数）' : huomoState.reason} onClick={() => dispatch({ type: 'HUOMO_START', playerId: HUMAN })}>{human.huomoPlay ? '活墨 · 已用' : '活墨'}</button>}
+                  {hasLocalSkill(state,HUMAN,'bangzhu') && <button type="button" className="btn btn-skill" disabled={!bangzhuState.ok} title={bangzhuState.ok ? '出牌阶段限一次：失去 1 点体力，视为使用【帮派火并】' : bangzhuState.reason} onClick={() => dispatch({ type: 'BANGZHU', playerId: HUMAN })}>{human.bangzhuUsed ? '帮主 · 已用' : '帮主'}</button>}
+                  {hasLocalSkill(state,HUMAN,'chujian') && (
                     <>
                       <button type="button" className="btn btn-skill" disabled={!zhijianState.ok} title={zhijianState.ok ? '将至多 2 张手牌扣置于一名其他角色，作为“奸”（每名角色本回合限一次）' : zhijianState.reason} onClick={() => dispatch({ type: 'WYQ_MODE', mode: 'zhijian' })}>置奸</button>
                       <button type="button" className="btn btn-skill" disabled={!chujianState.ok} title={chujianState.ok ? '出牌阶段限一次：移去一名角色的两张“奸”，视为对一名有“奸”的角色使用无距离限制的【暗杀】' : chujianState.reason} onClick={() => dispatch({ type: 'WYQ_MODE', mode: 'chujian' })}>{human.chujianUsed ? '除奸 · 已用' : '除奸'}</button>
                     </>
                   )}
-                  {human.charId === 'jiang' && <button type="button" className="btn btn-skill" disabled={!huidiState.ok} title={huidiState.ok ? '限定技：下轮冲淹，再下一轮余祸' : huidiState.reason} onClick={() => dispatch({ type: 'USE_HUIDI', playerId: HUMAN })}>毁堤{human.huidiUsed ? ' · 已用' : ' · 限定'}</button>}
-                  {human.charId === 'songml' && <button type="button" className="btn btn-skill" disabled={!wanzunState.ok} title={wanzunState.ok ? '令体力值更高的角色按座次各将一张牌置底' : wanzunState.reason} onClick={() => dispatch({ type: 'USE_WANZUN', playerId: HUMAN })}>挽尊{human.wanzunUsed ? ' · 已用' : ''}</button>}
+                  {hasLocalSkill(state,HUMAN,'huidi') && <button type="button" className="btn btn-skill" disabled={!huidiState.ok} title={huidiState.ok ? '限定技：下轮冲淹，再下一轮余祸' : huidiState.reason} onClick={() => dispatch({ type: 'USE_HUIDI', playerId: HUMAN })}>毁堤{human.huidiUsed ? ' · 已用' : ' · 限定'}</button>}
+                  {hasLocalSkill(state,HUMAN,'wanzun') && <button type="button" className="btn btn-skill" disabled={!wanzunState.ok} title={wanzunState.ok ? '令体力值更高的角色按座次各将一张牌置底' : wanzunState.reason} onClick={() => dispatch({ type: 'USE_WANZUN', playerId: HUMAN })}>挽尊{human.wanzunUsed ? ' · 已用' : ''}</button>}
                 </>
               )}
               {discarding && (
@@ -766,7 +770,7 @@ function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: 
         {guessPicker && <RoleGuessMenu name={nameOf(state, guessPicker.playerId)} current={roleGuesses[guessPicker.playerId]} x={guessPicker.x} y={guessPicker.y} onClose={closeGuess} onChoose={role => { setRoleGuesses(old => ({ ...old, [guessPicker.playerId]: role })); closeGuess(); }} />}
       </div>
       <TargetCardPickerHost view={pickerView} dispatch={dispatch} reduced={reduced} />
-      <CardTransferLayer flights={flights} onDone={transferDone} viewerIsShinji={human.charId === 'shinji'} />
+      <CardTransferLayer flights={flights} onDone={transferDone} viewerIsShinji={hasLocalSkill(state,HUMAN,'moshui')} />
       <SkillCutinLayer cutin={cutin} />
       {cardsOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="卡牌图鉴"><CardGallery initialKind={(human.hand.find((c) => c.id === (previewId ?? state.selectedCardId)) ?? human.hand[0])?.kind} onBack={() => setCardsOpen(false)} /></div>}
         {codexOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="名人图鉴"><CodexScreen initialId={human.charId} onBack={() => setCodexOpen(false)} /></div>}

@@ -36,11 +36,12 @@ function copy(from, to) { mkdirSync(dirname(to), { recursive: true }); copyFileS
 for (const file of files(join(root, 'dist'))) copy(file, join(release, 'web', relative(join(root, 'dist'), file)));
 for (const file of files(join(root, 'output/character-packages'))) copy(file, join(release, 'character-packages', relative(join(root, 'output/character-packages'), file)));
 copy(join(root, 'docs/v0.1.5.8角色包使用说明.md'), join(stage, 'CHARACTER_PACKAGES.md'));
+copy(join(root, 'docs/v0.1.5.9本地Go引擎迁移说明.md'), join(stage, 'LOCAL_ENGINE.md'));
 for (const file of ['start.sh', 'stop.sh', '.env.example', 'scripts/lib/lifecycle.sh', 'scripts/activate.sh', 'scripts/rollback.sh', 'scripts/backup.sh', 'scripts/render-nginx.sh', 'deploy/baota/nginx.conf.example', 'deploy/baota/DEPLOY.md']) copy(join(root, file), join(stage, file));
 copy(join(root, 'deploy/baota/DEPLOY.md'), join(stage, 'DEPLOY.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'ONLINE.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'deploy/baota/ONLINE.md'));
-const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 8, multiplayer: 'identity5-packages-v3', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2','identity5-packages-v3'], linuxRuntimeVerified: false };
+const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 8, localEngine:'local-go-wasm-v1',localAssets:JSON.parse(readFileSync(join(root,'output/local-engine/assets.json'),'utf8')), multiplayer: 'identity5-packages-v3', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2','identity5-packages-v3'], linuxRuntimeVerified: false };
 writeFileSync(join(release, 'release.json'), JSON.stringify(metadata, null, 2) + '\n');
 mkdirSync(join(stage, 'run'), { recursive: true }); writeFileSync(join(stage, 'run/candidate'), releaseID + '\n');
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');

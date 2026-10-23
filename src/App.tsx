@@ -12,6 +12,7 @@ import { ModePickScreen } from './ui/ModePickScreen';
 import type { FormalMode, PracticeRole } from './game/modes';
 import {GameDisplay} from './ui/GameDisplay';
 import {lockLocalCatalog,refreshCatalog} from './content/catalog';
+import {LocalEngineBoundary} from './local-engine/LocalEngineBoundary';
 
 // 对局界面含 three.js 场景，体积最大：按需加载，主菜单与图鉴不必等它下载
 const GameScreen = lazy(() => import('./ui/GameScreen').then((m) => ({ default: m.GameScreen })));
@@ -94,11 +95,11 @@ export default function App() {
       {(screen.name === 'profile' || screen.name === 'friends') && <PlayerScreen view={screen.name} uid={screen.name === 'profile' ? screen.uid : undefined} onBack={toMenu} onProfile={toProfile} onFriends={toFriends} />}
       {screen.name === 'codex' && <CodexScreen onBack={toMenu} onTry={(ally, charId) => setScreen({ name: 'game', config: charId === 'wangjw' ? WANGJW_DEMO_CONFIG : charId === 'shinji' ? SHINJI_DEMO_CONFIG : charId === 'luxun' ? LUXUN_DEMO_CONFIG : charId === 'zhangxl' ? ZHANGXL_DEMO_CONFIG : charId === 'wangyq' ? WANGYQ_DEMO_CONFIG : charId === 'lanping' ? LANPING_DEMO_CONFIG : charId === 'daili' ? DAILI_DEMO_CONFIG : charId === 'songml' ? ally ? SONG_OTHER_CONFIG : SONG_DEMO_CONFIG : ally ? JIANG_ALLY_CONFIG : JIANG_DEMO_CONFIG, key: Date.now() })} />}
       {screen.name === 'cards' && <CardGallery onBack={toMenu} />}
-      {screen.name === 'pick' && <PickScreen seed={screen.seed} onBack={toMenu} onStart={(config) => setScreen({ name: 'game', config, key: Date.now() })} />}
-      {screen.name === 'modePick' && <ModePickScreen key={`${screen.mode}-${screen.seed}`} mode={screen.mode} seed={screen.seed} practice={screen.practice} onBack={()=>{selectMode(screen.mode);toMenu();}} onStart={config=>{selectMode(screen.mode);setPractice(screen.practice);setScreen({name:'game',config,key:Date.now()});}}/>}
+      {screen.name === 'pick' && <LocalEngineBoundary><PickScreen seed={screen.seed} onBack={toMenu} onStart={(config) => setScreen({ name: 'game', config, key: Date.now() })} /></LocalEngineBoundary>}
+      {screen.name === 'modePick' && <LocalEngineBoundary><ModePickScreen key={`${screen.mode}-${screen.seed}`} mode={screen.mode} seed={screen.seed} practice={screen.practice} onBack={()=>{selectMode(screen.mode);toMenu();}} onStart={config=>{selectMode(screen.mode);setPractice(screen.practice);setScreen({name:'game',config,key:Date.now()});}}/></LocalEngineBoundary>}
       {screen.name === 'game' && (
         <Suspense fallback={<div className="screen-loading">牌桌布置中…</div>}>
-        <GameScreen key={screen.key} config={screen.config} reduced={reduced} setReducedPref={setReducedPref} onRestart={() => restart(screen.config)} onMenu={toMenu} />
+        <LocalEngineBoundary><GameScreen key={screen.key} config={screen.config} reduced={reduced} setReducedPref={setReducedPref} onRestart={() => restart(screen.config)} onMenu={toMenu} /></LocalEngineBoundary>
         </Suspense>
       )}
     </div></GameDisplay>

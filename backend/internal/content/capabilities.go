@@ -3,8 +3,8 @@ package content
 import (
 	"encoding/json"
 	"fmt"
+	"mingrensha/backend/internal/localcaps"
 	"regexp"
-	"sort"
 	"strings"
 )
 
@@ -64,6 +64,11 @@ func buildCapabilities() []Capability {
 	out = append(out, Capability{Type: "template", Handler: "template/start_draw@1", Modes: []string{"online.identity5"}, Params: map[string]ParameterRange{"amount": {0, 4, 1}}}, Capability{Type: "template", Handler: "template/hand_limit@1", Modes: []string{"online.identity5"}, Params: map[string]ParameterRange{"amount": {-3, 5, 1}}})
 	for _, key := range []string{"sha", "ansha", "juedou", "nanman", "wanjian"} {
 		out = append(out, Capability{Type: "template", Handler: "template/immune_" + key + "@1", Modes: []string{"online.identity5"}})
+	}
+	for i := range out {
+		if out[i].Type == "template" && localcaps.Supports(out[i].Handler) {
+			out[i].Modes = append(out[i].Modes, "local.identity5", "local.team4", "local.landlord3")
+		}
 	}
 	return out
 }
@@ -270,8 +275,7 @@ func ValidateCharacter(c Character) error {
 			}
 		}
 	}
-	// Without explicit local profiles, new aliases/templates are online-only. An
-	// explicit enable would be misleading because the TS engine cannot run them.
+	// Mode-specific bindings use the same registered Go capability contract.
 	if c.Presentation != nil {
 		if len(c.Presentation.Forms) > 8 || len(c.Presentation.Effects) > 16 {
 			return fmt.Errorf("角色 %s 的表现配置过多", c.ID)
@@ -295,31 +299,20 @@ func ValidateCharacter(c Character) error {
 	return nil
 }
 
-// The local TS reducer still has built-in character-specific continuation code.
-// Merely reusing a native key on a new character would falsely claim support.
+// Local modes execute registered Go abilities rather than character-ID branches.
+// This changes local eligibility only; online rule execution is untouched.
 func LocalSupported(c Character, mode string) bool {
-	if !strings.HasPrefix(mode, "local.") {
+	if mode != "local.identity5" && mode != "local.team4" && mode != "local.landlord3" {
 		return false
 	}
-	signature := func(skills []Skill) string {
-		keys := []string{}
-		for _, s := range skills {
-			if s.ID != SkillKey(s) || len(s.Params) > 0 || (s.Implementation != nil && s.Implementation.Type != "native") {
-				return "unsupported"
-			}
-			keys = append(keys, fmt.Sprintf("%s:%t", s.ID, s.Derived))
-		}
-		sort.Strings(keys)
-		return strings.Join(keys, ",")
-	}
-	actual := signature(c.Skills)
-	if actual == "unsupported" {
+	if validateSkillList(c.Skills) != nil {
 		return false
 	}
-	for _, base := range templates.Characters {
-		if base.ID == c.ID {
-			return actual == signature(base.Skills)
+	for _, skill := range c.Skills {
+		cap, ok := capability(skill)
+		if !ok || !localcaps.Supports(cap.Handler) {
+			return false
 		}
 	}
-	return len(c.Skills) == 0
+	return true
 }

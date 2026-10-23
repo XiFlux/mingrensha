@@ -1,7 +1,9 @@
 import {FullscreenButton} from './GameDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { charOf, startingHealth } from '../game/characters';
-import { candidates, HUMAN, rollIdentity } from '../game/reducer';
+import { HUMAN } from '../game/reducer';
+import {localCall} from '../local-engine/adapter';
+import type {Role} from '../game/types';
 import { ROLES } from '../game/roles';
 import type { GameConfig } from '../game/types';
 import { PickHealth } from './PickHealth';
@@ -9,7 +11,6 @@ import { RoleBadge } from './RoleBadge';
 import { skillsOf, type SkillDef } from '../game/skills';
 import {modePool} from '../game/modes';
 
-const CAND = 3;
 
 /** 单一已选状态同时驱动卡片、详情、底栏和出战配置。 */
 export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (c: GameConfig) => void; onBack: () => void }) {
@@ -17,11 +18,7 @@ export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (
   const pool = modePool('identity5');
   const plan = useMemo(() => {
     if(pool.length<5)return null;
-    const { roles } = rollIdentity(seed);
-    const commander = roles.indexOf('commander');
-    const commanderChar = commander === HUMAN ? null : candidates(pool, [], 1, seed + 7)[0];
-    const mine = candidates(pool, commanderChar ? [commanderChar] : [], CAND, seed + 13);
-    return { roles, commander, commanderChar, mine };
+    return localCall<{roles:Role[];commander:number;commanderChar:string;mine:string[]}>('identityPickPlan',seed);
   }, [seed,pool.join('|')]);
   const [pick, setPick] = useState<string | null>(null);
   useEffect(() => setPick(null), [seed,pool.join('|')]);
@@ -31,12 +28,7 @@ export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (
 
   const start = () => {
     if (!plan || !pick || !plan.mine.includes(pick)) return;
-    const chars: string[] = new Array(plan.roles.length).fill('');
-    chars[HUMAN] = pick;
-    if (plan.commanderChar) chars[plan.commander] = plan.commanderChar;
-    const rest = candidates(pool, chars.filter(Boolean), plan.roles.length, seed + 29);
-    for (let i = 0; i < chars.length; i++) if (!chars[i]) chars[i] = rest.shift()!;
-    onStart({ mode: 'identity5', seed, chars, roles: plan.roles });
+    onStart(localCall<GameConfig>('identityPickConfig',seed,pick));
   };
 
   return <main className="screen pick-screen">

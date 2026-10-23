@@ -9,6 +9,7 @@ import { RoleBadge } from './RoleBadge';
 import { CandDetail } from './PickScreen';
 import { ModeRules } from './ModeRules';
 import { playSfx } from '../audio/sfx';
+import {localCall} from '../local-engine/adapter';
 
 export function ModePickScreen({mode,seed,practice,onStart,onBack}:{mode:DraftPlan['mode'];seed:number;practice:PracticeRole;onStart:(cfg:GameConfig)=>void;onBack:()=>void}) {
  const pool=modePool(mode);
@@ -20,8 +21,7 @@ export function ModePickScreen({mode,seed,practice,onStart,onBack}:{mode:DraftPl
  useEffect(()=>{
    if(!plan||done||mine)return;
    const timer=setTimeout(()=>{
-     const opts=draftCandidates(plan,picks,seat!);
-     const preferred=teamAt(mode,seat!)===teamAt(mode,plan.humanSeat)&&suggest&&opts.includes(suggest)?suggest:opts[0];
+     const preferred=localCall<string>('draftAIChoice',plan,picks,seat!,suggest);
      if(preferred){setPicks(old=>({...old,[seat!]:preferred}));setStep(x=>x+1);setPick(null);}
    },850);
    return()=>clearTimeout(timer);

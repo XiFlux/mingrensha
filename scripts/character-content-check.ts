@@ -35,9 +35,9 @@ check('mode health overrides are used by actual games and bonuses apply once',()
  assert.deepEqual(startingHealth('jiang',false,'landlord3'),{hp:2,maxHp:5});
  const game=createGame({mode:'landlord3',seed:42,humanSeat:1,chars:['jiang','daili','luxun']});assert.equal(game.players[0].hp,3);assert.equal(game.players[0].maxHp,6);
 });
-check('new native aliases and altered skill sets are not falsely advertised as TS compatible',()=>{
+check('registered Go abilities work on new local characters and edited skill sets',()=>{
  const changed=structuredClone(baseline),alias=structuredClone(changed.find(c=>c.id==='jiang')!);alias.id='alias_jiang';alias.modeProfiles=undefined;changed.push(alias);installCatalog(changed);
- assert.equal(localCharacter(alias.id),undefined);
- changed.find(c=>c.id==='jiang')!.skills=[];installCatalog(changed);assert.equal(localCharacter('jiang'),undefined);
+ assert.ok(localCharacter(alias.id));assert.ok(modePool().includes(alias.id));
+ changed.find(c=>c.id==='jiang')!.skills=[];installCatalog(changed);assert.deepEqual(localCharacter('jiang')!.skills,[]);
 });
 console.log(JSON.stringify({checks,errors:[]},null,2));

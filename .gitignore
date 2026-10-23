@@ -1,6 +1,8 @@
 # Dependencies and generated files
 node_modules/
 dist/
+public/_engine/
+src/local-engine/generated-assets.ts
 output/
 .playwright-cli/
 

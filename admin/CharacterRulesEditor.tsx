@@ -34,7 +34,7 @@ function SkillFields({ skills, templates, capabilities, mode, onChange }: { skil
   </div>;
 }
 
-export function CharacterRulesEditor({ character: c, templates, baseline, capabilities, onChange }: { character: CharacterDefinition; templates: SkillDefinition[]; baseline: CharacterDefinition[]; capabilities: PackageCapabilities | null; onChange: (patch: Partial<CharacterDefinition>) => void }) {
+export function CharacterRulesEditor({ character: c, templates, capabilities, onChange }: { character: CharacterDefinition; templates: SkillDefinition[]; baseline: CharacterDefinition[]; capabilities: PackageCapabilities | null; onChange: (patch: Partial<CharacterDefinition>) => void }) {
   const caps = capabilities?.skillCapabilities ?? [];
   const forms = c.presentation?.forms ?? {}, effects = c.presentation?.effects ?? {};
   return <>
@@ -44,8 +44,6 @@ export function CharacterRulesEditor({ character: c, templates, baseline, capabi
       {MODES.map(([id, name]) => {
         const profile = c.modeProfiles?.[id], skills = profile?.skills ?? c.skills;
         const missing = caps.length ? skills.filter(s => !caps.some(cap => cap.handler === handlerOf(s) && cap.modes.includes(id))).map(s => handlerOf(s)) : [];
-        const signature = (list: SkillDefinition[]) => list.some(s => handlerOf(s) !== `builtin/${s.id}@1` || Object.keys(s.params ?? {}).length > 0) ? null : list.map(s => `${s.id}:${!!s.derived}`).sort().join(',');
-        if (id.startsWith('local.') && (signature(skills) === null || signature(skills) !== (baseline.find(v => v.id === c.id) ? signature(baseline.find(v => v.id === c.id)!.skills) : ''))) missing.push('本地引擎尚未适配此角色的技能组合');
         const enabled = profile?.enabled ?? missing.length === 0;
         const set = (patch: Partial<CharacterModeProfile>) => onChange({ modeProfiles: { ...c.modeProfiles, [id]: { enabled: profile?.enabled ?? true, ...profile, ...patch } } });
         return <section className="character-rule-box" key={id} aria-label={name}><h4>{name}</h4>

@@ -6,3 +6,7 @@ content/characters/**/checksums.sha256 text eol=lf
 src/content/generated-characters.json text eol=lf
 backend/seed/*.json text eol=lf
 backend/testdata/*.json text eol=lf
+*.go text eol=lf
+src/local-engine/*.json text eol=lf
+src/local-engine/presets.ts text eol=lf
+*.gz binary

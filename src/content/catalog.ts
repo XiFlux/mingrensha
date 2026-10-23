@@ -1,5 +1,6 @@
 import baseline from './generated-characters.json';
 import type {CharacterDefinition, CharacterMode, SkillDefinition} from '../../contracts/content';
+import localCapabilities from '../local-engine/capabilities.json';
 
 export const builtinCharacters=baseline.characters as CharacterDefinition[];
 export const catalogCharacters:CharacterDefinition[]=structuredClone(builtinCharacters);
@@ -7,6 +8,8 @@ const skillLists=new Map(catalogCharacters.map(c=>[c.id,c.skills]));
 let etag='',loadedAt=0;
 let inFlight:Promise<boolean>|undefined;
 let locked=false,pending:CharacterDefinition[]|undefined,activeBase:CharacterDefinition[]|undefined;
+let generation=0;
+export const catalogGeneration=()=>generation;
 export function lockLocalCatalog(value:boolean,mode?:string):void{
  if(value&&!locked){
   activeBase=structuredClone(catalogCharacters);
@@ -21,6 +24,7 @@ export function lockLocalCatalog(value:boolean,mode?:string):void{
 export function characterSkills(id:string):SkillDefinition[]{return skillLists.get(id)??[];}
 export function installCatalog(characters:CharacterDefinition[]):void{
  if(locked){pending=structuredClone(characters);return;}
+ generation++;
  for(const c of characters){const list=skillLists.get(c.id)??[];list.splice(0,list.length,...structuredClone(c.skills??[]));skillLists.set(c.id,list);}
  catalogCharacters.splice(0,catalogCharacters.length,...structuredClone(characters).map(c=>({...c,skills:characterSkills(c.id)})));
 }
@@ -42,13 +46,11 @@ export function refreshCatalog(force=false):Promise<boolean>{
  return inFlight;
 }
 const nativeKey=(s:SkillDefinition)=>s.implementation?.handler??`builtin/${s.id}@1`;
-const signature=(skills:SkillDefinition[])=>skills.map(s=>`${s.id}:${nativeKey(s)}:${!!s.derived}`).sort().join('|');
 export function localCharacter(id:string,mode='identity5'):CharacterDefinition|undefined{
  const ch=catalogCharacters.find(c=>c.id===id);if(!ch||ch.enabled===false)return undefined;
  const builtin=builtinCharacters.find(c=>c.id===id);
  const profile=ch.modeProfiles?.[`local.${mode}` as CharacterMode]??builtin?.modeProfiles?.[`local.${mode}` as CharacterMode];if(profile?.enabled===false)return undefined;
  const skills=profile?.skills??ch.skills;
- // Existing TS native continuations require the tested character/skill binding.
- if(signature(skills)!==signature(builtin?.skills??[])||skills.some(s=>s.implementation?.type==='template'||nativeKey(s)!==`builtin/${s.id}@1`||Object.keys(s.params??{}).length))return undefined;
+ if(skills.some(s=>!localCapabilities.handlers.includes(nativeKey(s))))return undefined;
  return {...ch,skills,hp:profile?.initialHp??ch.hp,initialHp:profile?.initialHp??ch.initialHp??ch.hp,maxHp:profile?.maxHp??ch.maxHp};
 }

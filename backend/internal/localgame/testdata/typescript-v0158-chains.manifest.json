@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "oracleHash": "78460a59e584d3e54348f462dc8cb9894757e821a5b24f954a0c0f1978dffe4c",
+  "games": 133,
+  "completed": 133,
+  "steps": 10708,
+  "gzipBytes": 464036,
+  "sha256": "d9e6f21c994f46f0b710ec5e84e4f49982bf4bf0f959aa98f063ee3889eab4c0",
+  "stalled": [],
+  "comparison": "Cumulative Go state from Go initial creation. At each step compare the TS AI action and a SHA-256 of the complete canonical JSON state; no business fields are excluded."
+}
