@@ -80,7 +80,7 @@ func (s *Service) Initialize(ctx context.Context) error {
 		return fmt.Errorf("online lobby unavailable; run migrate before serve (requires 008_character_packages.sql)")
 	}
 	var active, incompatible int
-	if err := s.store.Pool.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE snapshot->>'engine' NOT IN ($1,$2,$3)) FROM game_rooms WHERE NOT closed", game.Engine, game.SkillsEngine, game.PackagesEngine).Scan(&active, &incompatible); err != nil {
+	if err := s.store.Pool.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE snapshot->>'engine' NOT IN ($1,$2,$3,$4)) FROM game_rooms WHERE NOT closed", game.Engine, game.SkillsEngine, game.PackagesEngine, game.SalonEngine).Scan(&active, &incompatible); err != nil {
 		return fmt.Errorf("online rooms unavailable; run migrate before serve")
 	}
 	if active > s.maxRooms || incompatible > 0 {
@@ -214,8 +214,9 @@ func (s *Service) Current(ctx context.Context, user string) (string, error) {
 }
 
 type CreateOptions struct {
-	Private  bool
-	Password string
+	SalonRules bool
+	Private    bool
+	Password   string
 }
 
 func (s *Service) Create(ctx context.Context, u store.User, id string, options ...CreateOptions) (game.View, error) {
@@ -304,7 +305,11 @@ func (s *Service) Create(ctx context.Context, u store.User, id string, options .
 		if code == "" {
 			return nil, ErrLimit
 		}
-		r, e := game.NewRulesRoom(id, code, catalogID, doc, game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname}, time.Now())
+		newRoom := game.NewRulesRoom
+		if opt.SalonRules {
+			newRoom = game.NewSalonRoom
+		}
+		r, e := newRoom(id, code, catalogID, doc, game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname}, time.Now())
 		if e != nil {
 			return nil, e
 		}

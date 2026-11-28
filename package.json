@@ -1,10 +1,10 @@
 {
   "name": "mingrensha",
   "private": true,
-  "version": "0.1.5-10",
-  "releaseVersion": "0.1.5.10",
+  "version": "0.1.6-0",
+  "releaseVersion": "0.1.6.0",
   "type": "module",
-  "description": "名人杀 · 海上暗局：六人民国赌场卡牌对战原型",
+  "description": "名人杀 · 海上暗局：民国上海题材的身份与组队卡牌游戏",
   "scripts": {
     "export:backend": "node scripts/export-backend.mjs",
     "dev:admin": "vite --config admin/vite.config.ts --open /admin/",
@@ -18,6 +18,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 5181",
     "shots": "node scripts/screenshots.mjs",
+    "check:salon": "node scripts/check-salon.mjs",
     "check:rules": "node scripts/run-local-check.mjs scripts/rules-check.ts",
     "check:card-zones": "node scripts/run-local-check.mjs scripts/card-zone-check.ts",
     "check:card-zone-ui": "node scripts/card-zone-ui-check.mjs",

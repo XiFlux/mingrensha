@@ -54,7 +54,10 @@ export type RoomPrompt = {
 /** Personal projection. Other hands, private roles, account IDs and deck order are absent. */
 export type RoomView = {
     code: string;
-    engine: 'identity5-basic-v1'|'identity5-skills-v2'|'identity5-packages-v3';
+    engine: 'identity5-basic-v1'|'identity5-skills-v2'|'identity5-packages-v3'|'salon-v4';
+    salon?:import('../src/salon/game/types').GameState;
+    salonActor?:number;
+    salonClock?:import('../src/salon/online/DecisionClock').DecisionClockData;
     catalogId: string;
     host: number;
     version: number;
@@ -98,7 +101,8 @@ export type RoomCommand = {
     commandId: string;
     expectedVersion: number;
     matchId: string;
-    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide';
+    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide'|'action';
+    action?:import('../src/salon/game/reducer').Action;
     charId?: string;
     cardId?: string;
     target?: number;
@@ -116,4 +120,4 @@ export type RoomAck = {
     duplicate: boolean;
 };
 export type RoomListing = { code:string;host:string;members:number;status:RoomView['status'];hasPassword:boolean };
-export type CreateRoomOptions = { private:boolean;password:string };
+export type CreateRoomOptions = { ruleset?:'salon'|'packages'; private:boolean;password:string };

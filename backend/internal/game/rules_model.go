@@ -8,8 +8,10 @@ import (
 const SkillsEngine = "identity5-skills-v2"
 const PackagesEngine = "identity5-packages-v3"
 
-func IsRulesEngine(engine string) bool   { return engine == SkillsEngine || engine == PackagesEngine }
-func SupportedEngine(engine string) bool { return engine == Engine || IsRulesEngine(engine) }
+func IsRulesEngine(engine string) bool { return engine == SkillsEngine || engine == PackagesEngine }
+func SupportedEngine(engine string) bool {
+	return engine == Engine || engine == SalonEngine || IsRulesEngine(engine)
+}
 
 type SkillState struct {
 	Used                                          map[string]bool `json:"used"`

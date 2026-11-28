@@ -43,7 +43,7 @@ for (const file of ['start.sh', 'stop.sh', '.env.example', 'scripts/lib/lifecycl
 copy(join(root, 'deploy/baota/DEPLOY.md'), join(stage, 'DEPLOY.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'ONLINE.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'deploy/baota/ONLINE.md'));
-const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 8, localEngine:'local-go-wasm-v1',localAssets:JSON.parse(readFileSync(join(root,'output/local-engine/assets.json'),'utf8')), multiplayer: 'identity5-packages-v3', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2','identity5-packages-v3'], linuxRuntimeVerified: false };
+const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 8, localEngine:'local-go-wasm-v1',localAssets:JSON.parse(readFileSync(join(root,'output/local-engine/assets.json'),'utf8')), multiplayer: 'salon-v4', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2','identity5-packages-v3','salon-v4'], linuxRuntimeVerified: false };
 writeFileSync(join(release, 'release.json'), JSON.stringify(metadata, null, 2) + '\n');
 mkdirSync(join(stage, 'run'), { recursive: true }); writeFileSync(join(stage, 'run/candidate'), releaseID + '\n');
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');

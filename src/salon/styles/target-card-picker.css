@@ -1,0 +1,51 @@
+/* 目标牌区使用与桌面相同的牌背。标题和确认栏固定，仅牌区滚动。 */
+.target-picker-overlay{position:absolute;inset:0;z-index:80;display:grid;place-items:center;padding:clamp(8px,2vw,28px);background:radial-gradient(ellipse at center,#20171052,#100d0bc7)}
+.target-card-picker{--accent:#8c4231;--cloth:#32251f;--zone-card:clamp(72px,6.3vw,88px);box-sizing:border-box;display:flex;flex-direction:column;width:min(100%,var(--panel-width));min-width:0;max-height:calc(100dvh - 48px);overflow:hidden;color:#332c23;border:1px solid #a78b57;background:#ecdfc3 url('/assets/ui/codex/ivory-paper-v1.webp') center/650px;box-shadow:0 24px 68px #050605ad,0 0 0 3px #241e19,0 0 0 4px #a28c5e65}
+.target-card-picker.mode-shun{--accent:#2f5a4c;--cloth:#1d302b}
+.target-picker-head{flex:none;isolation:isolate;position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:clamp(112px,18vh,155px);padding:12px clamp(18px,2.3vw,33px);overflow:hidden;color:#fbefd7;border-bottom:2px solid #a98a53;background:var(--cloth)}
+.target-picker-head::after{content:'';position:absolute;inset:5px;pointer-events:none;border:1px solid #d4b1774d}
+.target-scene{position:absolute;z-index:-1;right:0;top:0;height:100%;width:76%;object-fit:cover;object-position:60% 65%;mask-image:linear-gradient(90deg,transparent,#000 25%)}
+.target-title{position:relative;text-shadow:0 2px 7px #18120ed9}
+.target-title>span{font:500 12px/1.5 var(--sans);letter-spacing:.22em;color:#dec28b}
+.target-title h2{margin:4px 0 0;font:600 clamp(28px,2.8vw,41px)/1.12 var(--serif);color:#fff1d4;letter-spacing:.1em}
+.target-person{display:flex;align-items:center;gap:9px;align-self:flex-end;margin-bottom:1px;padding:4px 10px 4px 4px;background:#171b17e8;border:1px solid #ad9569c2;box-shadow:0 2px 7px #100e0b7a}
+.target-person img{display:block;width:31px;height:35px;object-fit:cover;object-position:50% 21%;border:1px solid #bd9c645c}
+.target-person small,.target-person strong{display:block}.target-person small{color:#d5bd90;font:10px/1.3 var(--sans)}.target-person strong{color:#fcf1dc;font:600 15px/1.4 var(--serif)}
+.target-picker-body{flex:0 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9d8761 #e8d9bc;padding:18px clamp(16px,2vw,29px) 20px}
+.split-zones .target-picker-body{display:grid;grid-template-columns:minmax(0,var(--hand-width)) minmax(0,var(--equip-width));gap:12px 20px;align-items:start}
+.target-picker-body section{min-width:0}
+.split-zones .target-equip-zone{border-left:1px solid #9d845953;padding-left:17px}
+.target-picker-body h3{display:flex;align-items:center;gap:7px;margin:0 0 11px;color:#41382b;font:600 17px/1.4 var(--serif)}
+.target-picker-body h3::after{content:'';flex:1;margin-left:3px;height:1px;background:linear-gradient(90deg,#aa92666b,transparent)}
+.target-picker-body h3 small{color:#716148;font:500 12px var(--sans);font-variant-numeric:tabular-nums}
+.target-hand-grid,.target-equip-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--zone-card)),1fr));align-items:start;justify-items:start;gap:12px 8px;padding:4px 2px}
+.target-choice-card{position:relative;display:block;width:min(100%,var(--zone-card));aspect-ratio:5/7;border:0;padding:0;border-radius:3px;background:#dfcba8;box-shadow:0 2px 5px #392d204d,0 0 0 1px #66533569;cursor:pointer;transition:transform 140ms ease,box-shadow 140ms ease}
+.target-choice-card:hover{transform:translateY(-2px);box-shadow:0 4px 9px #32271f65}
+.target-choice-card[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px;transform:translateY(-2px)}
+.target-selected-mark{position:absolute;z-index:4;top:-3px;right:-2px;padding:2px 6px;color:#fff7e3;background:var(--accent);border:1px solid #e0c28b;font:600 11px/1.35 var(--sans);white-space:nowrap;box-shadow:0 1px 4px #241d1399}
+.target-card-picker button:focus-visible{outline:2px dashed #3e3122;outline-offset:4px}
+.target-equip-slot{width:min(100%,var(--zone-card));text-align:center;min-width:0}
+.target-equip-caption{display:block;margin-top:6px;color:#69563a;font:500 11px/1.4 var(--sans)}
+.target-equipment-description{grid-column:1/-1;margin:6px 0 0;border-left:2px solid var(--accent);padding:6px 10px;background:#87704310;font:13px/1.55 var(--sans);color:#4d4032}.target-equipment-description strong{font-weight:700;margin-right:.75em}
+.target-picker-footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px clamp(16px,2vw,29px);border-top:1px solid #ac936c90;background:#d6c7a766}
+.target-destination,.target-picker-actions{display:flex;align-items:center;gap:9px}
+.target-destination{font:500 13px/1.4 var(--sans);color:#62513c;flex-wrap:wrap}
+.target-destination strong{font-weight:700;color:var(--accent)}.target-destination i{font-style:normal;color:#85704e}
+.target-picker-actions{flex:none}.target-picker-actions .btn{min-width:84px;min-height:44px;height:auto;line-height:1.4;font-size:14px;padding:8px 13px;border:1px solid #8c7755;border-radius:2px;border-image:none;box-shadow:none;background:#eee4cf;color:#453829}
+.target-picker-actions .btn::before{display:none}
+.target-picker-actions .btn.target-confirm{background:var(--accent);color:#fff4d9;border-color:var(--accent);box-shadow:inset 0 0 0 2px #d1b37f52}
+.target-picker-actions .btn:disabled,.target-picker-actions .target-confirm:disabled{opacity:1;background:#ddcfb6;color:#726653;border-color:#b8a788;box-shadow:none}
+.target-picker-actions button:enabled:hover{filter:brightness(1.08)}
+.neutral-card-back{position:absolute;inset:0;overflow:hidden;border-radius:3px;background:#54241b url('/assets/cards/back-v2.webp') center/100% 100% no-repeat;box-shadow:inset 0 0 0 1px #d5b37e77}
+.card-transfer-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.card-transfer-flight { position: absolute; left: 0; top: 0; width: 80px; height: 112px; visibility: hidden; will-change: transform; filter: drop-shadow(0 6px 7px #0008); }
+.hand-card[data-arriving=true] { visibility: hidden; pointer-events: none; }
+.target-picker-overlay ~ .card-transfer-layer { pointer-events: none; }
+.target-picker-overlay.is-closing { opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.target-picker-overlay.is-closing .target-choice-card[aria-pressed=true] { visibility: hidden; }
+.is-zone-target .seat-frame { outline: 2px solid #d8bc7c; outline-offset: 4px; }
+
+@media(max-width:700px){.split-zones .target-picker-body{display:block}.split-zones .target-equip-zone{border-left:0;padding:0;margin-top:16px}.target-card-picker{--zone-card:clamp(58px,14vw,77px);max-height:calc(100dvh - 24px)}.target-picker-body{padding-block:13px}.target-picker-head{min-height:85px}.target-picker-footer{flex-wrap:wrap}.target-picker-actions{margin-left:auto}.target-destination{font-size:12px}.target-picker-actions .btn{min-width:76px;padding-inline:8px}}
+@media(max-height:590px){.target-picker-head{min-height:68px;padding-block:9px}.target-title h2{font-size:25px}.target-picker-footer{padding-block:7px}.target-picker-body{padding-block:10px}.target-card-picker{max-height:calc(100dvh - 20px)}}
+.reduced .target-choice-card{transition:none}
+@media(prefers-reduced-motion:reduce){.target-choice-card{transition:none}}

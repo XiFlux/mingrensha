@@ -9,6 +9,7 @@ export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, onLogi
   onCreate:(options:CreateRoomOptions)=>Promise<boolean>;onResume:()=>void;
 }) {
   const [rooms,setRooms]=useState<RoomListing[]>([]),[code,setCode]=useState(initialCode??'');
+  const [characterPackages,setPackages]=useState(false);
   const [password,setPassword]=useState(''),[isPublic,setPublic]=useState(true);
   const [listingError,setListingError]=useState(''),[fetching,setFetching]=useState(false),[refresh,setRefresh]=useState(0);
   const {notify}=useGameNotices();
@@ -64,11 +65,11 @@ export function OnlineHall({ signedIn, loaded, busy, initialCode, resume, onLogi
       <aside className="online-panel online-room-actions" aria-label="创建或加入房间">
         {resume&&<button className="btn btn-secondary" disabled={pending} onClick={onResume}>返回房间 {resume}</button>}
         <form onSubmit={e=>{e.preventDefault();void inspect(code);}}><h2>凭房号入席</h2><label>房间号<input aria-label="房间号" inputMode="numeric" pattern="[1-9][0-9]{5}" required maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/></label><button className="btn btn-secondary" disabled={pending||!loaded}>加入房间</button></form>
-        <form onSubmit={e=>{e.preventDefault();if(!signedIn){onLogin();return;}void onCreate({private:!isPublic,password});}}><h2>另开一桌</h2><label>房间密码（选填）<input aria-label="创建房间密码" type="password" autoComplete="new-password" value={password} maxLength={64} onChange={e=>setPassword(e.target.value)}/></label><small>留空可直接加入；设置时为4—64个UTF-8字节。</small><label className="online-public-toggle"><input type="checkbox" checked={isPublic} onChange={e=>setPublic(e.target.checked)}/>显示在公开房间列表</label><button className="btn btn-primary" disabled={pending||!loaded}>创建房间</button></form>
+        <form onSubmit={e=>{e.preventDefault();if(!signedIn){onLogin();return;}void onCreate({private:!isPublic,password,ruleset:characterPackages?'packages':'salon'});}}><h2>另开一桌</h2><label>规则<select aria-label="对局规则" value={characterPackages?'packages':'salon'} onChange={e=>setPackages(e.target.value==='packages')}><option value="salon">新版正式规则</option><option value="packages">后台发布的角色包</option></select></label><label>房间密码（选填）<input aria-label="创建房间密码" type="password" autoComplete="new-password" value={password} maxLength={64} onChange={e=>setPassword(e.target.value)}/></label><small>留空可直接加入；设置时为4—64个UTF-8字节。</small><label className="online-public-toggle"><input type="checkbox" checked={isPublic} onChange={e=>setPublic(e.target.checked)}/>显示在公开房间列表</label><button className="btn btn-primary" disabled={pending||!loaded}>创建房间</button></form>
         {!signedIn&&<button className="btn btn-ghost" disabled={!loaded} onClick={onLogin}>登录 / 注册</button>}
       </aside>
     </div>
-    <p className="online-rules">联网身份局：五人全部准备后分配身份并进入选角，全员确认后开局。已开放九组已定义人物技能、锦囊和装备；其余人物暂为无技能角色。</p>
+    <p className="online-rules">联网身份局：五人全部准备后分配身份并进入选角，全员确认后开局。开桌时可选新版规则或后台发布的角色包。</p>
     {passwordRoom&&<div className="hall-modal-scrim" onClick={()=>{if(!pending)setPasswordRoom('');}}><section className="hall-modal online-password-dialog" role="dialog" aria-modal="true" aria-label="输入房间密码" ref={dialog} onClick={e=>e.stopPropagation()} onKeyDown={e=>{
       if(e.key==='Escape'&&!pending)setPasswordRoom('');
       if(e.key==='Tab'){const items=dialog.current?.querySelectorAll<HTMLElement>('input:not(:disabled),button:not(:disabled)');if(!items?.length){e.preventDefault();return;}const first=items[0],last=items[items.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}

@@ -1,0 +1,59 @@
+:root {
+  /* 色板 */
+  --felt: #10231d;
+  --walnut: #34231c;
+  --walnut-deep: #1f1511;
+  --brass: #b59860;
+  --brass-soft: rgba(181, 152, 96, 0.55);
+  --ivory: #e8dcc5;
+  --ivory-dim: rgba(232, 220, 197, 0.72);
+  --vermilion: #963d36;
+  --vermilion-hi: #b9483f;
+  --ink: #1b1410;
+  --jade: #6fa27c;
+  --amber: #c8963e;
+
+  /* 字体 */
+  --serif: 'Noto Serif SC', 'Source Han Serif SC', 'SimSun', 'Songti SC', serif;
+  --sans: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  /* 牌名用毛笔字，朱印用装饰体，仅用于牌面 */
+  --brush: 'Ma Shan Zheng', 'STXingkai', 'KaiTi', serif;
+  --deco: 'ZCOOL XiaoWei', 'Noto Serif SC', serif;
+
+  /* 字号 */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 15px;
+  --fs-lg: 18px;
+  --fs-title: 22px;
+
+  /* 间距与尺寸（随视口重新排布，而不是整体缩放） */
+  --gutter: clamp(12px, 1.25vw, 24px);
+  --top-h: clamp(42px, 4.6vh, 50px);
+  --seat-w: clamp(112px, 8.4vw, 162px);
+  --seat-h: calc(var(--seat-w) * 1.36);
+  --self-w: clamp(142px, 10.6vw, 204px);
+  --self-h: calc(var(--self-w) * 1.3);
+  --card-w: clamp(92px, 12.2vh, 136px);
+  --btn-h: 46px;
+
+  /* 层级 */
+  --z-scene: 0;
+  --z-seat: 10;
+  --z-aim: 20;
+  --z-dock: 30;
+  --z-log: 40;
+  --z-pop: 60;
+
+  /* 动效 */
+  --t-fast: 180ms;
+  --t-mid: 240ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@media (max-width: 1440px) {
+  :root {
+    --fs-md: 14px;
+    --fs-title: 20px;
+  }
+}

@@ -1,0 +1,375 @@
+package current
+
+import (
+	"bytes"
+	"crypto/rand"
+	_ "embed"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"reflect"
+	"strings"
+)
+
+// Saved matches only contain the authoritative record. Views are produced afresh per seat.
+type Match struct{ state *record }
+
+// jsonb reorders object keys. Store the private rules snapshot as ordered JSON text
+// inside the room envelope so a restart preserves equipment and decision order.
+func (m Match) MarshalJSON() ([]byte, error) {
+	state, err := encodeValue(m.state)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(string(state))
+}
+func (m *Match) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '"' {
+		var ordered string
+		if err := json.Unmarshal(b, &ordered); err != nil {
+			return err
+		}
+		b = []byte(ordered)
+	}
+	v, e := readValue(json.NewDecoder(bytes.NewReader(b)))
+	if e != nil {
+		return e
+	}
+	var ok bool
+	m.state, ok = v.(*record)
+	if !ok {
+		return errors.New("缺少对局快照")
+	}
+	return nil
+}
+func fromWire(x any) V {
+	b, e := json.Marshal(x)
+	if e != nil {
+		panic(e)
+	}
+	v, e := readValue(json.NewDecoder(bytes.NewReader(b)))
+	if e != nil {
+		panic(e)
+	}
+	return v
+}
+func guard(err *error) {
+	if x := recover(); x != nil {
+		*err = fmt.Errorf("牌局请求无效：%v", x)
+	}
+}
+func NewMatch(mode string, seed int, chars, roles []string, humans []int) (match *Match, err error) {
+	defer guard(&err)
+	capacity := Capacity(mode)
+	if capacity == 0 || len(chars) != capacity {
+		return nil, errors.New("人数和模式不符")
+	}
+	seen := map[string]bool{}
+	for _, id := range chars {
+		if seen[id] || !truth(method(modePool(), "includes", id)) {
+			return nil, errors.New("角色无效或重复")
+		}
+		seen[id] = true
+	}
+	state := createGame(fromWire(map[string]any{"mode": mode, "seed": seed, "chars": chars, "roles": roles, "humanIds": humans, "humanSeat": 1, "openingMulligan": true})).(*record)
+	// Physical IDs carry deck information in a local match. Assign opaque IDs before serving any view.
+	ids := map[string]string{}
+	var visit func(V)
+	visit = func(v V) {
+		switch x := v.(type) {
+		case *record:
+			if s, ok := field(x, "id").(string); ok && !missing(field(x, "suit")) && !missing(field(x, "kind")) {
+				if _, ok := ids[s]; !ok {
+					var token [16]byte
+					if _, err := rand.Read(token[:]); err != nil {
+						panic(err)
+					}
+					ids[s] = hex.EncodeToString(token[:])
+				}
+			}
+			for _, v := range x.data {
+				visit(v)
+			}
+		case *list:
+			for _, v := range x.values {
+				visit(v)
+			}
+		}
+	}
+	visit(state)
+	var mask func(V) V
+	mask = func(v V) V {
+		switch x := v.(type) {
+		case string:
+			if id, ok := ids[x]; ok {
+				return id
+			}
+		case *record:
+			for k, v := range x.data {
+				x.data[k] = mask(v)
+			}
+		case *list:
+			for i, v := range x.values {
+				x.values[i] = mask(v)
+			}
+		}
+		return v
+	}
+	mask(state)
+	return &Match{state}, nil
+}
+func Capacity(mode string) int {
+	switch mode {
+	case "identity8":
+		return 8
+	case "identity5":
+		return 5
+	case "landlord3":
+		return 3
+	case "team4":
+		return 4
+	}
+	return 0
+}
+func (m *Match) Phase() string { return str(field(m.state, "phase")) }
+func (m *Match) Owner() int {
+	v := decisionOwner(m.state)
+	if v == nil || missing(v) {
+		return -1
+	}
+	return idx(v)
+}
+func (m *Match) Turn() int  { return idx(field(m.state, "turn")) }
+func (m *Match) Round() int { return idx(field(m.state, "round")) }
+func (m *Match) Player(seat int, key string) V {
+	return plain(field(field(field(m.state, "players"), seat), key))
+}
+func (m *Match) PlayerView(seat int) any { return plain(playerView(m.state, float64(seat))) }
+func (m *Match) Clock() map[string]any {
+	r, _ := plain(timedDecision(m.state)).(map[string]any)
+	return r
+}
+func (m *Match) ResultTitle() string { return str(field(field(m.state, "result"), "title")) }
+func (m *Match) setActor(seat int) *record {
+	return object(spread{m.state}, pair{"viewerId", float64(seat)})
+}
+
+//go:embed actions.json
+var actionJSON []byte
+
+type schema struct {
+	Type       string
+	Const      json.RawMessage
+	AnyOf      []schema
+	Items      *schema
+	Properties map[string]schema
+	Required   []string
+}
+
+var schemas = func() map[string]schema {
+	var m map[string]schema
+	if err := json.Unmarshal(actionJSON, &m); err != nil {
+		panic(err)
+	}
+	return m
+}()
+
+func (s schema) accepts(v V) bool {
+	if s.Const != nil {
+		var c any
+		if json.Unmarshal(s.Const, &c) != nil {
+			return false
+		}
+		return c == v
+	}
+	if len(s.AnyOf) > 0 {
+		for _, c := range s.AnyOf {
+			if c.accepts(v) {
+				return true
+			}
+		}
+		return false
+	}
+	switch s.Type {
+	case "number":
+		n, ok := v.(float64)
+		return ok && math.Trunc(n) == n && math.Abs(n) <= 1e6
+	case "null":
+		return v == nil
+	case "boolean":
+		_, ok := v.(bool)
+		return ok
+	case "string":
+		x, ok := v.(string)
+		return ok && len(x) <= 512
+	case "object":
+		o, ok := v.(*record)
+		if !ok {
+			return false
+		}
+		for _, k := range s.Required {
+			if missing(field(o, k)) {
+				return false
+			}
+		}
+		for k, x := range o.data {
+			rule, ok := s.Properties[k]
+			if !ok || !rule.accepts(x) {
+				return false
+			}
+		}
+		return true
+	case "array":
+		xs, ok := v.(*list)
+		if !ok || len(xs.values) > 128 || s.Items == nil {
+			return false
+		}
+		for _, x := range xs.values {
+			if !s.Items.accepts(x) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+func (m *Match) Act(seat int, raw json.RawMessage) (err error) {
+	defer guard(&err)
+	a, e := readValue(json.NewDecoder(bytes.NewReader(raw)))
+	if e != nil {
+		return e
+	}
+	t := str(field(a, "type"))
+	rule, ok := schemas[t]
+	if !ok || !rule.accepts(a) {
+		return errors.New("操作参数不合法")
+	}
+	n := len(items(field(m.state, "players")))
+	for _, key := range []string{"playerId", "target", "from"} {
+		if v := field(a, key); !missing(v) && (idx(v) < 0 || idx(v) >= n) {
+			return errors.New("座位越界")
+		}
+	}
+	for _, v := range items(field(a, "targets")) {
+		if idx(v) < 0 || idx(v) >= n {
+			return errors.New("目标越界")
+		}
+	}
+	if !truth(allowedAction(m.state, float64(seat), a)) {
+		return errors.New("非当前席位或决策窗口")
+	}
+	if t == "BANGZHU" && (!missing(field(a, "cardId")) || !missing(field(a, "targets"))) || t == "USE_WANZUN" && !missing(field(a, "targets")) {
+		return errors.New("请先选择目标")
+	}
+	base := m.setActor(seat)
+	next := reducer(base, a).(*record)
+	if next == base || reflect.DeepEqual(plain(next), plain(base)) {
+		return errors.New("当前不可执行此操作")
+	}
+	m.state = next
+	return nil
+}
+
+// Advance takes a single timed choice or automatic step so clients see every resolution.
+func (m *Match) Advance(expired bool, departed []bool) (changed bool, err error) {
+	defer guard(&err)
+	if m.Phase() == "over" {
+		return false, nil
+	}
+	owner := m.Owner()
+	for seat, left := range departed {
+		if !left || m.Player(seat, "isHuman") != true {
+			continue
+		}
+		if truth(method(field(field(m.state, "mulligan"), "queue"), "includes", float64(seat))) {
+			continue
+		}
+		if owner != seat || m.Phase() == "play" && !truth(field(m.state, "inkCommit")) {
+			if owner == seat && m.Phase() == "play" {
+				for _, k := range []string{"selectedCardId", "inkDeclare", "wyq"} {
+					setField(m.state, k, nil)
+				}
+				setField(m.state, "selectedTargets", array())
+				setField(m.state, "juntongMode", false)
+			}
+			setField(field(field(m.state, "players"), seat), "isHuman", false)
+			changed = true
+		}
+	}
+	var action V
+	if m.Phase() == "resolving" {
+		action = object(pair{"type", "RESOLVE"})
+	} else if m.Phase() == "play" && m.Player(m.Turn(), "isHuman") == false {
+		action = aiDecide(m.state)
+		if !truth(action) {
+			action = object(pair{"type", "END_TURN"})
+		}
+	} else if owner >= 0 && (expired || owner < len(departed) && departed[owner]) {
+		action = defaultDecision(m.setActor(owner), float64(owner))
+	}
+	if truth(action) {
+		if owner < 0 {
+			owner = m.Turn()
+		}
+		m.state = reducer(m.setActor(owner), action).(*record)
+		changed = true
+	}
+	return changed, nil
+}
+func (m *Match) Surrender(team string) {
+	winners := array()
+	enemy := ""
+	for _, p := range items(field(m.state, "players")) {
+		if str(field(p, "team")) != team {
+			winners.values = append(winners.values, field(p, "id"))
+			enemy = str(field(p, "team"))
+		}
+	}
+	m.state = object(spread{m.state}, pair{"phase", "over"}, pair{"mulligan", undef}, pair{"pending", nil}, pair{"ask", nil}, pair{"dying", nil}, pair{"skillPrompt", nil}, pair{"wuxie", nil}, pair{"takeRequest", nil}, pair{"effectQueue", array()}, pair{"result", object(pair{"winners", winners}, pair{"title", str(field(vTEAM_NAMES, enemy)) + "获胜"}, pair{"detail", str(field(vTEAM_NAMES, team)) + "投降，本局结束。"})})
+}
+func Draft(mode string, seed int) (roles []string, order []int, plan any) {
+	if strings.HasPrefix(mode, "identity") {
+		for _, x := range items(field(rollIdentity(float64(seed), mode), "roles")) {
+			roles = append(roles, str(x))
+		}
+		first := 0
+		for i, r := range roles {
+			if r == "commander" {
+				first = i
+			}
+		}
+		for i := range roles {
+			order = append(order, (first+i)%len(roles))
+		}
+		return
+	}
+	p := createDraft(mode, float64(seed))
+	for _, x := range items(field(p, "order")) {
+		order = append(order, idx(x)-1)
+	}
+	return nil, order, plain(p)
+}
+func Options(mode string, seed, seat int, picks map[int]string, plan any) []string {
+	var v V
+	if strings.HasPrefix(mode, "identity") {
+		used := array()
+		for _, p := range picks {
+			used.values = append(used.values, p)
+		}
+		v = candidates(modePool(), used, float64(3), float64(seed+seat*31+13))
+	} else {
+		p := object()
+		for i, k := range picks {
+			setField(p, i+1, k)
+		}
+		v = draftCandidates(fromWire(plan), p, float64(seat+1))
+	}
+	out := []string{}
+	for _, x := range items(v) {
+		out = append(out, str(x))
+	}
+	return out
+}

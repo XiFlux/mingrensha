@@ -1,0 +1,175 @@
+.stage .tb-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.stage .tb-tools .tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: #ebd8ae;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.stage .tb-tools .tb-btn:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  background: #251f19ed;
+  border-color: #a88a60;
+  color: #fff1cd;
+}
+
+.stage .tb-tools .tb-btn.is-auto-wuxie {
+  width: auto;
+  padding: 0 10px;
+  gap: 7px;
+  border-color: #a47750;
+  background: #2b211c;
+}
+
+.tb-tools .wuxie-auto-flag {
+  margin: 0;
+  color: #f1c49a;
+  white-space: nowrap;
+}
+
+.tb-tools .tb-btn::after {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  padding: 4px 9px;
+  border: 1px solid #8c744f;
+  border-radius: 2px;
+  background: #211d19;
+  color: #f3e4c7;
+  font: 500 12px/1.5 var(--sans);
+  letter-spacing: .05em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tb-tools .tb-btn:not([aria-expanded="true"]):focus-visible::after {
+  content: attr(aria-label);
+}
+
+@media (hover: hover) {
+  .tb-tools .tb-btn:not([aria-expanded="true"]):hover::after {
+    content: attr(aria-label);
+  }
+}
+
+.stage .log .log-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 12px;
+  color: #ecd9b3;
+}
+
+.stage .log .log-count {
+  padding: 0;
+  margin: 0;
+  min-width: 2ch;
+  background: none;
+  font: 600 13px/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage .log .log-close,
+.settings-sheet .sheet-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  place-items: center;
+}
+
+.settings-sheet .sheet-volume {
+  display: grid;
+  grid-template-columns: auto minmax(48px, 1fr) 4ch 32px;
+  grid-template-areas: "channel slider value audition";
+  align-items: center;
+  gap: 8px;
+  min-height: 45px;
+  padding: 4px 0;
+}
+
+.settings-sheet .sheet-volume > label { grid-area: channel; margin: 0; }
+.settings-sheet .sheet-volume > input { grid-area: slider; min-width: 0; }
+.settings-sheet .sheet-volume > output { grid-area: value; }
+.settings-sheet .sheet-volume > .sheet-audition {
+  grid-area: audition;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: #c5a47514;
+  color: #e9c997;
+  border-color: #ad8e5e57;
+  border-radius: 50%;
+}
+
+.settings-sheet .sheet-audition:not(:disabled):hover {
+  border-color: #d6b683;
+  color: #fff1d2;
+}
+
+.table-rules {
+  border-bottom: 1px solid #cab18829;
+}
+.table-rules > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  color: #efdcb5;
+  font: 500 14px/1.5 var(--sans);
+  cursor: pointer;
+  list-style: none;
+}
+.table-rules > summary::-webkit-details-marker { display: none; }
+.table-rules > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 4px auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.table-rules[open] > summary::after { transform: rotate(225deg); margin-bottom: -4px; }
+.table-rules > summary:focus-visible { outline: 2px solid #f1ce88; outline-offset: -2px; }
+.table-rules-body { padding: 6px 0 12px; font-size: 14px; line-height: 1.65; }
+.table-rules-body .personal-goal { color: #ebc98b; font-weight: 600; }
+.settings-sheet .pop-actions .btn.btn-ghost {
+  min-height: 36px;
+  height: 36px;
+  border: 1px solid #ab906361;
+  border-radius: 2px;
+  background: #303631;
+  box-shadow: none;
+}
+
+.settings-sheet .pop-actions .btn.btn-ghost::before { content: none; }
+.settings-sheet .pop-actions .btn.btn-ghost:hover { border-color: #d6b683; }
+
+@media (max-height: 600px) {
+  .popover.settings-sheet .sheet-header { padding-block: 6px; }
+  .popover.settings-sheet :is(.sheet-toggle, .sheet-volume, .speed-select) {
+    min-height: 38px;
+    padding-block: 3px;
+  }
+}
+
+@media (max-width: 1000px) and (max-height: 560px) {
+  .stage.mode-demo6 :is(.slot-topLeft, .slot-top, .slot-topRight) {
+    top: calc(var(--top-h) + 10px);
+  }
+}

@@ -1,0 +1,101 @@
+.eight-pick .pick-panel { width: min(1540px, calc(100vw - 48px)); height: min(900px, calc(100dvh - 40px)); display:flex; flex-direction:column; padding:24px; }
+.eight-pick-layout { display:grid; grid-template-columns:190px minmax(0,1fr); grid-template-rows:minmax(0,1fr); gap:22px; flex:1; min-height:0; }
+.eight-draft-seats { display:grid; grid-template-rows:repeat(8,minmax(0,1fr)); gap:5px; min-height:0; }
+.eight-draft-seat { display:grid; grid-template-columns:50px 1fr; gap:4px; align-items:center; padding:6px 10px; background:#0b211bc9; border:1px solid #b598604a; font-size:13px; }
+.eight-draft-seat .art-role-badge { width:36px; height:36px; }
+.eight-draft-seat strong { grid-column:1/-1; font:600 15px var(--serif); }
+.eight-draft-seat { min-height:0; grid-template-columns:minmax(0,1fr) 34px; grid-template-rows:18px 22px; gap:2px; padding:4px 9px; align-content:center; }
+.eight-draft-seat > span:first-child { white-space:nowrap; font-size:12px; }
+.eight-draft-seat > .role-seal { grid-column:2; grid-row:1/3; }
+.eight-draft-seat strong { grid-column:1; grid-row:2; }
+.eight-draft-seat .role-seal-medal,.eight-draft-seat .role-seal { width:34px; height:34px; min-width:34px; }
+.eight-draft-seat.current { border-color:#dfbd7c; background:#284338; }
+.eight-pick-main { display:flex; flex-direction:column; min-width:0; min-height:0; }
+.eight-pick .mode-pick-note { margin:0 0 16px; gap:12px; }
+.eight-pick .mode-pick-note > span:last-child { font-size:13px; }
+.eight-pick .pick-workspace { flex:1; min-height:0; grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr); }
+.eight-pick .cand-row { align-items:center; }
+.eight-pick .cand { width:100%; min-width:0; aspect-ratio: 0.68; height:auto; max-height:100%; }
+.eight-pick .cand-name { font-size:22px; }
+.eight-pick .cand-skills { flex-wrap:wrap; }
+.eight-pick .pick-footer { flex-shrink:0; margin-top:16px; }
+.eight-pick .pick-footer small { opacity:.65; }
+.eight-draft-wait { grid-column:1/-1; text-align:center; color:#d8c6a1; }
+
+/* 八人使用独立的双侧双席构图，中央仍保留完整出牌区。 */
+.stage.mode-identity8 { --seat-w:clamp(126px,9.2vw,170px); --seat-h:clamp(142px,18vh,192px); --self-w:clamp(148px,10vw,186px); --self-h:clamp(172px,23vh,248px); }
+.mode-identity8 .slot-topLeft { left:25%; right:auto; top:calc(var(--top-h) + 26px); }
+.mode-identity8 .slot-top { left:50%; top:calc(var(--top-h) + 26px); }
+.mode-identity8 .slot-topRight { right:25%; left:auto; top:calc(var(--top-h) + 26px); }
+.mode-identity8 .slot-leftUpper { left:var(--gutter); top:calc(var(--top-h) + 35px); }
+.mode-identity8 .slot-rightUpper { right:var(--gutter); top:calc(var(--top-h) + 35px); }
+.mode-identity8 .slot-left { left:var(--gutter); top:calc(34vh + 12px); }
+.mode-identity8 .slot-right { right:var(--gutter); top:calc(34vh + 12px); }
+.mode-identity8 .seat .seat-name { font-size:18px; }
+.mode-identity8 .seat-big .seat-name { font-size:21px; }
+.mode-identity8 .seat-under { gap:2px; top:calc(100% + 2px); }
+.mode-identity8 .status-chip { font-size:10px; }
+.mode-identity8 .dock { left:calc(var(--gutter) + var(--self-w) + var(--health-w) + 80px); right:155px; }
+.mode-identity8 .skill-dock { max-width:160px; }
+.eight-response { position:absolute; top:calc(var(--top-h) + 4px); left:50%; transform:translateX(-50%); z-index:14; padding:3px 12px; background:#112a22e8; border:1px solid #b598606b; color:#e8dcc5; font-size:12px; pointer-events:none; white-space:nowrap; }
+@media(max-height:800px) {
+  .eight-pick .pick-panel { padding:16px 20px; }
+  .eight-pick .pick-head { margin-bottom:12px; }
+  .eight-pick .pick-head h2 { font-size:26px; }
+  .eight-pick .cand-name { font-size:20px; }
+  .eight-pick .cand-skills b { font-size:11px; }
+  .eight-pick-layout { grid-template-columns:170px minmax(0,1fr); gap:14px; }
+  .mode-identity8 .slot-topLeft { left:24%; }
+  .mode-identity8 .slot-topRight { right:24%; }
+}
+
+
+/* Move the eight seats above the cards when a side column would squeeze the artwork. */
+@media (max-width: 980px) {
+  .eight-pick.screen { padding: 8px; }
+  .eight-pick.pick-screen .pick-panel {
+    width: 100%; height: calc(100dvh - 16px); max-height: none;
+    min-height: 0; padding: 12px; gap: 10px;
+  }
+  .eight-pick .eight-pick-layout {
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto; scrollbar-width: thin; min-height: 0;
+  }
+  .eight-pick .eight-draft-seats {
+    flex: none; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: auto;
+  }
+  .eight-pick .eight-draft-seat {
+    grid-template-columns: minmax(0, 1fr) 23px; grid-template-rows: auto auto;
+    gap: 2px; padding: 5px;
+  }
+  .eight-pick .eight-draft-seat > .role-seal { grid-row: 1; }
+  .eight-pick .eight-draft-seat .role-seal,
+  .eight-pick .eight-draft-seat .role-seal-medal { width: 23px; min-width: 23px; height: 23px; }
+  .eight-pick .eight-draft-seat strong {
+    grid-column: 1 / -1; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .eight-pick .eight-pick-main { flex: none; }
+  .eight-pick .pick-workspace {
+    display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(190px, 1fr);
+    grid-template-rows: auto; align-items: start; overflow: visible; gap: 12px;
+  }
+  .eight-pick .cand-row {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px;
+    padding: 5px; overflow: visible; container-type: normal;
+  }
+  .eight-pick .cand { width: 100%; height: auto; max-height: none; }
+  .eight-pick .cand-name { font-size: 18px; }
+  .eight-pick .mode-pick-note { flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .eight-pick .pick-footer { margin-top: 0; }
+}
+@media (max-width: 600px) {
+  .eight-pick .eight-draft-seats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .eight-pick .pick-workspace { display: flex; flex-direction: column; align-items: stretch; }
+  .eight-pick .cand-row {
+    display: flex; align-items: start; flex: none; gap: 10px;
+    overflow-x: auto; padding: 5px; scroll-snap-type: x proximity;
+  }
+  .eight-pick .cand { flex: 0 0 140px; width: 140px; scroll-snap-align: start; }
+  .eight-pick .mode-pick-note { flex-wrap: nowrap; }
+  .eight-pick .cand-detail { min-height: 0; }
+}

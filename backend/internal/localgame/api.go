@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"mingrensha/backend/internal/content"
+	"mingrensha/backend/internal/localgame/current"
+	"strings"
 )
 
 // Call is the same JSON boundary in the browser and the parity test runner.
@@ -14,6 +16,9 @@ func (e *Engine) Call(method string, args []json.RawMessage) (result any, err er
 			err = fmt.Errorf("本地引擎 %s: %v", method, p)
 		}
 	}()
+	if name, ok := strings.CutPrefix(method, "salon/"); ok {
+		return current.Call(name, args)
+	}
 	read := func(i int, v any) {
 		if i < len(args) && string(args[i]) != "null" {
 			if er := json.Unmarshal(args[i], v); er != nil {

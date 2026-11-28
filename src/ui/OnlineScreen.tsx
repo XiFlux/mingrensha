@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '../../contracts/account';
 import type { RoomCommand, RoomMember, RoomView } from '../../contracts/room';
 import { AccountDialog } from './AccountEntry';
@@ -19,6 +19,7 @@ import {OnlineBattleLog} from './OnlineBattleLog';
 import {FullscreenButton} from './GameDisplay';
 import {onlineLogText,onlineResultName,onlinePhaseText} from './onlineText';
 import '../styles/online.css';
+const SalonTable=lazy(()=>import('../salon/ui/GameScreen').then(m=>({default:m.GameScreen})));
 const POS: SeatPos[] = ['self', 'right', 'topRight', 'topLeft', 'left'];
 const freshID = () => crypto.randomUUID();
 type Props={initialCode?:string;reduced:boolean;onBack:()=>void};
@@ -127,6 +128,8 @@ function OnlineScreenBody({ initialCode, reduced, onBack }: {
         const ack=await roomCommand(code,{commandId:freshID(),expectedVersion:p.version,matchId:p.matchId,kind:'join'},session.csrfToken,password);
         accept(ack.view);setResume(code);history.replaceState(null,'',`?room=${code}`);
     });
+    const [displayReduced,setDisplayReduced]=useState(reduced);
+    const propsReduced=(v:boolean)=>{setDisplayReduced(v);};
     const me = view?.members.find(p => p.seat === view.self), prompt = view?.prompt;
     const myResponse = !!prompt && prompt.responder === view?.self, myTurn = !!view && view.turn === view.self && !prompt && view.status === 'playing';
     const seconds = (deadline: number) => Math.max(0, Math.ceil((deadline - Math.max(now,Date.now()) - clockOffset.current) / 1000));
@@ -149,6 +152,24 @@ function OnlineScreenBody({ initialCode, reduced, onBack }: {
     </div></header>;
 
     function seat(p:RoomMember){if(!view)return null;return <OnlineSeat key={p.seat} member={p} character={view.characters.find(c=>c.id===p.charId)} appearances={view.cardFaces} pos={POS[(p.seat-view.self+5)%5]} self={p.seat===view.self} isTurn={view.status==='playing'&&p.alive&&view.turn===p.seat} phaseText={onlinePhaseText(view,p.seat)} basic={view.engine==='identity5-basic-v1'} targeted={view.engine!=='identity5-basic-v1'?targeting&&targets.includes(p.seat):!!needsTarget&&target===p.seat} targetable={!!canAct&&(view.engine!=='identity5-basic-v1'?targeting&&legalTargets.includes(p.seat):!!needsTarget)&&p.seat!==view.self&&p.alive} onTarget={()=>{setTarget(t=>t===p.seat?null:p.seat);setTargets(ts=>ts.includes(p.seat)?ts.filter(t=>t!==p.seat):[...ts,p.seat].slice(-targetLimit));}} seconds={seconds}/>;}
+    const salonClock = useMemo(() => view?.salonClock ? {
+        clock: view.salonClock,
+        deadline: performance.now() + view.deadline - view.serverTime,
+    } : null, [view]);
+    if (view?.salon && view.self >= 0) {
+        const leaveSalon = () => { void run(() => command('leave')); };
+        return <Suspense fallback={<div className="screen-loading">布置牌桌…</div>}>
+            <SalonTable config={{mode:'identity5',seed:0,chars:view.members.map(p=>p.charId)}}
+                reduced={displayReduced} setReducedPref={propsReduced} onMenu={leaveSalon} onRestart={leaveSalon}
+                online={{
+                    state:view.salon, connected, canAct:connected && !busy && view.salonActor===view.self,
+                    clock:salonClock, host:view.host, rematch:false, onEscape:leaveSalon,
+                    members:view.members.map(m=>({id:m.seat, name:m.nickname, ready:m.ready, charId:m.charId,
+                        bot:false, connected:m.online})),
+                    dispatch:async(action)=>{ await run(()=>command('action',{action})); },
+                }}/>
+        </Suspense>;
+    }
     return <main data-room-version={view?.version} data-event-seq={view?.eventSeq} className={`screen online-screen ${view?.status === 'playing' || view?.status === 'finished' ? 'online-playing' : ''}`}>
  {header}
  {pending.current&&!busy&&<button className="btn btn-secondary online-retry" onClick={()=>void run(()=>send(pending.current!))}>重试原操作</button>}

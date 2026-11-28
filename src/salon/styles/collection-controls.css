@@ -1,0 +1,74 @@
+/* A single catalog title and an always-visible way back. */
+.codex-screen .codex-header { grid-template-columns: 1fr auto 1fr; min-height: clamp(60px, 9vh, 88px); }
+.codex-header .collection-icon-button,
+.pick-screen .pick-nav-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  color: #e6cf9d;
+  background: #28221cec;
+  border: 1px solid #a88b586b;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.codex-header .collection-icon-button { justify-self: start; }
+.codex-screen .codex-heading { text-align: center; }
+.codex-header .collection-icon-button:hover, .pick-screen .pick-nav-icon:hover { color: #fff2d3; border-color: #c6ad7f; }
+.codex-screen .codex-search { margin-top: 0; gap: 10px; color: #d7bd89; }
+.codex-search svg { flex-shrink: 0; }
+.codex-search button { display: grid; place-content: center; }
+.codex-search .gallery-count { font: 12px var(--sans); color: #d3c6aa; white-space: nowrap; }
+.codex-screen .codex-selected-mark, .pick-screen .cand .cand-selected-mark {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  color: #fff0d4;
+  border: 1px solid #f4cf8d;
+  border-radius: 50%;
+  background: #833d34;
+  box-shadow: 0 2px 4px #30201666;
+}
+.codex-screen .print-trigger > .gallery-expand {
+  display: grid;
+  place-content: center;
+  inset: auto 5px 5px auto;
+  width: 25px;
+  height: 25px;
+  padding: 0;
+  border: 1px solid #e2c692;
+  border-radius: 3px;
+  background: #28221cec;
+}
+.codex-screen .codex-try { display: inline-flex; align-items: center; gap: 8px; }
+.codex-screen .codex-dossier-foot > :only-child { margin-left: auto; }
+.codex-body.glossary-open { display: flex; flex-direction: column; }
+.glossary-open .codex-collection { flex: 1; }
+.glossary-open .cg-glossary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
+  gap: 0 clamp(22px, 3vw, 56px);
+  align-content: start;
+}
+@media (max-width: 700px) {
+  .codex-screen .codex-header { min-height: 64px; }
+}
+
+/* Keep the recommendation separate from choosing a card for yourself. */
+.mode-pick .draft-suggest {
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 4px;
+  color: #c9b699;
+}
+.mode-pick .draft-suggest:hover, .mode-pick .draft-suggest:focus-visible { color: #fff0ca; background: #bca77925; }
+.mode-pick .draft-suggest[aria-pressed='true'] { color: #fff1c9; background: #785537; }
+.mode-pick .draft-wait svg { justify-self: center; color: #cfb48a; }
+.pick-screen .pick-selection { flex-direction: row; align-items: center; color: #d6bd8e; }
