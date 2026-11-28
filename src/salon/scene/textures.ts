@@ -150,7 +150,7 @@ function loadBackArt() {
 }
 
 /** 牌背：图像模型生成的漆红底、旧金 Art Deco 扇纹 */
-export function cardBackTexture() {
+export function cardBackTexture(onImageReady: () => void) {
   const W = 512;
   const H = 716;
   const { c, g } = canvas(W, H);
@@ -175,6 +175,7 @@ export function cardBackTexture() {
     const s = Math.max(W / img.width, H / img.height);
     g.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s);
     t.needsUpdate = true;
+    onImageReady();
   });
   return t;
 }

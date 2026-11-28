@@ -1,5 +1,5 @@
 import type {GameState, Player} from './game/types';
-import {callLocalEngine} from '../local-engine/client';
+import {callLocalEngine, callLocalJSON} from '../local-engine/client';
 
 export const nativeValue = <T,>(name: string) => callLocalEngine<T>('salon/' + name);
 
@@ -14,6 +14,52 @@ function share(previous: unknown, next: unknown): unknown {
     if (before[key] !== after[key]) equal = false;
   }
   return equal ? previous : after;
+}
+
+let queryNames: Set<string> | undefined;
+let snapshotJSON = '';
+let snapshotVersion = 0;
+const results = new Map<string,string>();
+
+const renderSnapshots = new WeakMap<object, { json?: string }>();
+
+// GameScreen hands over its own immutable projection. Keep serialization lazy so
+// marking a view never reads a private field on behalf of an AI decision.
+export function forTableRender(view: GameState): GameState {
+  renderSnapshots.set(view, {});
+  return view;
+}
+
+function query(name: string, state: object, rest: unknown[]) {
+  const rendered = renderSnapshots.get(state);
+  // Fixtures and other non-render callers may modify inputs in place.
+  const json = rendered ? (rendered.json ??= JSON.stringify(state)) : JSON.stringify(state);
+  const changed = json !== snapshotJSON;
+  const version = changed ? snapshotVersion + 1 : snapshotVersion;
+  const args = JSON.stringify(rest);
+  const key = name + ':' + args;
+  if (!changed) {
+    const hit = results.get(key);
+    if (hit !== undefined) return JSON.parse(hit);
+  }
+  const snapshot = changed ? ',"snapshot":' + json : '';
+  const envelope = '{"protocol":1,"method":"salon-query/' + name + '","version":' + version +
+    ',"args":' + args + snapshot + '}';
+  try {
+    const value = callLocalJSON<unknown>(envelope);
+    if (changed) {
+      snapshotJSON = json;
+      snapshotVersion = version;
+      results.clear();
+    }
+    if (results.size < 256) results.set(key, JSON.stringify(value));
+    return value;
+  } catch (error) {
+    // A failed query may already have installed a new Go snapshot.
+    snapshotJSON = '';
+    results.clear();
+    throw error;
+  }
 }
 export function nativeRule<T>(name: string): T {
   return ((...args: unknown[]) => {
@@ -36,7 +82,11 @@ export function nativeRule<T>(name: string): T {
       args[0] = {...state, players:state.players.map(publicPlayer)};
       for (let i=1;i<args.length;i++) if (args[i] && typeof args[i]==='object' && 'charId' in (args[i] as Player)) args[i]=publicPlayer(args[i] as Player);
     }
-    const value = callLocalEngine<unknown>('salon/' + name, args);
+    queryNames ??= new Set(nativeValue<string[]>('stateQueryNames'));
+    const state = args[0];
+    const value = queryNames.has(name) && state && typeof state === 'object' && 'players' in state
+      ? query(name, state, args.slice(1))
+      : callLocalEngine<unknown>('salon/' + name, args);
     if (value && typeof value === 'object' && '__salonMissing' in value) return undefined;
     return ['reducer','observeEight','putCardsIntoDeck','gainArmor','receiveCards','enforceSnow','clearCurrentChoujianDebt','observeAiCard','observeAiIntent'].includes(name) ? share(args[0], value) : value;
   }) as T;

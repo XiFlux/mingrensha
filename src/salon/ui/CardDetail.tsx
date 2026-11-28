@@ -1,7 +1,8 @@
 import { CARD_DEFS, isRed, RANK_TEXT, SUIT_SYMBOL } from '../game/cards';
 import {cardScene} from './CardFace';
 import { CARD_RULES } from '../game/cardRules';
-import type { Card } from '../game/types';
+import type { Card, GameState } from '../game/types';
+import { attackRange, cardUsability } from '../game/reducer';
 
 /**
  * 卡牌详情区：悬停、键盘聚焦或选中手牌时显示牌名、时机、目标、效果与当前修正。
@@ -38,4 +39,25 @@ export function CardDetail({ card, notes, asKind }: { card: Card | null; notes: 
       )}
     </aside>
   );
+}
+
+export function HandCardDetail({card, state, viewer, fromBuilding, converting, showUsability}: {
+  card: Card; state: GameState; viewer: number; fromBuilding: boolean; converting: boolean; showUsability: boolean;
+}) {
+  const human = state.players[viewer];
+  const asKind = converting ? 'juedou' : undefined;
+  const kind = asKind ?? card.kind;
+  const notes: string[] = [];
+  if (fromBuilding) notes.push('黑手 · 来源为楼区：按通常距离、次数、目标与时机使用；楼不算手牌，也不能支付其他技能的手牌成本。');
+  if (kind === 'sha') {
+    notes.push(`当前攻击范围 ${attackRange(state, viewer)}${human.equips.weapon ? `（${CARD_DEFS[human.equips.weapon.kind].name}）` : '（无武器）'}`);
+    if (human.drunk) notes.push(`已饮【酒】：这张【杀】伤害为 ${1 + human.drunk}`);
+  }
+  if (kind === 'ansha' && human.charId === 'daili') notes.push('戴笠：最多2人；距离1；忽略目标体力。可只选1人。');
+  if (human.charId === 'luxun' && card.virtual) notes.push(`横眉：此虚拟牌免距离；${(human.hengmeiUnlimitedTypes ?? []).includes(CARD_DEFS[kind].type) ? '该类型已解锁免次数' : '该类型尚未解锁，仍须满足次数限制，成功使用后解锁'}`);
+  if (showUsability) {
+    const u = cardUsability(state, viewer, asKind ? { ...card, kind: asKind } : card);
+    if (!u.ok) notes.push(`现在不能使用：${u.reason}`);
+  }
+  return <CardDetail card={card} asKind={asKind} notes={notes} />;
 }

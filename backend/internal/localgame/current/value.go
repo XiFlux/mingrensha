@@ -804,14 +804,22 @@ func encodeValue(value V) (json.RawMessage, error) {
 
 // Call executes one query or command against an isolated snapshot.
 func Call(operation string, raw []json.RawMessage) (result json.RawMessage, err error) {
+	if operation == "stateQueryNames" {
+		return json.Marshal(stateQueryNames)
+	}
+	return callWithPrefix(operation, nil, raw)
+}
+
+func callWithPrefix(operation string, prefix []V, raw []json.RawMessage) (result json.RawMessage, err error) {
 	defer func() {
 		if v := recover(); v != nil {
 			err = fmt.Errorf("%s: %v", operation, v)
 		}
 	}()
-	args := make([]V, len(raw))
+	args := make([]V, len(prefix)+len(raw))
+	copy(args, prefix)
 	for i, b := range raw {
-		args[i], err = readValue(json.NewDecoder(bytes.NewReader(b)))
+		args[len(prefix)+i], err = readValue(json.NewDecoder(bytes.NewReader(b)))
 		if err != nil {
 			return nil, err
 		}

@@ -760,6 +760,8 @@ button.seat:focus-visible,
 }
 .hand-card {
   position: absolute;
+  left: 0;
+  translate: var(--hand-x, 0px) 0;
   bottom: 8px;
   width: var(--card-w);
   aspect-ratio: 5 / 7;
@@ -772,7 +774,7 @@ button.seat:focus-visible,
   perspective: 900px;
   transition:
     transform var(--t-fast) var(--ease),
-    left 360ms cubic-bezier(0.3, 0.8, 0.25, 1) var(--push-delay, 0ms),
+    translate 360ms cubic-bezier(0.3, 0.8, 0.25, 1),
     filter var(--t-fast);
 }
 .hand-card:disabled {

@@ -6,8 +6,9 @@ import { RoleInstrument, roleFlashStyle } from './SkillStudio';
 import { SeatTurnFrame } from './SeatTurnFrame';
 import { SkillText } from './SkillText';
 import { createPortal } from 'react-dom';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { CARD_DEFS } from '../game/cards';
+import { handLimitBreakdown } from '../game/reducer';
 import { charOf, displayOf, formOf, SEAT_LABEL, type Form } from '../game/characters';
 import type { FxHurt, Player, GameState } from '../game/types';
 import { currentSkills, JIANG_SKILLS, KATSURAGI_OPTIONS } from '../game/skills';
@@ -19,8 +20,8 @@ import { LuxunTypeStatus } from './RevisionSkillPanels';
 import {HandLimitInfo,type LimitBreakdown} from './HandLimitInfo';
 
 /** 立绘：加载失败时明确标注缺失，不用占位图冒充 */
-export function Portrait({ charId, dead = false, awakened = false }: { charId: string; dead?: boolean; awakened?: Form }) {
-  const ch = { ...charOf(charId), ...displayOf(charId, awakened) };
+export const Portrait = memo(function Portrait({ charId, dead = false, awakened = false }: { charId: string; dead?: boolean; awakened?: Form }) {
+  const ch = useMemo(() => ({ ...charOf(charId), ...displayOf(charId, awakened) }), [charId, awakened]);
   const [missing, setMissing] = useState(false);
   useEffect(() => setMissing(false), [charId, awakened]);
   if (missing && dead) {
@@ -41,7 +42,7 @@ export function Portrait({ charId, dead = false, awakened = false }: { charId: s
       <img src={ch.portrait} alt={`${ch.name}立绘`} style={{ objectPosition: ch.focus }} onError={() => setMissing(true)} draggable={false} />
     </div>
   );
-}
+});
 
 interface SeatProps {
   member?: Member;
@@ -82,12 +83,11 @@ interface SeatProps {
   buildingCount?: number;
   buildingThreshold?: number;
   buildingParticipants?: string[];
-  handLimitInfo?: LimitBreakdown;
 }
 
-export function Seat({ player, tableState, member, host, connected = true, incomingArmor=0, isTurn, phaseText, targetable, allowInspect = true, targeted, aimedAt, hurt, dodgeKey, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [], dimmed = false, onBlockedClick, flash, arrivingEquipIds, buildingCount=0,buildingThreshold=0,buildingParticipants=[],handLimitInfo }: SeatProps) {
+export function Seat({ player, tableState, member, host, connected = true, incomingArmor=0, isTurn, phaseText, targetable, allowInspect = true, targeted, aimedAt, hurt, dodgeKey, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [], dimmed = false, onBlockedClick, flash, arrivingEquipIds, buildingCount=0,buildingThreshold=0,buildingParticipants=[] }: SeatProps) {
   // 立绘形态：觉醒（蓝萍）或任务结局（汪精卫）
-  const awakened = formOf(player);
+  const awakened = player.lp || player.wjw ? formOf(player) : false;
   // 立绘的变化已在三秒全屏演出中完成；回桌后不再重复翻牌。
   const [shownAwake, setShownAwake] = useState(awakened);
   useEffect(() => {
@@ -101,7 +101,7 @@ export function Seat({ player, tableState, member, host, connected = true, incom
     const timer = window.setTimeout(() => setShownAwake(awakened), wait);
     return () => window.clearTimeout(timer);
   }, [awakened, shownAwake, reduced, player.isHuman]);
-  const ch = { ...charOf(player.charId), ...displayOf(player.charId, shownAwake) };
+  const ch = useMemo(() => displayOf(player.charId, shownAwake), [player.charId, shownAwake]);
   // GameScreen 统一控制事件寿命；角色框只展示本次有效的受伤反馈。
   const activeHurt = hurt?.playerId === player.id ? hurt : null;
   const turnDescription = useId();
@@ -127,11 +127,12 @@ export function Seat({ player, tableState, member, host, connected = true, incom
   const hp = Math.max(0, player.hp);
   // 虚拟牌不算手牌：手牌数只显示实体牌
   const realN = player.hand.filter((c) => !c.virtual).length;
-  const marks = publicSeatMarks(player, fudiBy, Boolean(handLimitInfo?.fixed));
-  const ownSkills = [...currentSkills(player), ...(player.team==='landlord' ? [{id:'bahu',name:'跋扈',tag:'模式技能',text:'准备阶段先摸一张；本回合普通杀的次数上限 +1。先结算此模式摸牌，再处理人物准备技能。'}] : [])];
-  const derived = JIANG_SKILLS.filter((s) => (s.id === 'chongyan' && player.chongyan) || (s.id === 'yuhuo' && player.yuhuo));
-  // 只有本人在场上常驻显示技能签；其他角色点击头像展开技能卡
   const [infoOpen, setInfoOpen] = useState(false);
+  const needsLimit = infoOpen || !!player.choujianDebt;
+  const handLimitInfo = useMemo(() => needsLimit && tableState ? handLimitBreakdown(tableState, player.id) : undefined, [tableState, player.id, needsLimit]);
+  const marks = publicSeatMarks(player, fudiBy, Boolean(handLimitInfo?.fixed));
+  const ownSkills = infoOpen ? [...currentSkills(player), ...(player.team==='landlord' ? [{id:'bahu',name:'跋扈',tag:'模式技能',text:'准备阶段先摸一张；本回合普通杀的次数上限 +1。先结算此模式摸牌，再处理人物准备技能。'}] : [])] : [];
+  const derived = JIANG_SKILLS.filter((s) => (s.id === 'chongyan' && player.chongyan) || (s.id === 'yuhuo' && player.yuhuo));
   const rootRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {

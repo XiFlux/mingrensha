@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Card } from '../game/types';
 import type { Usability } from '../game/reducer';
 import { CardFace } from './CardFace';
@@ -22,28 +22,27 @@ interface Props {
 }
 
 /** 弧形手牌：根据可用宽度重算间距，张数增加时收紧重叠而不溢出 */
-export function Hand({ cards, arriving, selectedIds, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden, zone='hand' }: Props) {
+export const Hand = memo(function Hand({ cards, arriving, selectedIds, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden, zone='hand' }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 900, cw: 132 });
 
+  const firstCardId = cards[0]?.id;
+  const availability = useMemo(() => cards.map(usable), [cards, usable]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const probe = el.querySelector<HTMLElement>('.hand-card');
     const measure = () => {
-      // 读取实际渲染的卡宽（--card-w 随视口高度变化）
-      const probe = el.querySelector<HTMLElement>('.hand-card');
+      const w = el.clientWidth;
       const cw = probe?.offsetWidth || 132;
-      setBox((b) => (b.w === el.clientWidth && b.cw === cw ? b : { w: el.clientWidth, cw }));
+      setBox((b) => (b.w === w && b.cw === cw ? b : { w, cw }));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    window.addEventListener('resize', measure);
-    return () => {
-      ro.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [cards.length]);
+    if (probe) ro.observe(probe);
+    return () => ro.disconnect();
+  }, [firstCardId]);
 
   const n = cards.length;
   const { w, cw } = box;
@@ -66,7 +65,7 @@ export function Hand({ cards, arriving, selectedIds, mode, usable, interactive, 
         const angle = off * spread;
         // 中间的牌抬高，两端的牌落在底线，整体不越出屏幕
         const lift = maxOff ? (off * off / (maxOff * maxOff)) * maxLift - maxLift : 0;
-        const u = usable(c);
+        const u = availability[i];
         const sel = selectedIds.includes(c.id);
         return (
           <button
@@ -74,7 +73,7 @@ export function Hand({ cards, arriving, selectedIds, mode, usable, interactive, 
             data-card={c.id}
             type="button"
             className={`hand-card ${interactive ? '' : 'is-inert'} ${sel ? 'selected' : ''} ${u.ok ? 'usable' : 'unusable'} ${mode === 'discard' ? 'discard-mode' : ''} ${c.virtual ? 'is-virtual' : ''} ${c.ink ? 'is-ink' : ''}`}
-            style={{ left: start + i * step, ['--rot' as string]: `${angle}deg`, ['--arc' as string]: `${lift}px`, ['--push-delay' as string]: '0ms', zIndex: sel && mode === 'play' ? 50 : i + 1 }}
+            style={{ ['--hand-x' as string]: `${start + i * step}px`, ['--rot' as string]: `${angle}deg`, ['--arc' as string]: `${lift}px`, zIndex: sel && mode === 'play' ? 50 : i + 1 }}
             onClick={() => interactive && onSelect(c.id)}
             // 不可操作时仍保持可聚焦、可悬停，以便查阅卡牌详情
             aria-disabled={!interactive}
@@ -105,4 +104,4 @@ export function Hand({ cards, arriving, selectedIds, mode, usable, interactive, 
       })}
     </div>
   );
-}
+});

@@ -41,6 +41,7 @@ export function getSfxPrefs(): Prefs { return prefs; }
 export function setSfxPrefs(p: Partial<Prefs>) {
   prefs = { ...prefs, ...p };
   try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* 忽略 */ }
+  if (prefs.on && gestureSeen && (!ctx || connectPlayback)) unlockAudio();
   if (master && ctx) master.gain.setTargetAtTime(prefs.on ? prefs.vol : 0, ctx.currentTime, 0.02);
   setMusicVolume(prefs.on ? prefs.musicVol : 0);
   setCardVoiceVolume(prefs.on ? prefs.voiceVol : 0);
@@ -53,6 +54,8 @@ let master: GainNode | null = null;
 let dry: GainNode | null = null;
 let wet: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+let connectPlayback: (() => void) | undefined;
+let resuming: Promise<void> | undefined;
 
 const recordings: Partial<Record<SfxName, string>> = {
   'ink-boil':'ink-boil', 'flood-wash':'flood-wash', 'shield-forge':'shield-forge',
@@ -80,19 +83,21 @@ function loadRecordings(c: AudioContext) {
 function makeImpulse(c: AudioContext, seconds: number, decay: number) {
   const len = Math.floor(c.sampleRate * seconds);
   const buf = c.createBuffer(2, len, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = buf.getChannelData(ch);
-    let lp = 0;
-    for (let i = 0; i < len; i++) {
-      // 低通过的衰减噪声：木饰面小厅，尾音偏暖
-      lp += ((Math.random() * 2 - 1) - lp) * 0.35;
-      d[i] = lp * Math.pow(1 - i / len, decay);
-    }
+  const left = buf.getChannelData(0);
+  const right = buf.getChannelData(1);
+  let lowLeft = 0, lowRight = 0;
+  for (let i = 0; i < len; i++) {
+    // 两声道共享小厅衰减曲线，各自使用独立的低通噪声。
+    const envelope = Math.pow(1 - i / len, decay);
+    lowLeft += (Math.random() * 2 - 1 - lowLeft) * 0.35;
+    lowRight += (Math.random() * 2 - 1 - lowRight) * 0.35;
+    left[i] = lowLeft * envelope;
+    right[i] = lowRight * envelope;
   }
   return buf;
 }
 
-function ensure(): AudioContext | null {
+function prepareAudio(): AudioContext | null {
   if (ctx) return ctx;
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AC) return null;
@@ -118,9 +123,21 @@ function ensure(): AudioContext | null {
   const nd = nb.getChannelData(0);
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   ctx = c; master = m; dry = d; wet = w; noiseBuf = nb;
-  connectMusic(c, comp, prefs.on ? prefs.musicVol : 0);
-  connectCardVoices(c, comp, effectsChannel, prefs.on ? prefs.voiceVol : 0);
+  // Some desktops allow autoplay. Warming the graph alone must stay silent.
+  connectPlayback = () => {
+    connectMusic(c, comp, prefs.on ? prefs.musicVol : 0);
+    connectCardVoices(c, comp, effectsChannel, prefs.on ? prefs.voiceVol : 0);
+  };
   loadRecordings(c);
+  return c;
+}
+
+function ensure(): AudioContext | null {
+  const c = prepareAudio();
+  if (connectPlayback) {
+    connectPlayback();
+    connectPlayback = undefined;
+  }
   return c;
 }
 
@@ -128,8 +145,12 @@ function ensure(): AudioContext | null {
 let gestureSeen = false;
 export function unlockAudio() {
   gestureSeen = true;
+  if (!prefs.on) return;
   const c = ensure();
-  if (c && c.state === 'suspended') void c.resume();
+  if (c?.state === 'suspended' && !resuming) {
+    const clear = () => { resuming = undefined; };
+    resuming = c.resume().then(clear, clear);
+  }
 }
 
 // ───────── 合成基元 ─────────
@@ -139,7 +160,9 @@ interface Out { node: AudioNode; t: number }
 /** 单次声音的输出总线：声像 + 干湿比 */
 function bus(pan: number, send: number, gain = 1): Out | null {
   const c = ensure();
-  if (!c || !dry || !wet || c.state !== 'running') return null;
+  // Audio time is frozen during resume; sources queued by this first click
+  // begin as soon as the device is ready, including on touch and keyboard.
+  if (!c || !dry || !wet || (c.state !== 'running' && !resuming)) return null;
   const g = c.createGain();
   g.gain.value = gain;
   const p = c.createStereoPanner();
@@ -526,6 +549,9 @@ export function cardSfx(kind: CardKind): SfxName {
 
 /** 全局按钮点击声与首次手势解锁。手牌与座位目标另有专门音效，这里跳过。 */
 export function installUiSounds() {
+  const warm = () => { if (prefs.on) prepareAudio(); };
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 400 });
+  else window.setTimeout(warm, 0);
   const unlock = () => unlockAudio();
   window.addEventListener('pointerdown', unlock, { capture: true });
   window.addEventListener('keydown', unlock, { capture: true });

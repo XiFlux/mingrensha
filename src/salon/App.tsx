@@ -2,7 +2,6 @@ import { PlayerScreen } from '../ui/PlayerScreen';
 import { InitialSetup } from '../ui/InitialSetup';
 import { GameDisplay } from '../ui/GameDisplay';
 import { refreshCatalog } from '../content/catalog';
-const ClassicRoom = lazy(()=>import('../ui/OnlineScreen').then(m=>({default:m.OnlineScreen})));
 import { IdentityEightPick } from './ui/IdentityEightPick';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { setMusicScene } from './audio/music';
@@ -18,6 +17,7 @@ import type { FormalMode, PracticeRole } from './game/modes';
 import { DU_DEMO_CONFIG, ZHANG_DEMO_CONFIG, HUANG_DEMO_CONFIG, SHULU_DEMO_CONFIG, TOKUGAWA_DEMO_CONFIG, XUJIAYIN_DEMO_CONFIG, CAI_DEMO_CONFIG, KATSURAGI_DEMO_CONFIG } from './game/revisionDemos';
 
 // 对局界面含 three.js 场景，体积最大：按需加载，主菜单与图鉴不必等它下载
+const ClassicRoom = lazy(()=>import('../ui/OnlineScreen').then(m=>({default:m.OnlineScreen})));
 const GameScreen = lazy(() => import('./ui/GameScreen').then((m) => ({ default: m.GameScreen })));
 
 function usePrefersReduced() {

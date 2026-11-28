@@ -73,7 +73,12 @@ function OnlineScreenBody({ initialCode, reduced, onBack }: {
             }
         } });
     }, [activeCode, session?.user.id, view?.status === 'closed', view?.self === -1]);
-    useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+    const legacyClock = view?.self !== undefined && view.self >= 0 && !view.salon && view.status !== 'finished';
+    useEffect(() => {
+        if (!legacyClock) return;
+        const timer = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(timer);
+    }, [legacyClock]);
     useEffect(() => { const focus = () => { readSession().then(s => { setSession(s); if (!s) {
         setConnected(false);
         setMessage('登录已失效，请重新登录。');

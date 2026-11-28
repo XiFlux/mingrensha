@@ -1370,7 +1370,7 @@
 .hand-card.unusable { opacity: 0.55; }
 .hand-card.unusable .card-face { filter: saturate(0.4); }
 /* 响应：可打出的牌上移 12px 并加金边 */
-.dock.responding .hand-card.usable { translate: 0 -12px; }
+.dock.responding .hand-card.usable { translate: var(--hand-x, 0px) -12px; }
 .dock.responding .hand-card.usable .card-face { box-shadow: 0 0 0 2px #e2c47e, 0 0 14px rgba(226, 196, 126, 0.55), 0 8px 16px rgba(0, 0, 0, 0.5); }
 /* 可选目标：3px 黄铜外发光，1.2s 呼吸；不可选目标压暗到 50% */
 .seat.is-targetable .seat-frame { box-shadow: 0 0 0 1px rgba(10, 6, 4, 0.9), 0 0 0 3px #b59860, 0 0 18px rgba(181, 152, 96, 0.65); }

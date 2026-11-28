@@ -1,7 +1,7 @@
 import { Html } from '@react-three/drei';
 import { WindowRain } from '../ui/WindowRain';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Canvas, invalidate, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { Card, SeatPos, TableCard } from '../game/types';
 import { InkBoil } from './InkBoil';
@@ -30,19 +30,35 @@ const SEAT_ANCHOR: Record<SeatPos, [number, number, number]> = {
 
 const BACK = { tex: null as THREE.Texture | null };
 
+// A box has six separate draw groups. The four thin paper edges share a
+// finish, so keep their triangles together while preserving both face UVs.
+const cardGeometry = new THREE.BoxGeometry(CARD_W, CARD_T, CARD_H);
+const indices = cardGeometry.getIndex()!;
+const reordered = [0, 1, 4, 5, 2, 3].flatMap(face => {
+  const { start, count } = cardGeometry.groups[face];
+  return Array.from(indices.array.slice(start, start + count));
+});
+cardGeometry.setIndex(reordered);
+cardGeometry.clearGroups();
+cardGeometry.addGroup(0, 24, 0);
+cardGeometry.addGroup(24, 6, 1);
+cardGeometry.addGroup(30, 6, 2);
+
+function CardMaterials({ texture }: { texture: THREE.Texture | null }) {
+  const back = useMemo(() => (BACK.tex ??= cardBackTexture(() => invalidate())), []);
+  return <>
+    <meshStandardMaterial attach="material-0" color="#d8ccb4" />
+    <meshStandardMaterial attach="material-1" map={texture ?? back} roughness={0.72} />
+    <meshStandardMaterial attach="material-2" map={back} roughness={0.72} />
+  </>;
+}
+
 function CardMesh({ texture }: { texture: THREE.Texture | null }) {
-  const back = useMemo(() => (BACK.tex ??= cardBackTexture()), []);
-  return (
-    <mesh castShadow receiveShadow>
-      <boxGeometry args={[CARD_W, CARD_T, CARD_H]} />
-      <meshStandardMaterial attach="material-0" color="#d8ccb4" />
-      <meshStandardMaterial attach="material-1" color="#d8ccb4" />
-      <meshStandardMaterial attach="material-2" map={texture ?? back} roughness={0.72} />
-      <meshStandardMaterial attach="material-3" map={back} roughness={0.72} />
-      <meshStandardMaterial attach="material-4" color="#d8ccb4" />
-      <meshStandardMaterial attach="material-5" color="#d8ccb4" />
-    </mesh>
-  );
+  // Keep the flying card on the same GPU program as the already-visible deck,
+  // including its shadow pass. The parent group supplies its animated transform.
+  return <instancedMesh args={[cardGeometry, undefined, 1]} castShadow receiveShadow>
+    <CardMaterials texture={texture}/>
+  </instancedMesh>;
 }
 
 /** 公共区排布：最新 4 张平铺；更早的牌缩到 70% 叠在左侧 */
@@ -70,6 +86,8 @@ function FlyingCard({ tc, index, total, seat, reduced, duration, label, showLabe
   const buildingStart = useRef<THREE.Vector3 | null>(null);
   const projector = useMemo(() => ({ray:new THREE.Raycaster(),plane:new THREE.Plane(new THREE.Vector3(0,1,0),-1.2)}),[]);
   const fallbackStart = SEAT_ANCHOR[seat];
+  const wake = useThree(state => state.invalidate);
+  useLayoutEffect(() => wake(), [wake, index, total, reduced, duration, tc.note]);
 
   useEffect(() => {
     let alive = true;
@@ -85,7 +103,7 @@ function FlyingCard({ tc, index, total, seat, reduced, duration, label, showLabe
     const now = state.clock.elapsedTime * 1000;
     if (born.current === null) born.current = now;
     // 楼使用仍是一张真实三维牌，从实际可见楼牌或楼标记的屏幕位置起飞。
-    if(tc.fromZone==='building'&&!buildingStart.current){
+    if(tc.fromZone==='building'&&!buildingStart.current&&!landed){
       const chip=document.querySelector(`[data-pid="${tc.from}"] .building-chip`);
       const rect=chip?.getBoundingClientRect();
       const origin=(tc.from===0?transferAnchorSnapshots.get(`card:${tc.card.id}`):undefined)??transferAnchorSnapshots.get(`${tc.from}:building`)??(rect?{x:rect.left+rect.width/2,y:rect.top+rect.height/2}:undefined);
@@ -111,7 +129,15 @@ function FlyingCard({ tc, index, total, seat, reduced, duration, label, showLabe
       g.position.z += (tz - g.position.z) * 0.25;
       g.rotation.y += (rot - g.rotation.y) * 0.25;
       g.rotation.x = 0;
+      if (Math.max(Math.abs(tx - g.position.x), Math.abs(ty - g.position.y), Math.abs(tz - g.position.z), Math.abs(sc - g.scale.x), Math.abs(rot - g.rotation.y)) > .001) {
+        state.invalidate();
+      } else {
+        g.position.set(tx, ty, tz);
+        g.rotation.y = rot;
+        g.scale.setScalar(sc);
+      }
     } else {
+      state.invalidate();
       g.position.set(start[0] + (tx - start[0]) * e, start[1] + (ty - start[1]) * e + arc, start[2] + (tz - start[2]) * e);
       g.rotation.y = rot + (1 - e) * 0.6;
       g.rotation.x = (1 - e) * -0.5;
@@ -140,15 +166,33 @@ function FlyingCard({ tc, index, total, seat, reduced, duration, label, showLabe
   );
 }
 
+const MAX_LAYERS = 24;
+function layerOffset(i: number): [number, number, number] {
+  return [((i * 7) % 3) * .006, i * CARD_T * 1.05, ((i * 5) % 3) * .006];
+}
+
+// All face-down sheets in a pile use one instanced mesh. The top discard
+// stays separate so its visible face can change without rebuilding the stack.
+function StackedBacks({ count }: { count: number }) {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const stack = mesh.current!;
+    const matrix = new THREE.Matrix4();
+    for (let i = 0; i < MAX_LAYERS; i++) {
+      stack.setMatrixAt(i, matrix.makeTranslation(...layerOffset(i)));
+    }
+    stack.instanceMatrix.needsUpdate = true;
+  }, []);
+  return <instancedMesh ref={mesh} args={[cardGeometry, undefined, MAX_LAYERS]} count={count}
+    frustumCulled={false} castShadow receiveShadow><CardMaterials texture={null}/></instancedMesh>;
+}
+
 function Pile({ position, count, label, faceTex, rot = 0.08, scale = 1, boiling = false }: { boiling?: boolean; position: [number, number, number]; count: number; label: string; faceTex?: THREE.Texture | null; rot?: number; scale?: number }) {
-  const layers = Math.min(24, Math.ceil(count / 2));
+  const layers = Math.min(MAX_LAYERS, Math.ceil(count / 2));
   return (
     <group name={label==='牌堆'?'draw-stack':'discard-stack'} position={position} rotation-y={rot} scale={scale}>
-      {Array.from({ length: layers }, (_, i) => (
-        <group key={i} position={[((i * 7) % 3) * 0.006, i * CARD_T * 1.05, ((i * 5) % 3) * 0.006]}>
-          <CardMesh texture={i === layers - 1 ? faceTex ?? null : null} />
-        </group>
-      ))}
+      {layers > 0 && <StackedBacks count={faceTex ? layers - 1 : layers}/>}
+      {layers > 0 && faceTex && <group position={layerOffset(layers - 1)}><CardMesh texture={faceTex}/></group>}
       <Html position={[CARD_W / 2 + 0.54, 0.05, 0]} center zIndexRange={[5, 0]} className="pile-label">
         <span data-pile={label === '牌堆' ? 'deck' : 'discard'} data-boiling={boiling||undefined}>
           {label} {count}
@@ -221,7 +265,7 @@ function Floor() {
 export { screenAnchors } from './transferAnchors';
 
 function stackHeight(count: number) {
-  return Math.max(0, Math.min(24, Math.ceil(count / 2)) - 1) * CARD_T * 1.05 + CARD_T / 2;
+  return Math.max(0, Math.min(MAX_LAYERS, Math.ceil(count / 2)) - 1) * CARD_T * 1.05 + CARD_T / 2;
 }
 
 // Keep a strip of exposed felt between the *edges* of the two full-height stacks.
@@ -297,6 +341,7 @@ function PathCard({ fx, onDone }: { fx: FxCard; onDone: (id: string) => void }) 
       g.visible = false;
       return;
     }
+    state.invalidate();
     let i = 0;
     while (i < path.length - 2 && t >= path[i + 1].t) i++;
     const a = path[i];
@@ -396,8 +441,8 @@ function DiscardFxLayer({ table, discardFx, seats, names, reduced, landing }: { 
 
 /** 依据画面宽高比调整镜头，保证桌面在不同分辨率下完整 */
 function CameraRig() {
-  const { camera, size } = useThree();
-  useEffect(() => {
+  const { camera, size, invalidate } = useThree();
+  useLayoutEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
     const aspect = size.width / size.height;
     // 俯视约 46°
@@ -407,7 +452,9 @@ function CameraRig() {
     cam.fov = aspect < 1.7 ? 40 : 38;
     cam.lookAt(0, -0.2, 0.5);
     cam.updateProjectionMatrix();
-  }, [camera, size]);
+    cam.updateMatrixWorld();
+    invalidate();
+  }, [camera, size, invalidate]);
   return null;
 }
 
@@ -457,16 +504,29 @@ function TurnGlow({ seat, reduced }: { seat: SeatPos | null; reduced: boolean })
     return t;
   }, []);
   const target = seat ? SEAT_FRONT[seat] : null;
-  useFrame((_, dt) => {
+  const wake = useThree(state => state.invalidate);
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    if (target && ref.current && !placed.current) ref.current.position.set(target[0], .002, target[2]);
+    placed.current = !!target;
+    wake();
+  }, [target, wake, reduced]);
+  useFrame((state, dt) => {
     const m = ref.current;
     if (!m || !target) return;
-    const k = reduced ? 1 : Math.min(1, dt * 14);
+    const dx = target[0] - m.position.x, dz = target[2] - m.position.z;
+    if (reduced || Math.abs(dx) + Math.abs(dz) < .001) {
+      m.position.set(target[0], .002, target[2]);
+      return;
+    }
+    const k = Math.min(1, Math.min(.05, dt) * 14);
+    state.invalidate();
     m.position.x += (target[0] - m.position.x) * k;
     m.position.z += (target[2] - m.position.z) * k;
   });
   if (!target) return null;
   return (
-    <mesh ref={ref} rotation-x={-Math.PI / 2} position={[target[0], 0.002, target[2]]}>
+    <mesh ref={ref} rotation-x={-Math.PI / 2} position-y={.002}>
       <planeGeometry args={[2.8, 2.0]} />
       <meshBasicMaterial map={tex} transparent opacity={0.18} depthWrite={false} toneMapped={false} />
     </mesh>
@@ -495,6 +555,7 @@ function BoardObjects(props: TableSceneProps) {
   return (
     <Canvas
       className="scene"
+      frameloop="demand"
       shadows
       dpr={[1, 1.5]}
       gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}

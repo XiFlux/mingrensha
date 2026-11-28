@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {createGame,reducer as raw,handLimit,handLimitBreakdown,discardNeed,realHand,attackRange,cardCount,cardUsability,legalTargets,inkHidden,inkRevealInfo,ordinaryInkOptions,aiDecide,takeView,playableCards,cardSource,buildingThreshold,choujianRecoverableDebt,type Action} from '../../src/salon/game/reducer';
+import {aiWantsSave, observeAiCard} from '../../src/salon/game/aiRelations';
 import {buildDeck} from '../../src/salon/game/cards';
 import {physicalZones} from './mixed-sim-policy';
 import {transferPresentation} from '../../src/salon/game/cardMoves';
@@ -101,7 +102,12 @@ test('V3-21 普通弃墨手牌未救回先死亡，不能再支付结束楼或�
  let s=fx(['xujiayin','du','zhang','shinji','ruan']);s.players.forEach(p=>p.choujianDebt=1);s.players[0].hp=1;put(s,0,'sha','hand',true);floors(s,6);s.players[0].choujianParticipants=[0,2];s=end(s);if(s.phase==='dying')s=step(s,{type:'DYING_PASS'});s=settle(s);assert.equal(s.players[0].alive,false);assert.notEqual(s.phase,'over');assert.equal(s.players[0].buildings?.length,0);assert.ok(s.players.every(p=>!(p.choujianDebt??0)&&!(p.permanentHandLimitBonus??0)));assert.equal(s.log.filter(l=>l.text.includes('结束阶段【筹建】')).length,0);assert.equal(s.turnEnd,null);
 });
 test('V3-22 AI弃墨楼空牌堆救回并发奖，支付楼洗回不残留墨属性；剩余楼仍保留墨',()=>{
- let s=fx(['xujiayin','du','zhang','shinji','ruan']);s.players[0].hp=5;s.players[0].maxHp=5;const cards=floors(s,6,true);put(s,1,'tao','hand');s.players[2].hand.push(...s.deck);s.deck=[];s.players[0].choujianParticipants=[0,1,2,3,4];s.players.forEach(p=>p.isHuman=false);s=step(s,{type:'END_TURN'});s=settle(s);assert.equal(s.players[0].alive,true);assert.ok(s.players[0].hp>0);assert.equal(s.players[0].buildings?.length,1);assert.equal(s.players[0].buildings?.[0].ink,true);assert.ok(s.players.every(p=>p.hand.every(c=>!c.ink)));assert.ok(s.deck.every(c=>!c.ink));assert.ok(cards.slice(0,5).every(c=>s.players.some(p=>p.hand.some(x=>x.id===c.id))));assert.equal(s.log.filter(l=>l.text.includes('结束阶段【筹建】')).length,1);assert.equal(s.log.filter(l=>l.text.includes('【达奋】')).length,1);
+ let s=fx(['xujiayin','du','zhang','shinji','ruan']);
+ // 司令只知道自己的身份。给一次公开救援记录，让他有理由用桃救回许家印。
+ assert.equal(aiWantsSave(s,1,0),false);
+ s=observeAiCard(s,0,'tao',[1]);
+ assert.equal(aiWantsSave(s,1,0),true);
+ s.players[0].hp=5;s.players[0].maxHp=5;const cards=floors(s,6,true);put(s,1,'tao','hand');s.players[2].hand.push(...s.deck);s.deck=[];s.players[0].choujianParticipants=[0,1,2,3,4];s.players.forEach(p=>p.isHuman=false);s=step(s,{type:'END_TURN'});s=settle(s);assert.equal(s.players[0].alive,true);assert.ok(s.players[0].hp>0);assert.equal(s.players[0].buildings?.length,1);assert.equal(s.players[0].buildings?.[0].ink,true);assert.ok(s.players.every(p=>p.hand.every(c=>!c.ink)));assert.ok(s.deck.every(c=>!c.ink));assert.ok(cards.slice(0,5).every(c=>s.players.some(p=>p.hand.some(x=>x.id===c.id))));assert.equal(s.log.filter(l=>l.text.includes('结束阶段【筹建】')).length,1);assert.equal(s.log.filter(l=>l.text.includes('【达奋】')).length,1);
 });
 test('V3-23 回合结束后资格立即清空，旧楼继续留存；供过但死亡者不领奖',()=>{
  let s=fx();floors(s,4);s.players[0].choujianParticipants=[0,2];s=end(s);assert.deepEqual(s.players[0].choujianParticipants,[]);assert.equal(s.players[0].buildings?.length,4);s=fx();const cards=floors(s,6);s.players[0].choujianParticipants=[0,2];s.players[2].alive=false;s.players[2].hp=0;s=end(s);s=pay(s,cards.slice(0,4).map(c=>c.id));assert.deepEqual(s.skillPrompt?.type==='buildingreward'?s.skillPrompt.queue:[],[0]);s=reward(s);assert.equal(s.players[2].permanentHandLimitBonus,0);assert.equal(s.players[0].permanentHandLimitBonus,2);assert.deepEqual(s.players[0].choujianParticipants,[]);

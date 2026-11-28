@@ -48,10 +48,12 @@ export function InkBoil({ started }: { started: number }) {
     return {x:Math.cos(angle)*radius, z:Math.sin(angle)*radius*1.35, size:.074+(i*7%13)*.012,
       offset:(i*37%149)/240, life:.28+(i*31%107)/360, height:.26+(i*17%13)*.033};
   }), []);
-  useFrame(() => {
+  useFrame((state) => {
     if (!bubbles.current || !pool.current || !ripples.current || !root.current) return;
     const t = Math.min(1, Math.max(0, (performance.now()-started)/INK_MS));
     root.current.visible = t < 1;
+    if (t >= 1) return;
+    state.invalidate();
     const envelope = Math.min(1,t/.13,(1-t)/.19);
     pool.current.scale.set(.55*envelope,.048*envelope,.77*envelope);
     drops.forEach((d,i) => {

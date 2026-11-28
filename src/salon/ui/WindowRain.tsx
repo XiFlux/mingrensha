@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, type CSSProperties } from 'react';
+import { memo, useEffect, useRef, type CSSProperties } from 'react';
 import './window-rain.css';
 
 type Scene = 'hall' | 'table' | 'study';
@@ -28,31 +28,57 @@ const WINDOWS = {
   ], runs: 14, showers: 23 },
 } as const;
 
-function makeDrops(scene: Scene) {
+// Each silhouette is rasterized once. Only the HTML sprite's transform and
+// opacity animate; animating SVG geometry here would lay out the window every frame.
+function svgImage(viewBox: string, drawing: string) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}" preserveAspectRatio="none">${drawing}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+function dropImage(runner: boolean, warm: boolean) {
+  const drawing = runner
+    ? `<path d="M.7-22Q-1-13 .2-9T0-.8" stroke="${warm ? '#ffd39b' : '#c0d8e3'}" stroke-opacity=".43" stroke-width=".95" fill="none"/><path d="M0-5C.4-3 2.2-1.2 2.2.5 2.2 3-1.7 3.2-1.8.6-1.8-.9-.5-3 0-5Z" fill="#1f3545" fill-opacity=".52"/><ellipse cx="-.52" cy=".1" rx=".94" ry="1.6" fill="${warm ? '#ffe6b9' : '#e4f3fa'}"/>`
+    : `<path d="m0 0 2.2-14" stroke="${warm ? '#efcca5' : '#d6e9ff'}" stroke-width="1.02" stroke-linecap="round"/>`;
+  return svgImage('-3 -23 7 27', drawing);
+}
+
+function makeRain(scene: Scene) {
   const glass = WINDOWS[scene];
+  const style: CSSProperties = {
+    left: `${glass.x / 1672 * 100}%`, width: `${glass.width / 1672 * 100}%`,
+    height: `${glass.height / 941 * 100}%`,
+    maskImage: svgImage(`0 0 ${glass.width} ${glass.height}`, `<path d="${glass.panes.join(' ')}"/>`),
+  };
   let seed = glass.x;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  return Array.from({length: glass.runs + glass.showers}, (_, i) => {
+  const drops = Array.from({length: glass.runs + glass.showers}, (_, i) => {
     const runner = i < glass.runs;
     const travel = runner ? 55 + random() * 95 : 105 + random() * 120;
     const seconds = runner ? 2.3 + random() * 2.7 : .58 + random() * .51;
     const x = 32 + random() * (glass.width - 32);
     const y = random() * (glass.height + travel * .8) - travel * .8;
     const size = runner ? .75 + random() * .5 : .65 + random() * .52;
-    return { runner, x, y, size, warm: random() < .2,
-      style: { '--wet-dx': (runner ? random() * 3 - 1.5 : -(6 + random() * 10)) + 'px',
-        '--wet-dy': travel + 'px', animationDuration: seconds + 's',
-        animationDelay: -(random() * seconds) + 's' } as CSSProperties };
+    const warm = random() < .2;
+    const dx = runner ? random() * 3 - 1.5 : -(6 + random() * 10);
+    const width = size * 7, height = size * 27;
+    return { runner, style: {
+      left: `${(x - size * 3) / glass.width * 100}%`, top: `${(y - size * 23) / glass.height * 100}%`,
+      width: `${width / glass.width * 100}%`, height: `${height / glass.height * 100}%`,
+      backgroundImage: dropImage(runner, warm),
+      '--wet-dx': `${dx / width * 100}%`, '--wet-dy': `${travel / height * 100}%`,
+      '--wet-x': `${100 / width}%`, '--wet-y': `${100 / height}%`,
+      animationDuration: seconds + 's', animationDelay: -(random() * seconds) + 's',
+    } as CSSProperties };
   });
+  return { style, drops };
 }
-const DROPS = { hall: makeDrops('hall'), table: makeDrops('table'), study: makeDrops('study') };
+const RAIN = { hall: makeRain('hall'), table: makeRain('table'), study: makeRain('study') };
 
 export const WindowRain = memo(function WindowRain({scene, reduced = false}: {scene: Scene; reduced?: boolean}) {
-  const glass = WINDOWS[scene];
-  const clipId = useId();
+  const rain = RAIN[scene];
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (reduced) return;
@@ -63,24 +89,10 @@ export const WindowRain = memo(function WindowRain({scene, reduced = false}: {sc
   }, [reduced]);
   if (reduced) return null;
   return <div className={`window-rain rain-${scene}`} aria-hidden="true" ref={layer}>
-    <svg viewBox="0 0 1672 941" preserveAspectRatio={scene === 'table' ? 'none' : 'xMidYMid slice'} focusable="false">
-      <defs><clipPath id={clipId}><path d={glass.panes.join(' ')} /></clipPath></defs>
-      <g transform={`translate(${glass.x} 0)`}>
-        <g clipPath={`url(#${clipId})`}>
-          {DROPS[scene].map((d, i) =>
-            <g key={i} transform={`translate(${d.x} ${d.y})`}>
-              <g className={d.runner ? 'glass-runner' : 'rain-streak'} style={d.style}>
-                <g transform={`scale(${d.size})`}>
-                  {d.runner ? <>
-                    <path d="M.7-22Q-1-13 .2-9T0-.8" stroke={d.warm ? '#ffd39b' : '#c0d8e3'} strokeOpacity=".43" strokeWidth=".95" fill="none"/>
-                    <path d="M0-5C.4-3 2.2-1.2 2.2.5 2.2 3-1.7 3.2-1.8.6-1.8-.9-.5-3 0-5Z" fill="#1f3545" fillOpacity=".52"/>
-                    <ellipse cx="-.52" cy=".1" rx=".94" ry="1.6" fill={d.warm ? '#ffe6b9' : '#e4f3fa'}/>
-                  </> : <path d="m0 0 2.2-14" stroke={d.warm ? '#efcca5' : '#d6e9ff'} strokeWidth="1.02" strokeLinecap="round"/>}
-                </g>
-              </g>
-            </g>)}
-        </g>
-      </g>
-    </svg>
+    <div className="rain-artboard">
+      <div className="rain-panes" style={rain.style}>
+        {rain.drops.map((d, i) => <i key={i} className={d.runner ? 'glass-runner' : 'rain-streak'} style={d.style} />)}
+      </div>
+    </div>
   </div>;
 });
