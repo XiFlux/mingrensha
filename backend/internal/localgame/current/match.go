@@ -43,6 +43,8 @@ func (m *Match) UnmarshalJSON(b []byte) error {
 	if !ok {
 		return errors.New("缺少对局快照")
 	}
+	// Client-only reconciliation facts never belong to an authoritative match.
+	delField(m.state, "viewerAttackRange")
 	return nil
 }
 func fromWire(x any) V {

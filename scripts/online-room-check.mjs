@@ -130,10 +130,22 @@ try{
   if(sha&&!own.discarding){
    await pages[turn].locator(`[data-card="${sha.id}"]`).click();
    await pages[turn].getByRole('button',{name:`选择目标 ${own.members[victim].nickname}`,exact:true}).click();
+   if(own.engine!=='identity5-basic-v1') await Promise.all(pages.map(page=>page.evaluate(({turn,victim})=>{
+    window.aimSample=null;
+    const selector=`[data-online-fx="aim"][data-source-seat="${turn}"][data-target-seat="${victim}"]`;
+    const capture=()=>{
+     const fx=document.querySelector(selector);
+     if(!fx)return;
+     window.aimSample={x1:Number(fx.dataset.fromX),y1:Number(fx.dataset.fromY),x2:Number(fx.dataset.toX),y2:Number(fx.dataset.toY)};
+     observer.disconnect();
+    };
+    const observer=new MutationObserver(capture);
+    observer.observe(document.body,{subtree:true,childList:true,attributes:true});
+   },{turn,victim})));
    await pages[turn].getByRole('button',{name:'出牌',exact:true}).click();
    if(own.engine!=='identity5-basic-v1')await Promise.all(pages.map(async page=>{
-    const fx=page.locator(`[data-online-fx="aim"][data-source-seat="${turn}"][data-target-seat="${victim}"]`).last();await fx.waitFor({state:'attached'});
-    const endpoints=await fx.evaluate(el=>({x1:Number(el.dataset.fromX),y1:Number(el.dataset.fromY),x2:Number(el.dataset.toX),y2:Number(el.dataset.toY)}));
+    await page.waitForFunction(()=>!!window.aimSample);
+    const endpoints=await page.evaluate(()=>window.aimSample);
     const from=await page.locator(`[data-online-seat="${turn}"] .online-seat`).boundingBox(),to=await page.locator(`[data-online-seat="${victim}"] .online-seat`).boundingBox();
     assert.ok(Math.abs(endpoints.x1-from.x-from.width/2)<2&&Math.abs(endpoints.y1-from.y-from.height/2)<2,'wrong animation source');assert.ok(Math.abs(endpoints.x2-to.x-to.width/2)<2&&Math.abs(endpoints.y2-to.y-to.height/2)<2,'wrong animation destination');
    }));

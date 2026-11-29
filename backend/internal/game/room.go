@@ -133,7 +133,8 @@ type Command struct {
 	Order    []string        `json:"order,omitempty"`
 	Number   int             `json:"number,omitempty"`
 
-	Selection *current.LocalSelection `json:"selection,omitempty"`
+	Selection         *current.LocalSelection    `json:"selection,omitempty"`
+	DecisionSelection *current.DecisionSelection `json:"decisionSelection,omitempty"`
 }
 
 // PublicMember deliberately has no internal account ID or other players' cards.
@@ -207,7 +208,10 @@ type View struct {
 	Combat       *CombatView                      `json:"combat,omitempty"`
 	SkillActions []SkillAction                    `json:"skillActions,omitempty"`
 
-	LocalSelection bool `json:"localSelection,omitempty"`
+	LocalSelection  bool                  `json:"localSelection,omitempty"`
+	Prediction      *PredictionCapability `json:"prediction,omitempty"`
+	PredictionFacts *PredictionFacts      `json:"predictionFacts,omitempty"`
+	Receipt         *CommandReceipt       `json:"receipt,omitempty"`
 }
 
 func RandomID() string {
@@ -339,6 +343,10 @@ func (r *Room) View(user string, now time.Time) View {
 		v.Salon = r.Salon.PlayerView(self)
 		v.LocalSelection = r.Engine == SalonEngine && r.Status == "playing" && now.UnixMilli() < r.Deadline && r.Salon.CanSelectLocally(self)
 		v.SalonClock = r.salonClock()
+		v.Prediction = r.predictionCapability(self, now)
+		if v.Prediction != nil && v.Prediction.Equipment {
+			v.PredictionFacts = &PredictionFacts{AttackRange: r.Salon.AttackRange(self)}
+		}
 		owner := r.Salon.Owner()
 		if owner >= 0 {
 			v.SalonActor = &owner
@@ -348,7 +356,7 @@ func (r *Room) View(user string, now time.Time) View {
 	return v
 }
 func (r *Room) Apply(actor int, c Command, now time.Time) error {
-	if c.Selection != nil && (c.Kind != "action" || r.Engine != SalonEngine || r.Status != "playing") {
+	if (c.Selection != nil || c.DecisionSelection != nil) && (c.Kind != "action" || r.Engine != SalonEngine || r.Status != "playing" || c.Selection != nil && c.DecisionSelection != nil) {
 		return invalid("当前指令不能携带本地选牌")
 	}
 	r.normalizeRescue()
@@ -439,7 +447,17 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 		if now.UnixMilli() >= r.Deadline {
 			return invalid("操作时限已到")
 		}
-		if err := r.Salon.ActWithSelection(actor, c.Action, c.Selection); err != nil {
+		var err error
+		if draft := c.DecisionSelection; draft != nil {
+			cap := r.predictionCapability(actor, now)
+			if cap == nil || cap.Draft == "" || draft.WindowID != cap.WindowID {
+				return invalid("决策窗口已变更，请重新选择")
+			}
+			err = r.Salon.ActWithDecision(actor, c.Action, draft)
+		} else {
+			err = r.Salon.ActWithSelection(actor, c.Action, c.Selection)
+		}
+		if err != nil {
 			return invalid(err.Error())
 		}
 		r.syncSalon(now)

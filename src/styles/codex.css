@@ -1,4 +1,5 @@
 /* 图鉴独立材质与字阶；不覆盖战斗和选将的体力样式。 */
+.codex-screen .fullscreen-button { min-height: 44px; }
 .codex-screen {
   --codex-ink: #253c30;
   --codex-body-ink: #3e372c;

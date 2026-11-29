@@ -60,6 +60,9 @@ export type RoomView = {
     salon?:import('../src/salon/game/types').GameState;
     salonActor?:number;
     localSelection?:boolean;
+    prediction?:{revision:string;schema:1;catalogId:string;equipment:boolean;draft?:'respond'|'wuxie'|'discard';windowId?:number};
+    predictionFacts?:{attackRange:number};
+    receipt?:{matchId:string;commandId:string;appliedVersion:number};
     salonClock?:import('../src/salon/online/DecisionClock').DecisionClockData;
     mode?: RoomMode;
     capacity?: number;
@@ -112,6 +115,7 @@ export type RoomCommand = {
     vote?: boolean;
     action?:import('../src/salon/game/reducer').Action;
     selection?:{cardId:string; targets:number[]};
+    decisionSelection?:{windowId:number;cardIds:string[]};
     charId?: string;
     cardId?: string;
     target?: number;

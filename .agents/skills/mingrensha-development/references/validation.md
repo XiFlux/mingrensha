@@ -41,13 +41,15 @@ Go 正式规则及账号房可在 `backend/` 中执行 `go test ./internal/local
 先运行 `npm run dev`。本地引擎浏览器检查使用 Playwright 与 Edge（`msedge`），默认访问回环地址 5180，支持 `LOCAL_BROWSER_URL`；没有浏览器环境时报告未执行。
 
 - `npm run check:local-effects` 验证旧受伤、光束、日志不随选择重播，并验证新伤害仍正常出现。
-- `npm run check:online-play-feedback` 在构建后验证普通联机出牌的浏览器反馈、延迟确认、服务端拒绝和旧服兼容。后端命令验证另由 Go 测试覆盖。
+- `npm run check:online-play-feedback` 在构建后验证联机出牌反馈、延迟确认、服务端拒绝和旧服兼容。单独运行 `npm run check:online-play-feedback -- clock clock-mobile clock-pass` 可检查无懈、反无懈和放弃响应的结算、响应读条，以及房间推送先于 HTTP 回执时的连续操作。后端命令验证另由 Go 测试覆盖。
+- 预测协议改动还需运行 `prediction-respond`、`prediction-discard`、`equipment-calibration`、`unknown-revision` 和 `clock-prediction` 场景。核对草稿点选的命令数、同一提交版本的权威数值、旧回执和拒绝后的选择恢复。另将 `ONLINE_UI_URL` 指向使用独立 PostgreSQL 的本机测试站，运行 `npm run check:online-prediction-room` 验证三种模式的真实命令、重连及本席回执。
+- 历史客户端专项从开发测试页 `/scripts/fixtures/legacy.html` 加载 `src/main.tsx`。正式界面从网站根路径加载。对照测试时保留两个入口各自的角色池、按钮和规则；运行依赖 Go 规则的 Node 检查前先构建本次 Wasm。
 - `npm run check:card-zone-ui`、`npm run check:modes-ui` 等用于各自界面需求，执行前读取脚本确认环境。
 - 五人正式账号房从 `?view=online` 创建，覆盖五名玩家准备、确认选角、处理私密决策、断线刷新与历史角色包选项。配置专用数据库后，`go test ./internal/online -run TestSalonRoomRestartDuringMulligan` 验证刷牌决策跨服务重启和重复命令回执。
 - 从大厅分别进入 2v2 和斗地主，使用不同账号验证六位房号邀请、准备、有序选角和本人手牌；在选角或刷牌时重启 Go，确认席位、倒计时、已用次数和重复指令回执。通过短暂返回 502 的同源代理复测，无需刷新即可接回 SSE 并继续操作。
 - `npm run check:online` 需要独立测试 API、数据库及 `ONLINE_UI_URL`，会注册五名测试玩家，从新版大厅的「账号房间」进入，显式选择后台角色包，验证历史账号房的出牌、私有视图与重连。新版正式账号房需另测默认规则、选角和刷牌。
 - `npm run check:online-close` 在独立回环测试站点（`ONLINE_UI_URL`）注册五个测试账号，验证三种模式的最后一人离席、关房推送、丢失回执后重试，以及再次建房和加入。
-- `npm run check:online-skills` 需要独立五人检查产生的 `ONLINE_SKILLS_PROFILE`；其中含测试账号资料，不能提交或展示凭据。
+- `npm run check:online-skills` 使用 `ONLINE_UI_URL` 指向隔离的本机测试站，自行注册临时账号并创建五人角色包房。兼容旧的 `ONLINE_SKILLS_PROFILE` 时只取其中的回环站点地址。
 - 后台浏览器检查的参数见 `backend/README.md` 和对应脚本，不猜测默认管理员或读取生产凭据。
 
 报告中区分自动检查、手动验证、模拟视口和真实设备；本地模拟不能证明真人平衡或 Linux 服务器部署成功。

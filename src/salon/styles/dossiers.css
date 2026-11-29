@@ -109,7 +109,7 @@
 .sheet-music input { grid-column: 1 / -1; }
 .sheet-volume :disabled { opacity: .45; cursor: default; }
 .settings-sheet .pop-actions { margin: 10px 0 2px; display: grid; grid-template-columns: 1fr 1fr; }
-.settings-sheet .pop-actions .btn { min-height: 36px; font-size: 13px; }
+.settings-sheet .pop-actions .btn { min-height: 36px; font-size: 13px; white-space: nowrap; }
 .role-guess-menu, .log-panel {
   background-color: #1e2724; border-color: #9f835a;
 }

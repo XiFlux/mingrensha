@@ -24,6 +24,7 @@ var stateQueryNames = []string{
 	"bangzhuTargets", "huangBangzhuUsability", "huangPairSelectable", "shuluTargets",
 	"fudiTargets", "zhijianUsability", "zhijianTargets", "chujianFroms", "chujianTargets",
 	"chujianUsability", "wangweiBlocked", "decisionOwner", "timedDecision",
+	"previewDiscard", "previewEquipment", "canDraftResponse",
 }
 
 // StateQueries is owned by one synchronous Wasm bridge. Keep only its most recent

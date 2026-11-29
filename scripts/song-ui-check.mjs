@@ -16,7 +16,7 @@ const check=d=>{assert.deepEqual(d.outside,[]);assert.deepEqual(d.small,[]);asse
 try{
   for(const [width,height] of [[1920,1080],[1366,768],[1280,720],[1068,871]]){
     const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'}); const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.goto('http://localhost:5180/?mode=song');
+    await page.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=song');
     await page.locator('.hand-card').first().waitFor();await page.evaluate(()=>document.fonts.ready); await page.waitForTimeout(600);
     assert.equal(await page.locator('.slot-self .health-rail').getAttribute('aria-label'),'体力 2/3');
     assert.equal(await page.locator('.slot-self .hp-sun-slot.full').count(),2);assert.equal(await page.locator('.slot-self .hp-sun-slot.empty').count(),1);
@@ -71,7 +71,7 @@ try{
     assert.equal(await page.locator('.slot-self .hand-chip b').innerText(),'4');
 
     // 非宋美龄视角：本人被要求置底时，自选手牌或装备并可清除、改选。
-    await page.goto('http://localhost:5180/?mode=song&seat=other&equipdemo=1');
+    await page.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=song&seat=other&equipdemo=1');
     await page.getByRole('button',{name:'结束回合',exact:true}).waitFor();
     await page.getByRole('button',{name:'结束回合',exact:true}).click();
     if(await page.getByRole('button',{name:'确认弃牌',exact:true}).isVisible()){
@@ -92,12 +92,26 @@ try{
     const handBefore=await page.locator('.hand-card').count();
     await page.getByRole('button',{name:'确认置底',exact:true}).click();
     assert.equal(await page.locator('.song-skill-panel').count(),0);assert.equal(await page.locator('.hand-card').count(),handBefore);
-    await page.goto('http://localhost:5180/?mode=codex');
+    await page.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=codex');
     await page.getByRole('button',{name:'查看宋美龄',exact:true}).click();
     assert.equal(await page.locator('.codex-skill').count(),3);assert.equal(await page.locator('.codex-health-row').getAttribute('aria-label'),'起始体力2，体力上限3');
     await page.screenshot({path:`${out}/${width}x${height}-6-codex.png`});
     assert.deepEqual(errors,[]);report.push({width,height,errors,checks:'2/3 health; eight opening cards; five-card batch; single-recipient batch needs no reorder; multiple recipients support reorder; distributed order matches; 13 cards then four-card limit; other player equipment selection; codex'});
     await page.close();
   }
+  const salon=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'});
+  const salonErrors=[];salon.on('pageerror',error=>salonErrors.push(error.message));
+  await salon.goto('http://localhost:5180/?mode=song');
+  const wanzun=salon.getByRole('button',{name:'挽尊',exact:true});
+  await wanzun.click();
+  assert.equal(await salon.locator('.invitation-count').innerText(),'已署名 0 / 2');
+  const submit=salon.getByRole('button',{name:'挽尊 · 发动',exact:true});
+  assert.ok(await submit.isDisabled());
+  await salon.getByRole('region',{name:'挽尊请柬'}).getByRole('button').first().click();
+  assert.equal(await salon.locator('.invitation-count').innerText(),'已署名 1 / 2');
+  assert.ok(await submit.isEnabled());
+  await salon.getByRole('button',{name:'取消',exact:true}).click();
+  await wanzun.waitFor();assert.ok(await wanzun.isEnabled());assert.deepEqual(salonErrors,[]);
+  report.push({checks:'salon: select and cancel an eligible Wanzun recipient'});
   writeFileSync(`${out}/report.json`,JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }finally{await browser.close();}

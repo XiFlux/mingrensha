@@ -41,6 +41,10 @@
 
 当本席视图返回 `localSelection: true` 时，玩家可以在浏览器内选牌和依次选目标。提交出牌或其他后续动作时，同一条 `kind="action"` 指令可带 `selection: {cardId, targets}`，无目标时传空数组。服务端在同一版本和决策窗口内验证牌的归属，逐个验证目标，再执行最终动作。全部通过后只增加一个房间版本，失败时整条指令作废。未收到该字段、已有服务端选牌或处于特殊决策窗口时沿用原有逐步指令。客户端仅预播操作反馈，牌的消耗、伤害和技能结算均以服务端视图为准。
 
+v0.1.5.16 起，`salon-v4` 席位视图可以携带 `prediction`。客户端需要识别其 `schema`、`revision` 和 `catalogId`，并在本席当前 `windowId` 内使用指定的 `draft`。普通响应、无懈与弃牌在确认时将 `decisionSelection: {windowId, cardIds}` 和最终动作一起发送。服务端验证每张牌及最终动作后一次提交。未识别的预测版本或未开放的窗口继续使用服务器逐步选牌。
+
+开启装备预览时，客户端可用 Go/Wasm 预估装备槽及攻击范围。服务端在完整状态上独立计算，把本席的范围写入 `predictionFacts.attackRange`。同一条已处理命令的回执为 `receipt: {matchId, commandId, appliedVersion}`，可从本人 HTTP 结果或 SSE 视图取得。客户端根据命令编号和应用版本解除等待，并保留较新的视图。其他席位的视图不含本席回执。
+
 2v2 和斗地主按相应人数入座，房主可在等待时用 `bots` 补足电脑或用 `removeBot` 移除一个。就绪后按模式顺序选角，个人视图只提供本席可选候选。进行中用 `surrender` 和布尔字段 `vote` 表决投降，同阵营存活真人一致同意后结束。主动 `escape` 交由电脑接管；结算后房主可 `rematch`。选角、投票和操作均使用相同的事务回执与 SSE。
 
 五人房的 RoomView.preparation为gathering/choosing（旧进行中快照可为空）。gathering只接受ready切换准备，人数不足五人也可准备，不分配身份、不接受choose/confirm；五人在线且全部准备后分配身份、生成matchId并转入choosing。choosing接受choose选择唯一角色、confirm确认该选择，修改选择会清除本人confirmed；不接受ready。所有玩家在线且confirmed=true后自动发牌，不因单纯选中角色而开局。Member.ready表示等待阶段已准备，confirmed表示选角已确认。重新连接保留分配；选角阶段有人离开/超时会清空旧身份、选角、准备与确认，返回等待室。旧版本等待快照在新程序启动时重置为新流程，进行中快照不改动。

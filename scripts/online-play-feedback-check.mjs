@@ -1,9 +1,10 @@
 // Run after npm run build. All browser traffic is fulfilled locally by Playwright.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { checkDecisionPrediction } from './online-prediction-scenarios.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const origin = 'http://127.0.0.1:44123';
@@ -28,7 +29,10 @@ function installRoom(mode) {
   localStorage.setItem('mrs.sfx', JSON.stringify({on:false,vol:0,musicVol:0,voiceVol:0}));
   function view() {
     if (room) return room;
-    full = native('createGame', {mode:'landlord3',seed:55,chars:['du','huang','daili'],humanSeat:1});
+    const rangeTest=mode==='range-targets';
+    const gameMode=rangeTest?'identity5':'landlord3';
+    const chars=rangeTest?['daili','huang','du','zhang','caiyp']:['du','huang','daili'];
+    full = native('createGame', {mode:gameMode,seed:55,chars,humanSeat:1});
     Object.assign(full, {phase:'play',turn:0,ask:null,skillPrompt:null,mulligan:null});
     const hand = full.players[0].hand;
     if (!hand.some(c => c.kind === 'sha')) {
@@ -36,7 +40,7 @@ function installRoom(mode) {
       if (i === -1) throw Error('Fixture needs an attack');
       hand.push(...full.deck.splice(i,1));
     }
-    if (mode==='sse') {
+    if (mode==='sse'||mode==='equipment-calibration') {
       const zones=[hand,full.deck,...full.players.slice(1).map(p=>p.hand)];
       test.equips=[['tommy','browning','sniper','mauser'],['vest','mirror','moto','car']].map(kinds=>{
         const zone=zones.find(cards=>cards.some(c=>kinds.includes(c.kind)));
@@ -46,16 +50,45 @@ function installRoom(mode) {
         return card.id;
       });
     }
+    if (rangeTest) {
+      const zones=[hand,full.deck,...full.players.slice(1).map(p=>p.hand)];
+      const take=kinds=>{
+        const zone=zones.find(cards=>cards.some(c=>kinds.includes(c.kind)));
+        if(!zone)throw Error('Missing range fixture equipment');
+        return zone.splice(zone.findIndex(c=>kinds.includes(c.kind)),1)[0];
+      };
+      full.players.forEach(p=>{p.skillsDisabled=true;});
+      full.players[0].equips.weapon=take(['sniper','mauser','browning']);
+      const armor=take(['vest','mirror']);
+      hand.push(armor);
+      test.armor=armor.id;
+    }
     const salon = native('playerView',full,0);
     test.card = salon.players[0].hand.find(c => c.kind==='sha' &&
       native('cardUsability',salon,0,c).ok && native('legalTargets',salon,0,c).length)?.id;
     if (!test.card) throw Error('Fixture needs a usable attack and a legal target');
-    room = {code,status:'playing',mode:'landlord3',ruleset:'salon',engine:'salon-v4',matchId:'feedback-test',
+    if(rangeTest){
+      const attack=salon.players[0].hand.find(c=>c.id===test.card);
+      const ranged=native('legalTargets',salon,0,attack);
+      const unequipped=structuredClone(salon);
+      delete unequipped.players[0].equips.weapon;
+      const close=native('legalTargets',unequipped,0,attack);
+      test.near=close.find(id=>ranged.includes(id));
+      test.far=ranged.find(id=>!close.includes(id));
+      if(test.near==null||test.far==null) throw Error('Range fixture needs near and distant legal targets');
+    }
+    room = {code,status:'playing',mode:gameMode,ruleset:'salon',engine:'salon-v4',matchId:'feedback-test',
       self:0,host:0,version:1,turn:0,round:1,phase:salon.phase,salonActor:0,salon,
       members:salon.players.map((p,i)=>({uid:'test'+i,seat:i,nickname:'测试'+i,online:true,alive:true,
         charId:p.charId,ready:true,confirmed:true,hp:p.hp,maxHp:p.maxHp,skills:{},equips:{}})),
-      capacity:3,catalogRevision:1,characters:[],hand:[],cardFaces:{},events:[],table:[],log:[],eventSeq:0,
+      capacity:salon.players.length,catalogRevision:1,characters:[],hand:[],cardFaces:{},events:[],table:[],log:[],eventSeq:0,
       serverTime:Date.now(),deadline:Date.now()+3600000,...(legacy ? {} : {localSelection:true})};
+    if(mode==='equipment-calibration'||rangeTest){
+      room.catalogId='prediction-fixture';
+      room.prediction={schema:1,revision:'salon-prediction-1',catalogId:room.catalogId,equipment:true};
+      room.salonClock={id:room.deadline,actor:0,kind:'play',shared:false,startedAt:room.serverTime,durationMs:3600000};
+      room.predictionFacts={attackRange:native('attackRange',full,0)};
+    }
     return room;
   }
   window.EventSource = class extends EventTarget {
@@ -114,9 +147,148 @@ function installRoom(mode) {
     room={...room,version:room.version+1,serverTime:Date.now(),salon,phase:salon.phase,
       localSelection:!legacy && salon.phase==='play' && !salon.ask && !salon.skillPrompt};
     if (legacy) delete room.localSelection;
+    if(mode==='equipment-calibration'||mode==='range-targets'){
+      room.predictionFacts={attackRange:mode==='range-targets'?1:i===0?native('attackRange',full,0):99};
+      room.receipt={matchId:room.matchId,commandId:cmd.commandId,appliedVersion:room.version};
+    }
     applied.set(cmd.commandId,structuredClone(room));
   };
   test.push = () => stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));
+  if (mode.startsWith('prediction-') || mode==='unknown-revision') {
+    const draft=mode==='unknown-revision'?'discard':mode.slice('prediction-'.length);
+    const windowId=4816, catalogId='prediction-fixture';
+    const publishDecision=()=>{
+      const salon=native('playerView',full,0);
+      const startedAt=Date.now()-1000, durationMs=90000;
+      room={...room,version:room.version+1,phase:salon.phase,salon,salonActor:0,catalogId,localSelection:false,
+        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-1',schema:1,catalogId,equipment:true,draft,windowId},
+        salonClock:{id:windowId,actor:0,kind:draft,shared:false,startedAt,durationMs},
+        serverTime:Date.now(),deadline:startedAt+durationMs};
+      test.push();
+    };
+    test.openDecision=()=>{
+      const me=full.players[0];
+      full.viewerId=0;
+      me.skillsDisabled=true;
+      me.isHuman=true;
+      full.phase=draft;
+      full.selectedCardId=null;
+      full.discardSel=[];
+      if (draft==='respond') {
+        full.turn=2;
+        full.ask={playerId:0,need:'shan',text:'请打出一张闪'};
+        full.pending={type:'sha',source:2,target:0,dmg:1,black:false};
+        while (me.hand.filter(c=>c.kind==='shan').length<2) {
+          const ix=full.deck.findIndex(c=>c.kind==='shan');
+          if(ix<0) throw Error('Missing response fixture');
+          me.hand.push(...full.deck.splice(ix,1));
+        }
+      } else {
+        while (native('discardNeed',full,0)<2) me.hand.push(full.deck.shift());
+        while (native('discardNeed',full,0)>2) full.deck.push(me.hand.pop());
+      }
+      publishDecision();
+      return {cards:me.hand.filter(c=>draft==='discard'||c.kind==='shan').map(c=>c.id),windowId};
+    };
+    test.replaceCard=id=>{
+      const hand=full.players[0].hand, index=hand.findIndex(c=>c.id===id);
+      if (index<0) throw Error('Unknown fixture card');
+      const [old]=hand.splice(index,1,full.deck.shift());
+      full.deck.push(old);
+      publishDecision();
+    };
+    test.acceptDecision=()=>{
+      const cmd=held.at(-1).cmd;
+      const cards=cmd.decisionSelection.cardIds;
+      if(draft==='discard') full.discardSel=[...cards];
+      else full.selectedCardId=cards[0];
+      full=native('reducer',full,cmd.action);
+      const salon=native('playerView',full,0), version=room.version+1;
+      room={...room,salon,salonActor:native('decisionOwner',full),version,phase:salon.phase,
+        prediction:undefined,salonClock:undefined,receipt:{commandId:cmd.commandId,matchId:room.matchId,appliedVersion:version}};
+      applied.set(cmd.commandId,structuredClone(room));
+      test.push();
+      return {action:cmd.action,viewer:salon.viewerId,phase:salon.phase,
+        remaining:cards.filter(id=>salon.players[0].hand.some(card=>card.id===id))};
+    };
+    test.laterView=()=>{
+      room={...room,version:room.version+2,receipt:undefined};
+      test.push();
+    };
+  }
+  if (mode.startsWith('clock')) {
+    let clockKey, starts, deadline;
+    test.clockStep = step => {
+      const give = (pid,kind) => {
+        const index=full.deck.findIndex(c=>c.kind===kind);
+        if (index<0) throw Error('Missing fixture card '+kind);
+        const [card]=full.deck.splice(index,1);
+        full.players[pid].hand.push(card);
+        return card;
+      };
+      const reduce = action => {full=native('reducer',full,action);};
+      if (step === 'open') {
+        full.deck.push(...full.players.flatMap(p=>p.hand));
+        // Give both human seats a legal response regardless of character-specific counters.
+        for (const p of full.players) { p.hand=[]; p.isHuman=true; p.skillsDisabled=true; }
+        const duel=give(0,'juedou');
+        test.myCounter=give(0,'wuxie').id;
+        test.followCard=give(0,'sha').id;
+        give(1,'wuxie');
+        give(1,'sha');
+        reduce({type:'SELECT_CARD',cardId:duel.id});
+        reduce({type:'TOGGLE_TARGET',playerId:1});
+        reduce({type:'PLAY'});
+      } else if (step === 'push-command') {
+        const cmd=held.at(-1).cmd, action=cmd.action;
+        if(cmd.decisionSelection){
+          if(cmd.decisionSelection.windowId!==room.salonClock.id) throw Error('Stale response fixture');
+          full.viewerId=room.self;
+          reduce({type:'SELECT_CARD',cardId:cmd.decisionSelection.cardIds[0]});
+        }
+        if (!native('allowedAction',full,room.self,action)) throw Error('Illegal client action '+action.type);
+        full.viewerId=room.self;
+        reduce(action);
+      } else if (step === 'counter') {
+        const pid=native('decisionOwner',full);
+        full.viewerId=pid;
+        const card=full.players[pid].hand.find(c=>c.kind==='wuxie');
+        if (!card) throw Error('Expected a real counter card');
+        reduce({type:'WUXIE',use:true,cardId:card.id,method:'normal'});
+      } else if (step === 'pass') {
+        full.viewerId=native('decisionOwner',full);
+        reduce({type:'WUXIE',use:false});
+      } else if (step === 'give-up') {
+        full.viewerId=native('decisionOwner',full);
+        reduce({type:'GIVE_UP'});
+      } else if (step !== 'refresh') throw Error('Unknown clock step');
+      for (let i=0;full.phase==='resolving' && i<40;i++) reduce({type:'RESOLVE'});
+      const decision=native('timedDecision',full);
+      if (!decision) throw Error('No clock at '+full.phase+' / '+step);
+      const durationMs=decision.kind==='play'?90000:20000;
+      if (clockKey!==decision.key) {
+        starts=Date.now()-2500;
+        deadline=starts+durationMs;
+        clockKey=decision.key;
+      }
+      const salon=native('playerView',full,room.self);
+      room={...room,version:room.version+1,salon,salonActor:decision.actor,phase:salon.phase,
+        localSelection:decision.kind==='play',serverTime:Date.now(),deadline,
+        salonClock:{id:deadline,actor:decision.actor,kind:decision.kind,shared:decision.shared,startedAt:starts,durationMs}};
+      if(mode==='clock-prediction'){
+        room.catalogId='prediction-fixture';
+        room.prediction={schema:1,revision:'salon-prediction-1',catalogId:room.catalogId,equipment:true,
+          ...(decision.actor===0&&salon.skillPrompt?.type==='wuxie'?{draft:'wuxie',windowId:deadline}:{})};
+        room.receipt=step==='push-command'?{matchId:room.matchId,commandId:held.at(-1).cmd.commandId,appliedVersion:room.version}:undefined;
+      }
+      test.push();
+      if (step==='push-command') {
+        applied.set(held.at(-1).cmd.commandId,structuredClone(room));
+      }
+      return {actor:decision.actor,shared:decision.shared,id:deadline,kind:decision.kind,chain:full.wuxie?.chain,
+        hp:full.players[1].hp,hasCounter:full.players[room.self].hand.some(c=>c.id===test.myCounter)};
+    };
+  }
   test.finish = (outcome,i=held.length-1) => {
     const {cmd,resolve,reject}=held[i];
     if (outcome==='reject') return resolve(response({error:{code:'ROOM_STALE',message:'牌局状态已变化'}},409));
@@ -129,8 +301,8 @@ function installRoom(mode) {
 
 const browser = await chromium.launch({channel:'msedge',headless:true});
 async function check(mode) {
-  const legacy=mode==='legacy', reduced=mode==='reduced';
-  const context=await browser.newContext({viewport:{width:1280,height:800},
+  const legacy=mode==='legacy', reduced=mode==='reduced'||mode==='clock-mobile';
+  const context=await browser.newContext({viewport:mode==='clock-mobile'?{width:844,height:390}:{width:1280,height:800},
     serviceWorkers:'block',reducedMotion:reduced?'reduce':'no-preference'});
   const errors=[];
   try {
@@ -150,6 +322,151 @@ async function check(mode) {
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/?view=online&table=landlord3&room=123456',{waitUntil:'domcontentloaded'});
     await page.locator('.hand-card').first().waitFor({timeout:45000});
+    if(mode==='range-targets'){
+      const {armor,attack,near,far}=await page.evaluate(()=>({armor:roomTest.armor,attack:roomTest.card,near:roomTest.near,far:roomTest.far}));
+      const handCard=id=>page.locator('.hand-card[data-card="'+id+'"]');
+      const target=id=>page.locator('[data-pid="'+id+'"] .seat-target');
+      await handCard(armor).press('Enter');
+      await page.getByRole('button',{name:/^装备【/}).click();
+      await page.getByText(/预计攻击范围/).waitFor();
+      await handCard(attack).press('Enter');
+      await target(far).click();
+      assert.equal(await target(far).getAttribute('aria-pressed'),'true');
+      await page.evaluate(()=>{roomTest.apply();roomTest.push();});
+      await target(far).waitFor({state:'detached'});
+      assert.equal(await handCard(attack).getAttribute('aria-pressed'),'true','Keep the selected attack');
+      await target(near).click();
+      assert.equal(await target(near).getAttribute('aria-pressed'),'true','In-range targets remain selectable');
+      await page.evaluate(()=>roomTest.finish('ack'));
+      await page.getByRole('button',{name:'出牌',exact:true}).click();
+      await page.waitForFunction(()=>roomTest.commands.length===2);
+      assert.deepEqual(await page.evaluate(()=>roomTest.commands[1].selection),{cardId:attack,targets:[near]});
+      assert.deepEqual(errors,[]);
+      console.log('PASS range-targets (corrected range removes only the distant target; card and nearby choices remain usable)');
+      return;
+    }
+    if(mode==='unknown-revision'){
+      const {cards}=await page.evaluate(()=>roomTest.openDecision());
+      await page.getByRole('button',{name:'确认弃牌',exact:true}).waitFor();
+      await page.locator('.hand-card[data-card="'+cards[0]+'"]').press('Enter');
+      await page.waitForFunction(()=>roomTest.commands.length===1);
+      const cmd=await page.evaluate(()=>roomTest.commands[0]);
+      assert.deepEqual(cmd.action,{type:'TOGGLE_DISCARD',cardId:cards[0]});
+      assert.equal(cmd.decisionSelection,undefined);
+      const output='output/playwright/online-prediction-v16';
+      await mkdir(output,{recursive:true});
+      await page.locator('.dock').screenshot({path:output+'/discard-authoritative-wait.png'});
+      assert.deepEqual(errors,[]);
+      console.log('PASS unknown-revision (different rule revision uses authoritative card selection)');
+      return;
+    }
+    if (mode.startsWith('prediction-')) {
+      await checkDecisionPrediction(page,mode.slice('prediction-'.length));
+      assert.deepEqual(errors,[]);
+      return;
+    }
+    if (mode.startsWith('clock')) {
+      const step=name=>page.evaluate(name=>roomTest.clockStep(name),name);
+      const visible=async state=>{
+        const wire=page.locator('.dock [role="timer"][data-clock="'+state.id+'"]');
+        await wire.waitFor({state:'visible'});
+        const fill=wire.locator('.wire-length');
+        assert.ok(await fill.evaluate(el=>{
+          const rect=el.getBoundingClientRect();
+          return rect.width>0 && rect.height>0 && rect.left>=0 && rect.right<=innerWidth && rect.top>=0 && rect.bottom<=innerHeight;
+        }),'The countdown fill must be inside the viewport');
+        const remaining=()=>fill.evaluate(el=>el.getBoundingClientRect().width/el.parentElement.getBoundingClientRect().width);
+        const ratio=await remaining();
+        assert.ok(ratio>0 && ratio<1,'The bar must reflect elapsed server time');
+        await page.waitForFunction(({ratio,id})=>{
+          const el=document.querySelector('.dock [data-clock="'+id+'"] .wire-length');
+          return el && el.getBoundingClientRect().width/el.parentElement.getBoundingClientRect().width<ratio-.002;
+        },{ratio,id:state.id});
+      };
+      const first=await step('open');
+      assert.equal(first.shared,true);assert.equal(first.actor,0);
+      const pass=page.getByRole('button',{name:'不响应',exact:true});
+      await pass.waitFor();
+      const checkNextPlay=async play=>{
+        assert.equal(play.kind,'play');assert.equal(play.shared,false);
+        await visible(play);
+        const followCard=await page.evaluate(()=>roomTest.followCard);
+        const follow=page.locator('.hand-card[data-card="'+followCard+'"]');
+        await follow.press('Enter');
+        await page.locator('.hand-card.selected[data-card="'+followCard+'"]').waitFor({timeout:3000});
+        // A late Wuxie ACK must preserve the selection from the next play window.
+        await page.evaluate(i=>roomTest.finish('ack',i),mode==='clock-prediction'?0:1);
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        assert.equal(await follow.getAttribute('aria-pressed'),'true');
+        assert.equal(await page.evaluate(()=>roomTest.commands.length),mode==='clock-prediction'?1:2);
+        assert.deepEqual(errors,[]);
+      };
+      if (mode==='clock-pass') {
+        await pass.click();
+        await page.waitForFunction(()=>roomTest.commands.length===1);
+        assert.deepEqual(await page.evaluate(()=>roomTest.commands[0].action),{type:'WUXIE',use:false});
+        // An unrelated room update leaves the same player and same decision in place.
+        const unchanged=await step('refresh');
+        assert.equal(unchanged.id,first.id);assert.equal(unchanged.actor,first.actor);
+        await visible(unchanged);
+        await pass.click();
+        assert.equal(await page.evaluate(()=>roomTest.commands.length),1,'An unchanged decision must remain locked');
+        await page.evaluate(()=>roomTest.finish('reject',0));
+        await page.getByText('牌局状态已变化',{exact:true}).waitFor();
+        await pass.click();
+        await page.waitForFunction(()=>roomTest.commands.length===2);
+        const waiting=await step('push-command');
+        assert.equal(waiting.actor,1);
+        assert.equal(waiting.hasCounter,true,'Passing must preserve the card');
+        await pass.waitFor({state:'detached'});
+        await visible(waiting);
+        const duel=await step('pass');
+        assert.equal(duel.kind,'respond');assert.equal(duel.shared,false);
+        const play=await step('give-up');
+        assert.equal(play.hp,first.hp-1);
+        await checkNextPlay(play);
+        console.log('PASS clock-pass (unchanged decision stays locked; confirmed pass releases input before HTTP reply)');
+        return;
+      }
+      const cardId=await page.evaluate(()=>roomTest.myCounter);
+      await page.locator('.hand-card[data-card="'+cardId+'"]').press('Enter');
+      if(mode==='clock-prediction') {
+        assert.equal(await page.evaluate(()=>roomTest.commands.length),0);
+      } else {
+        await page.waitForFunction(()=>roomTest.commands.at(-1)?.action.type==='SELECT_CARD');
+        const selected=await step('push-command');
+        assert.equal(selected.id,first.id,'Selecting a response card preserves its deadline');
+      }
+      const respond=page.getByRole('button',{name:'响应',exact:true});
+      await respond.waitFor();
+      await visible(first);
+      await respond.click();
+      await page.waitForFunction(()=>roomTest.commands.at(-1)?.action.type==='WUXIE',null,{timeout:3000});
+      assert.deepEqual(await page.evaluate(()=>roomTest.commands.at(-1).action),{type:'WUXIE',use:true,cardId,method:'normal'});
+      // The selection HTTP reply arrives after submitting Wuxie.
+      if(mode==='clock-prediction'){
+        assert.deepEqual(await page.evaluate(()=>roomTest.commands[0].decisionSelection),{cardIds:[cardId],windowId:first.id});
+      } else await page.evaluate(()=>roomTest.finish('ack',0));
+      const next=await step('push-command');
+      assert.equal(next.shared,true);assert.equal(next.actor,1);assert.equal(next.chain,1);
+      assert.equal(next.hasCounter,false,'The server must consume the exact selected card');
+      await page.getByRole('button',{name:'响应',exact:true}).waitFor({state:'detached'});
+      await visible(next);
+      await page.getByRole('button',{name:'不响应',exact:true}).waitFor({state:'detached'});
+      let play;
+      if (mode==='clock-mobile') {
+        play=await step('pass');
+        assert.equal(play.hp,first.hp,'An uncountered Wuxie cancels the duel');
+      } else {
+        const duel=await step('counter');
+        assert.equal(duel.kind,'respond');assert.equal(duel.shared,false);
+        play=await step('give-up');
+        assert.equal(play.hp,first.hp-1,'Countering Wuxie restores the original duel');
+      }
+      await checkNextPlay(play);
+      console.log('PASS',mode,'(private response, public wait, resumed play)');
+      return;
+    }
     const cardId=await page.evaluate(()=>roomTest.card);
     const hand=page.locator('.hand-card[data-card="'+cardId+'"]');
     const play=page.getByRole('button',{name:'出牌',exact:true});
@@ -190,8 +507,14 @@ async function check(mode) {
       console.log('PASS escape (seat released by SSE, room and resume cleared before late ACK)');
       return;
     }
-    if (mode==='sse') {
+    if (mode==='sse'||mode==='equipment-calibration') {
       const equips=await page.evaluate(()=>roomTest.equips);
+      if(mode==='equipment-calibration') await page.evaluate(()=>{
+        roomTest.messages=[];
+        new MutationObserver(()=>{for(const el of document.querySelectorAll('.game-notice span')){
+          if(!roomTest.messages.includes(el.textContent)) roomTest.messages.push(el.textContent);
+        }}).observe(document.body,{childList:true,subtree:true,characterData:true});
+      });
       const equipButton=page.getByRole('button',{name:/^装备【/});
       const item=id=>page.locator('.hand-card[data-card="'+id+'"]');
       for (let i=0;i<equips.length;i++) {
@@ -204,20 +527,30 @@ async function check(mode) {
         assert.deepEqual((await commands())[i].selection,{cardId:equips[i],targets:[]});
         const marker=page.locator('.hand-card.is-committing[data-card="'+equips[i]+'"]');
         await marker.waitFor();
+        if(mode==='equipment-calibration') await page.getByText(/预计攻击范围/).waitFor();
         if (i===1) {
           // ACK of the first play arrives during the second. It must not remove the new prelude or lock.
           await page.evaluate(()=>roomTest.finish('ack',0));
           await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
           assert.ok(await marker.isVisible(),'Old ACK removed a newer prelude');
           await hand.evaluate(el=>el.click());
-          assert.notEqual(await hand.getAttribute('aria-pressed'),'true','Old ACK unlocked the pending play');
+          if(mode==='equipment-calibration'){
+            // The negotiated client may edit the next draft while the command is pending.
+            await play.evaluate(el=>el.click());
+          } else assert.notEqual(await hand.getAttribute('aria-pressed'),'true','Old ACK unlocked the pending play');
           assert.equal((await commands()).length,2);
         }
         await page.evaluate(i=>{roomTest.apply(i);roomTest.push();},i);
         await item(equips[i]).waitFor({state:'detached'});
+        if(mode==='equipment-calibration'){
+          if(i===0)assert.equal(await page.getByText(/攻击范围已更新为/).count(),0);
+          else await page.getByText('攻击范围已更新为 99。',{exact:true}).waitFor().catch(async error=>{
+            throw Error('Mismatch notices: '+JSON.stringify(await page.evaluate(()=>roomTest.messages)),{cause:error});
+          });
+        }
       }
       // Second SSE also unblocks the next draft. Its late HTTP must preserve that draft.
-      await hand.press('Enter');
+      if(await hand.getAttribute('aria-pressed')!=='true') await hand.press('Enter');
       const selected=page.locator('.hand-card.selected[data-card="'+cardId+'"]');
       await selected.waitFor();
       await page.evaluate(()=>roomTest.finish('ack',1));
@@ -225,7 +558,7 @@ async function check(mode) {
       assert.ok(await selected.isVisible(),'Late ACK erased the next local draft');
       assert.equal((await commands()).length,2);
       assert.deepEqual(errors,[]);
-      console.log('PASS sse (two independent plays while HTTP is held; stale ACK during a play and a draft)');
+      console.log('PASS',mode,'(two independent plays while HTTP is held; stale ACK during a play and a draft)');
       return;
     }
     async function markClick(locator, action, selector) {
@@ -344,8 +677,9 @@ async function check(mode) {
 }
 const modes=process.argv.slice(2);
 try {
-  for (const mode of modes.length ? modes : ['normal','reduced','sse','legacy','escape']) {
-    assert.ok(['normal','reduced','sse','legacy','escape'].includes(mode),'Unknown scenario '+mode);
+  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision'];
+  for (const mode of modes.length ? modes : scenarios) {
+    assert.ok(scenarios.includes(mode),'Unknown scenario '+mode);
     await check(mode);
   }
 }

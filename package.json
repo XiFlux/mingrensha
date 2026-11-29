@@ -1,8 +1,8 @@
 {
   "name": "mingrensha",
   "private": true,
-  "version": "0.1.5-15",
-  "releaseVersion": "0.1.5.15",
+  "version": "0.1.5-16",
+  "releaseVersion": "0.1.5.16",
   "type": "module",
   "description": "名人杀 · 海上暗局：民国上海题材的身份与组队卡牌游戏",
   "scripts": {
@@ -15,6 +15,7 @@
     "check:initial-setup": "node scripts/initial-setup-check.mjs",
     "check:online": "node scripts/online-room-check.mjs",
     "check:online-play-feedback": "node scripts/online-play-feedback-check.mjs",
+    "check:online-prediction-room": "node scripts/online-prediction-room-check.mjs",
     "check:online-close": "node scripts/online-room-close-check.mjs",
     "check:art-cache": "node scripts/art-cache-check.mjs",
     "art:publish": "node scripts/publish-art.mjs",

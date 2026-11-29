@@ -95,11 +95,14 @@ async function closeAndRetry(page, mode, code) {
   } finally {
     release();
   }
-  const retryAck = page.waitForResponse(res => res.url() === endpoint && res.request().method() === 'POST');
-  await button(page, '重试原操作').click();
-  const response = await retryAck;
+  // The server confirmed departure via SSE before the HTTP connection failed.
+  // The hall must stay usable. Replay the original bytes through the same session
+  // to verify server idempotency without asking a departed player to retry.
+  await page.waitForURL(url => !url.searchParams.has('room'));
+  assert.equal(await button(page,'重试原操作').count(),0);
+  const session=await (await page.request.get(new URL('/api/v1/me',site).href)).json();
+  const response=await page.request.post(endpoint,{headers:{'X-CSRF-Token':session.csrfToken},data:firstCommand});
   assert.equal(response.status(), 200);
-  assert.deepEqual(response.request().postDataJSON(), firstCommand);
   assert.equal(firstCommand.kind, 'leave');
   assert.equal(firstAck.duplicate, false);
   const ack = await response.json();

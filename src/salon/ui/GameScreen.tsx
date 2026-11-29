@@ -118,7 +118,18 @@ interface Props {
   onMenu: () => void;
   /** 独立验收夹具可提供真实规则快照；产品入口始终从 config 建局。 */
   initialState?: GameState;
-  online?: { state: GameState; canAct: boolean; pendingPlayCardId?: string; connected?: boolean; members?:Member[]; host?:number; clock?:ClockView|null; rematch?:boolean; surrender?:Surrender; onSurrender?:()=>void; onEscape?:()=>void; dispatch: (a: Parameters<typeof reducer>[1]) => void | Promise<void> };
+  online?: { state: GameState; canAct: boolean; canDraftNext?: boolean; pendingPlayCardId?: string; pendingLabel?: string; predictedRange?: number; confirmedRange?:number; connected?: boolean; members?:Member[]; host?:number; clock?:ClockView|null; rematch?:boolean; surrender?:Surrender; onSurrender?:()=>void; onEscape?:()=>void; dispatch: (a: Parameters<typeof reducer>[1]) => void | Promise<void> };
+}
+
+function PendingActionHint({label,range}:{label:string;range?:number}) {
+  const [slow,setSlow]=useState(false);
+  useEffect(()=>{
+    const timer=window.setTimeout(()=>setSlow(true),1000);
+    return ()=>window.clearTimeout(timer);
+  },[]);
+  return <p className="hint" role="status">{slow?'等待服务器确认…':label}
+    {range !== undefined && <span className="hint-sub">预计攻击范围 {range}</span>}
+  </p>;
 }
 
 export function GameScreen({ config, reduced, setReducedPref, onRestart: restartParent, onMenu: menuParent, initialState, online }: Props) {
@@ -156,7 +167,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
       if (action.type === 'XU_TOGGLE_VIEW') {
         setOnlineXuView(v => !v);
         if (online.canAct && online.state.phase === 'play') online.dispatch({type:'CANCEL'});
-      } else if (online.canAct) return online.dispatch(action);
+      } else if (online.canAct || online.canDraftNext && selectionActions.has(action.type)) return online.dispatch(action);
     } else rawDispatch(action);
   }, [online]);
   const pickerView = useMemo(() => state.phase === 'pick' ? takeView(state) : null, [state]);
@@ -299,7 +310,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     const d = distance(state, HUMAN, pid);
     const me = state.players[HUMAN];
     const tp = state.players[pid];
-    if (sel.kind === 'sha' && d > attackRange(state, HUMAN)) return `${who} 距离 ${d}，超出攻击范围 ${attackRange(state, HUMAN)}`;
+    if (sel.kind === 'sha' && d > range) return `${who} 距离 ${d}，超出攻击范围 ${range}`;
     if (sel.kind === 'shun' && d > 1) return `${who} 距离 ${d}，【顺手牵羊】只能指定距离 1 以内的角色`;
     if ((sel.kind === 'chai' || sel.kind === 'shun') && tp.hand.length + Object.values(tp.equips).filter(Boolean).length === 0) return `${who} 区域内没有牌`;
     if (sel.kind === 'ansha') {
@@ -339,7 +350,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     }
   }, [state.logSeq]); // eslint-disable-line react-hooks/exhaustive-deps
   // 进入响应：自动预选第一张可用的响应牌（墨水牌除外）
-  const respondKey = responding ? `${state.ask?.text}|${JSON.stringify(state.pending)}` : null;
+  const respondKey = responding ? `${online?.clock?.clock.id ?? ''}|${state.ask?.text}|${JSON.stringify(state.pending)}` : null;
   const lastRespondKey = useRef<string | null>(null);
   useEffect(() => {
     if (!respondKey || respondKey === lastRespondKey.current) return;
@@ -547,20 +558,22 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   spaceAction.current = wuxieAsk ? () => dispatch({ type: 'WUXIE', use: false }) : responding ? (shanSelected && sel ? () => dispatch({ type: 'RESPOND', cardId: sel.id }) : respondInfo && !respondInfo.legal && !respondInfo.ink ? () => dispatch({ type: 'GIVE_UP' }) : null) : null;
   const cancelLabel = state.selectedTargets.length ? '取消目标' : '取消选牌';
   const onCancel = useCallback(() => dispatch(state.selectedTargets.length ? { type: 'CANCEL_TARGET' } : { type: 'CANCEL' }), [state.selectedTargets.length, dispatch]);
-  const handUsable = useCallback((c: (typeof human.hand)[number]) => (online && !online.canAct ? ({ok:false,reason:'等待其他玩家操作'}) : bingjianAsk ? (bingjianSha(state,HUMAN,c) ? {ok:true} as const : {ok:false,reason:'需交出手中的【杀】'} as const) : state.juntongMode ? cardUsability(state,HUMAN,c) : converting ? cardUsability(state, HUMAN, { ...c, kind: 'juedou', converted: true }) : wyq?.mode === 'zhijian' || jinfuAsk || flooding ? ({ ok: true } as const) : hidden(c) ? ordinaryInkOptions(state,HUMAN,c).length?({ok:true} as const):({ok:false,reason:'当前窗口不能声明这张墨水牌'} as const) : cardUsability(state, HUMAN, c)), [state, HUMAN, hidden, wyq, converting, jinfuAsk, flooding, online?.canAct, bingjianAsk]);
+  const canSelectHand = !online || online.canAct || online.canDraftNext;
+  const handUsable = useCallback((c: (typeof human.hand)[number]) => (!canSelectHand ? ({ok:false,reason:'等待其他玩家操作'}) : bingjianAsk ? (bingjianSha(state,HUMAN,c) ? {ok:true} as const : {ok:false,reason:'需交出手中的【杀】'} as const) : state.juntongMode ? cardUsability(state,HUMAN,c) : converting ? cardUsability(state, HUMAN, { ...c, kind: 'juedou', converted: true }) : wyq?.mode === 'zhijian' || jinfuAsk || flooding ? ({ ok: true } as const) : hidden(c) ? ordinaryInkOptions(state,HUMAN,c).length?({ok:true} as const):({ok:false,reason:'当前窗口不能声明这张墨水牌'} as const) : cardUsability(state, HUMAN, c)), [state, HUMAN, hidden, wyq, converting, jinfuAsk, flooding, canSelectHand, bingjianAsk]);
 
   const commandDesk = blocked || boardChoice || inkStudy ? null : tableSkillDesk(state,buildingView,dispatch,hint);
   const identity = isIdentityMode(state.mode);
   const eightResponse = state.mode === 'identity8' ? online ? state.publicResponse : responseProgress(state) : null;
   const revisionTrial=config.skillDemo?(config.chars[0]==='xujiayin'?'许家印试演':config.chars[0]==='huang'?'黄金荣试演':config.chars[0]==='tokugawa_gashuin'?'德川试演':config.chars[1]==='huang'&&identity?'赎路试演':null):null;
-  const range = choosingSha ? attackRange(state, HUMAN) : 0;
+  const range = choosingSha ? online?.confirmedRange ?? attackRange(state, HUMAN) : 0;
   const clock = online?.clock;
-  const personalWire = clock && !clock.clock.shared && online?.canAct;
+  // The server's decision window keeps running while an HTTP acknowledgment is in flight.
+  const visibleClock = clock && (clock.clock.shared || clock.clock.actor === HUMAN) ? clock : null;
   const vote = online?.surrender;
 
 
   return (
-    <ClockContext.Provider value={online?.canAct?clock??null:null}>
+    <ClockContext.Provider value={visibleClock}>
       <TableScene inkStarted={inkStarted} table={state.table} seats={seats} deckCount={state.deck.length} discard={state.discard} hiddenDiscardIds={flyingDiscards} reduced={reduced} flyMs={flyMs} names={names} lastDraw={state.lastDraw} discardFx={state.discardFx} turnSeat={opening || state.phase === 'over' ? null : state.players[state.turn].seat} />
 
       <div className={`stage mode-${state.mode}${opening ? ' is-mulligan' : ''}`} ref={stageRef}>
@@ -700,9 +713,9 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             {isXu&&human.alive&&<SkillAction target={skillActionRoot} skill="choujian"><button type="button" className={`btn btn-skill${buildingView?' is-on':''}`} aria-label="筹建 · 切换手牌与楼" aria-pressed={buildingView} title={buildingViewLocked?'当前决策只能使用指定区域，完成后可继续查看楼':'仅切换查看区域；供楼在出牌阶段开始时自动询问'} disabled={buildingViewLocked} onClick={()=>{previewId.current = null;dispatch({type:'XU_TOGGLE_VIEW'});}}>筹建</button></SkillAction>}
 
             {config.tutorial && <TutorialCoach state={state} onExit={onMenu} />}
-            {personalWire && !overlayOpen && <DecisionClock {...clock!}/>}
-            {online?.pendingPlayCardId ? <p className="hint" role="status">正在出牌…</p> : commandDesk}
-            {!online?.pendingPlayCardId && hint && !inkStudy && !commandDesk && <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering && !comboAsk && !boardChoice && !bingjian ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
+            {visibleClock && !overlayOpen && <DecisionClock {...visibleClock}/>}
+            {online?.pendingPlayCardId || online?.pendingLabel ? <PendingActionHint key={online.pendingPlayCardId||online.pendingLabel} label={online.pendingLabel || '正在出牌…'} range={online.predictedRange}/> : commandDesk}
+            {!online?.pendingPlayCardId && !online?.pendingLabel && hint && !inkStudy && !commandDesk && <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering && !comboAsk && !boardChoice && !bingjian ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
               {hint}
               {myTurn && !boardChoice && !selHidden && sel && (sel.kind === 'nanman' || sel.kind === 'wanjian') && <span className="battle-affected">受影响角色：{aoeTargets(state,HUMAN,sel.kind).map(id=>`${nameOf(state,id)}${human.team&&state.players[id].team===human.team?'（队友）':''}`).join('、') || '无'}；按原牌目标条件依次结算</span>}
               {state.mode !== 'demo6' && choosingSha && !blocked && <span className="hint-sub">攻击范围 {range}</span>}
@@ -784,14 +797,14 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
                   {selHidden ? (
                     <InkTypeControls key={rawSel!.id} types={ordinaryTypes} onReveal={declaredType=>dispatch({type:'INK_TYPE_REVEAL',playerId:HUMAN,cardId:rawSel!.id,declaredType})} skillTarget={skillActionRoot} snowKing={declareOpts.filter(o=>o.xuewang).map(o=>o.kind)} onSnowKing={kind=>dispatch({type:'INK_DECLARE',kind})}/>
                   ) : (
-                    <button type="button" className="btn btn-primary" disabled={!playState.ok} title={playState.ok ? undefined : playState.reason} onClick={() => dispatch({ type: 'PLAY' })}>
+                    <button type="button" className="btn btn-primary" disabled={!playState.ok || !!online && !online.canAct} title={playState.ok ? undefined : playState.reason} onClick={() => dispatch({ type: 'PLAY' })}>
                       {sel&&CARD_DEFS[sel.kind].equip?`装备【${CARD_DEFS[sel.kind].name}】`:'出牌'}
                     </button>
                   )}
                   <button type="button" className="btn btn-secondary" disabled={!sel || (!!state.inkCommit && !state.selectedTargets.length)} title={state.inkCommit ? '明示的墨水牌必须使用' : sel ? undefined : '尚未选牌'} onClick={onCancel}>
                     {cancelLabel}
                   </button>
-                  <button type="button" className="btn btn-ghost end-turn" disabled={!!state.inkCommit} title={state.inkCommit ? '明示的墨水牌必须先使用' : undefined} onClick={() => dispatch({ type: 'END_TURN' })}>
+                  <button type="button" className="btn btn-ghost end-turn" disabled={!!state.inkCommit || !!online && !online.canAct} title={state.inkCommit ? '明示的墨水牌必须先使用' : undefined} onClick={() => dispatch({ type: 'END_TURN' })}>
                     结束回合
                   </button>
                   {juntongState && (

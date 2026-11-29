@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { enterHall } from './game-ui-helpers.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -39,7 +40,11 @@ try {
   assert.equal((await owner.request.post(`${root}/api/v1/setup`, { data: { setupToken: key, username: 'second_owner', nickname: 'other', password: profile.password } })).status(), 409);
   record('server key creates one administrator, removes the private key and permanently closes setup');
 
-  for (const page of [owner, visitor]) { await page.reload({ waitUntil: 'networkidle' }); assert.equal(await page.getByRole('dialog').count(), 0); await page.getByRole('heading', { name: '今夜，如何入局' }).waitFor(); }
+  for (const page of [owner, visitor]) {
+    await page.reload({ waitUntil: 'networkidle' });
+    await enterHall(page);
+    assert.equal(await page.getByRole('dialog').count(), 0);
+  }
   await ownerContext.clearCookies(); await owner.evaluate(() => localStorage.clear()); await owner.reload({ waitUntil: 'networkidle' });
   assert.equal(await owner.getByRole('dialog').count(), 0);
   record('returning administrator, fresh visitor and cleared browser storage see the game without setup');

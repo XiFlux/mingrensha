@@ -5,7 +5,7 @@ const p=await b.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce'
 async function shot(name){await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:out+'/'+name+'.png',fullPage:false});}
 async function noOverflow(){assert.ok(await p.locator('.mode-hall,.mode-pick').evaluate(el=>el.scrollWidth<=el.clientWidth+2));}
 async function draft(mode,seed,role='random'){
- await p.goto(`http://localhost:5180/?mode=${mode}&seed=${seed}&role=${role}`);await p.locator('.draft-seats').waitFor();
+ await p.goto(`http://localhost:5180/scripts/fixtures/legacy.html?mode=${mode}&seed=${seed}&role=${role}`);await p.locator('.draft-seats').waitFor();
  let captured=false;
  for(let i=0;i<18;i++){
   const ready=p.getByRole('button',{name:'进入牌局',exact:true});if(await ready.count()){await shot(mode+'-ready');await ready.click();await p.locator('.stage').waitFor();return;}
@@ -22,11 +22,11 @@ async function draft(mode,seed,role='random'){
 }
 try{
  for(const [w,h]of[[1920,1080],[1366,768],[1280,720],[390,844]]){
-  await p.setViewportSize({width:w,height:h});await p.goto('http://localhost:5180/');
+  await p.setViewportSize({width:w,height:h});await p.goto('http://localhost:5180/scripts/fixtures/legacy.html');
   for(const name of ['身份暗局','双人协作','斗地主']){await p.getByRole('radio',{name:new RegExp(name)}).click();await noOverflow();await shot(`hall-${name}-${w}`);}
   const boxes=await p.locator('.hall-modes button,.hall-enter .btn,.hall-links button').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));assert.ok(boxes.every(h=>h>=44));checks.push({case:'hall layouts',w,h});
  }
- await p.setViewportSize({width:1366,height:768});await p.goto('http://localhost:5180/');
+ await p.setViewportSize({width:1366,height:768});await p.goto('http://localhost:5180/scripts/fixtures/legacy.html');
  await p.getByRole('radio',{name:/身份暗局/}).click();await p.getByRole('radio',{name:/斗地主/}).hover();assert.equal(await p.getByRole('radio',{name:/身份暗局/}).getAttribute('aria-checked'),'true');
  await p.getByRole('radio',{name:/身份暗局/}).focus();await p.keyboard.press('ArrowRight');assert.equal(await p.getByRole('radio',{name:/双人协作/}).getAttribute('aria-checked'),'true');
  await p.getByRole('button',{name:'完整规则 ↗',exact:true}).click();await p.getByRole('dialog',{name:'模式完整规则'}).waitFor();assert.match(await p.locator('.hall-modal').innerText(),/四号基础起手五张/);await p.keyboard.press('Escape');assert.equal(await p.locator('.hall-modal').count(),0);checks.push({case:'keyboard hover rules'});
@@ -57,6 +57,13 @@ try{
   await p.getByRole('button',{name:'同模式再来一局',exact:true}).click();await p.locator('.draft-seats').waitFor();checks.push({case:'real UI game to result and restart',mode});await p.clock.resume();
   await p.getByRole('button',{name:'返回主页',exact:true}).click();assert.equal(await p.getByRole('radio',{name:new RegExp(mode==='team4'?'双人协作':'斗地主')}).getAttribute('aria-checked'),'true');
  }
- await p.setViewportSize({width:390,height:844});await p.goto('http://localhost:5180/?mode=team4&seed=8');await p.locator('.draft-seats').waitFor();await noOverflow();await shot('draft-narrow');checks.push({case:'narrow draft'});
+ await p.setViewportSize({width:390,height:844});await p.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=team4&seed=8');await p.locator('.draft-seats').waitFor();await noOverflow();await shot('draft-narrow');checks.push({case:'narrow draft'});
+ await p.setViewportSize({width:1366,height:768});await p.goto('http://localhost:5180/');
+ await p.getByRole('button',{name:'点击开始游戏'}).click();
+ for(const mode of ['identity5','identity8','team4','landlord3']){
+  const choice=p.locator('#hall-mode-'+mode);await choice.click();assert.equal(await choice.getAttribute('aria-checked'),'true');
+ }
+ await p.getByRole('button',{name:'进入选角',exact:true}).click();
+ await p.locator('.draft-seats').waitFor();checks.push({case:'current hall mode choices and local draft'});
  assert.deepEqual(errors,[]);writeFileSync('output/checks/modes-ui-report.json',JSON.stringify({checks,errors},null,2));console.log(JSON.stringify({passed:true,checks:checks.length}));
 }finally{await b.close();}

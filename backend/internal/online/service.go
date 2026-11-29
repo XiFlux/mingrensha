@@ -176,11 +176,18 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, r *game.Room) error {
 	return err
 }
 func (s *Service) broadcast(r *game.Room) {
+	s.broadcastCommand(r, "", nil)
+}
+
+func (s *Service) broadcastCommand(r *game.Room, actor string, receipt *game.CommandReceipt) {
 	for user, sub := range s.subs {
 		if sub.Code != r.Code {
 			continue
 		}
 		v := r.View(user, time.Now())
+		if user == actor {
+			v.Receipt = receipt
+		}
 		select {
 		case sub.Views <- v:
 		default:
@@ -345,7 +352,7 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 	// Hashing never holds the global room lock. Credentials never enter command
 	// hashes (which would provide a fast dictionary oracle) or persisted snapshots.
 	if c.Kind == "join" {
-		if c.Selection != nil {
+		if c.Selection != nil || c.DecisionSelection != nil {
 			return Ack{}, game.ErrRule
 		}
 		password := ""
@@ -460,10 +467,16 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 	if err != nil {
 		return Ack{}, err
 	}
-	if !duplicate {
-		s.broadcast(r)
+	var receipt *game.CommandReceipt
+	if r.Engine == game.SalonEngine && c.Kind == "action" {
+		receipt = &game.CommandReceipt{MatchID: c.MatchID, CommandID: c.ID, AppliedVersion: applied}
 	}
-	return Ack{r.View(u.ID, time.Now()), applied, duplicate}, nil
+	if !duplicate {
+		s.broadcastCommand(r, u.ID, receipt)
+	}
+	view := r.View(u.ID, time.Now())
+	view.Receipt = receipt
+	return Ack{view, applied, duplicate}, nil
 }
 
 // Preview reveals only the version needed to join, never membership or hidden game state.

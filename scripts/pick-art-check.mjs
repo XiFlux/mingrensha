@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import './load-check-engine.mjs';
 import { build } from 'esbuild';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -7,15 +8,16 @@ import { pathToFileURL } from 'node:url';
 const out='output/playwright/pick-redesign/after';
 mkdirSync(out,{recursive:true}); mkdirSync('output/checks',{recursive:true});
 mkdirSync('output/playwright/pick-art',{recursive:true});
-await build({stdin:{contents:"export {rollIdentity,candidates} from './src/game/reducer.ts'; export {CHARACTERS,startingHealth} from './src/game/characters.ts'; export {PickHealth} from './src/ui/PickHealth.tsx'; export {createElement} from 'react'; export {renderToStaticMarkup} from 'react-dom/server';",resolveDir:process.cwd(),loader:'tsx'},bundle:true,platform:'node',format:'cjs',jsx:'automatic',outfile:'output/checks/pick-art-data.cjs'});
+await build({stdin:{contents:"export {localCall} from './src/local-engine/adapter.ts'; export {CHARACTERS,startingHealth} from './src/game/characters.ts'; export {PickHealth} from './src/ui/PickHealth.tsx'; export {CandDetail} from './src/ui/PickScreen.tsx'; export {createElement} from 'react'; export {renderToStaticMarkup} from 'react-dom/server';",resolveDir:process.cwd(),loader:'tsx'},bundle:true,platform:'node',format:'cjs',jsx:'automatic',outfile:'output/checks/pick-art-data.cjs'});
 const mod=(await import(pathToFileURL(resolve('output/checks/pick-art-data.cjs')).href)).default;
-const {rollIdentity,candidates,CHARACTERS,startingHealth,PickHealth,createElement,renderToStaticMarkup}=mod;
-const pool=CHARACTERS.map(c=>c.id),seeds={}; let mainSeed; const songSeeds={}; let songCommanderSeed;
+const {localCall,CHARACTERS,startingHealth,PickHealth,CandDetail,createElement,renderToStaticMarkup}=mod;
+const seeds={}; let mainSeed,thirdName; const songSeeds={}; let songCommanderSeed;
 for(let seed=1;seed<10000;seed++){
-  const roles=rollIdentity(seed).roles, role=roles[0];seeds[role]??=seed;
-  const commander=role==='commander'?null:candidates(pool,[],1,seed+7)[0];
-  const mine=candidates(pool,commander?[commander]:[],3,seed+13);
-  if(mine.includes('jiang')&&mine.includes('songml')&&mine.includes('mengxd'))mainSeed??=seed;
+  const {roles,commanderChar:commander,mine}=localCall('identityPickPlan',seed),role=roles[0];seeds[role]??=seed;
+  if(!mainSeed&&mine.includes('jiang')&&mine.includes('songml')){
+    mainSeed=seed;
+    thirdName=CHARACTERS.find(c=>c.id===mine.find(id=>id!=='jiang'&&id!=='songml')).name;
+  }
   if(mine.includes('songml'))songSeeds[role==='commander'?'commander':'normal']??=seed;
   if(commander==='songml')songCommanderSeed??=seed;
   if(mainSeed&&songSeeds.normal&&songSeeds.commander&&songCommanderSeed&&Object.keys(seeds).length===4)break;
@@ -25,7 +27,7 @@ const browser=await chromium.launch({channel:'msedge'}), errors=[],report=[];
 const context=await browser.newContext({reducedMotion:'reduce'}),page=await context.newPage();
 page.on('pageerror',e=>errors.push(e.message));
 const ready=async(seed=mainSeed)=>{
-  await page.goto(`http://localhost:5180/?mode=identity5&seed=${seed}`);
+  await page.goto(`http://localhost:5180/scripts/fixtures/legacy.html?mode=identity5&seed=${seed}`);
   await page.locator('.cand').first().waitFor();await page.evaluate(()=>document.fonts.ready);
   await page.waitForFunction(()=>[...document.querySelectorAll('.pick-panel img')].every(i=>i.complete&&i.naturalWidth));
 };
@@ -58,10 +60,10 @@ try{
     const initial=await layout();check(initial);await shoot(`${width}x${height}-1-initial`);
     await select('宋美龄').hover();await select('宋美龄').focus();assert.equal(await page.locator('.cand.selected').count(),0);assert.equal(await page.locator('.cand-detail li').count(),0);
     const footer=await page.locator('.pick-footer').boundingBox();
-    await select('孟小冬').click();await selected('孟小冬');
-    await select('宋美龄').hover();await select('宋美龄').focus();await selected('孟小冬');
-    assert.ok(!(await page.locator('.cand-detail-blank').innerText()).includes('4 点体力'));
-    await shoot(`${width}x${height}-2-selected-meng`);
+    await select(thirdName).click();await selected(thirdName);
+    await select('宋美龄').hover();await select('宋美龄').focus();await selected(thirdName);
+    assert.ok((await detail(thirdName).innerText()).includes(thirdName));
+    await shoot(`${width}x${height}-2-selected-third`);
     await select('宋美龄').press('Enter');await selected('宋美龄');
     assert.equal(await page.locator('.cand-detail li').count(),3);
     assert.equal(await select('宋美龄').locator('.pick-health').getAttribute('aria-label'),'起始体力2，体力上限3');
@@ -80,7 +82,7 @@ try{
     const atBottom=await scroller.evaluate(el=>el.scrollTop);await select('宋美龄').hover();assert.equal(await scroller.evaluate(el=>el.scrollTop),atBottom);await selected('蒋介石');
     await shoot(`${width}x${height}-5-scrolled-bottom`);
     await select('宋美龄').click();assert.equal(await scroller.evaluate(el=>el.scrollTop),0);
-    await select('孟小冬').focus();await selected('宋美龄');await select('孟小冬').press('Space');await selected('孟小冬');
+    await select(thirdName).focus();await selected('宋美龄');await select(thirdName).press('Space');await selected(thirdName);
     await select('宋美龄').click();await selected('宋美龄');
     await page.getByRole('button',{name:'确认出战',exact:true}).click();await page.locator('.slot-self .seat-name').waitFor();
     assert.equal(await page.locator('.slot-self .seat-name').innerText(),'宋美龄');assert.equal(await page.locator('.slot-self .health-rail').getAttribute('aria-label'),'体力 2/3');
@@ -93,7 +95,7 @@ try{
   await page.setViewportSize({width:1280,height:720});
   for(const [role,seed] of Object.entries(seeds)){
     await ready(seed);const r=await layout();check(r);assert.equal(r.medal,`role-medallion-${role}.png`);assert.equal(r.frameCount,role==='commander'?3:4);
-    const roles=rollIdentity(seed).roles,c=role==='commander'?null:candidates(pool,[],1,seed+7)[0],mine=candidates(pool,c?[c]:[],3,seed+13);
+    const {mine}=localCall('identityPickPlan',seed);
     for(const id of mine){const ch=CHARACTERS.find(c=>c.id===id),health=startingHealth(id,role==='commander'),el=select(ch.name);
       assert.equal(await el.locator('.pick-health-stamp').count(),health.maxHp);assert.equal(await el.locator('.pick-health-stamp.full').count(),health.hp);
       assert.equal(await el.locator('.pick-health b').innerText(),`${health.hp}/${health.maxHp}`);
@@ -114,12 +116,25 @@ try{
     await shoot(`${width}x${height}-small-window-bottom`);
     await page.getByRole('button',{name:'确认出战',exact:true}).click();await page.locator('.slot-self .seat-name').waitFor();assert.equal(await page.locator('.slot-self .seat-name').innerText(),'宋美龄');
   }
+  const blankDetail=renderToStaticMarkup(createElement(CandDetail,{id:'mengxd'}));
+  assert.match(blankDetail,/本版本暂无技能/);assert.doesNotMatch(blankDetail,/4 点体力/);
   const healthFixtures=[];
-  await page.setViewportSize({width:1280,height:720});await ready();
-  await page.evaluate(()=>document.documentElement.style.zoom='1.25');
+  // At desktop page zoom the CSS viewport shrinks and devicePixelRatio increases.
+  // CSS zoom on <html> leaves the layout viewport unchanged and then scales 100dvh twice.
+  const emulation=await context.newCDPSession(page);
+  await emulation.send('Emulation.setDeviceMetricsOverride',{width:1024,height:576,deviceScaleFactor:1.25,mobile:false,screenWidth:1280,screenHeight:720});
+  await ready();
+  assert.deepEqual(await page.evaluate(()=>[innerWidth,innerHeight,devicePixelRatio]),[1024,576,1.25]);
   await select('宋美龄').click();await selected('宋美龄');assert.ok((await layout()).footerVisible);
   await shoot('1280x720-125-percent-zoom');
-  await page.evaluate(()=>document.documentElement.style.zoom='');
+  await emulation.send('Emulation.clearDeviceMetricsOverride');await emulation.detach();
+  await page.setViewportSize({width:1280,height:720});
+  await page.goto('http://localhost:5180/?mode=identity5&seed=17');
+  await page.locator('.cand').first().click();
+  const currentCharacter=await page.locator('.pick-selection strong').innerText();
+  await page.getByRole('button',{name:'确认出战',exact:true}).click();
+  await page.locator('.slot-self .seat-name').waitFor();
+  assert.equal(await page.locator('.slot-self .seat-name').innerText(),currentCharacter);
   for(const [hp,maxHp] of [[2,3],[3,3],[4,4],[3,4],[5,5]]){
     const html=renderToStaticMarkup(createElement(PickHealth,{hp,maxHp}));assert.equal((html.match(/pick-health-stamp full/g)||[]).length,hp);assert.equal((html.match(/pick-health-stamp empty/g)||[]).length,maxHp-hp);assert.ok(html.includes(`${hp}/${maxHp}`));healthFixtures.push(`${hp}/${maxHp}`);
   }

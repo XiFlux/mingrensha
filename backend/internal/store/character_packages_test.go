@@ -7,7 +7,9 @@ import (
 	"image"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"mingrensha/backend/internal/characterpkg"
@@ -224,7 +226,17 @@ func TestCharacterPackageDirectoryCannotEscapeAppRoot(t *testing.T) {
 	}
 	link := filepath.Join(s.AppRoot, "linked")
 	if err = os.Symlink(outside, link); err != nil {
-		t.Skip("symlink creation unavailable on this host")
+		if runtime.GOOS != "windows" {
+			t.Fatal("create temporary directory link:", err)
+		}
+		// Standard Windows users can create directory junctions without the
+		// symbolic-link privilege. Both are resolved by filepath.EvalSymlinks.
+		junction := exec.Command("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+			"New-Item -ItemType Junction -Path $env:MRS_TEST_LINK -Target $env:MRS_TEST_TARGET -ErrorAction Stop | Out-Null")
+		junction.Env = append(os.Environ(), "MRS_TEST_LINK="+link, "MRS_TEST_TARGET="+outside)
+		if output, linkErr := junction.CombinedOutput(); linkErr != nil {
+			t.Fatalf("create temporary directory junction: %v: %s", linkErr, output)
+		}
 	}
 	s.CharacterPackageDir = filepath.Join(link, "packages")
 	if _, err = s.ImportCharacterPackage(ctx, actor, d.Revision, "reject symlink escape", "", p, raw); err == nil {
