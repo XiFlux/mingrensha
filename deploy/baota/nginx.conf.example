@@ -53,6 +53,23 @@ location ^~ /_app/ {
     try_files $uri @mrs_previous_asset;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
+location = /art-worker.js {
+    types { }
+    default_type application/javascript;
+    try_files $uri @mrs_previous_worker;
+    add_header Cache-Control "no-cache";
+}
+location @mrs_previous_worker {
+    root "__APP_ROOT__/previous/web";
+    types { }
+    default_type application/javascript;
+    try_files $uri =404;
+    add_header Cache-Control "no-cache";
+}
+location ^~ /_art/ {
+    try_files $uri @mrs_previous_asset;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
 location ^~ /admin/assets/ {
     try_files $uri @mrs_previous_asset;
     add_header Cache-Control "public, max-age=31536000, immutable";
@@ -63,11 +80,16 @@ location @mrs_previous_asset {
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
 location ^~ /admin/media/ {
-    alias "__APP_ROOT__/current/web/assets/";
-    autoindex off;
-    add_header Cache-Control "no-cache";
+    rewrite ^/admin/media/(.+)$ /assets/$1 last;
+    return 404;
 }
 location ^~ /assets/ {
+    # Browsers still running the pre-encryption release can finish the current game.
+    try_files $uri @mrs_previous_media;
+    add_header Cache-Control "no-cache";
+}
+location @mrs_previous_media {
+    root "__APP_ROOT__/previous/web";
     try_files $uri =404;
     add_header Cache-Control "no-cache";
 }

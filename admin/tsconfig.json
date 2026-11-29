@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "types": ["vite/client"] },
-  "include": ["main.tsx"],
+  "include": ["bootstrap.ts", "main.tsx"],
   "exclude": ["vite.config.ts"]
 }

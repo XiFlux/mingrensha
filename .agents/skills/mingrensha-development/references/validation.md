@@ -34,6 +34,8 @@ Go 正式规则及账号房可在 `backend/` 中执行 `go test ./internal/local
 
 ## 浏览器和联机
 
+美术分发变更需依次运行 `npm run build`、`npm run build:admin` 和 `npm run check:art-cache`。最后一项使用独立 Edge 用户目录和临时回环服务器，对生产构建统计首次、重开浏览器、增量更新、校验失败与重试的资源请求，验证管理端、媒体 Range 和进行中的旧标签页。结果及截图在 `output/playwright/art-cache/`。
+
 先运行 `npm run dev`。本地引擎浏览器检查使用 Playwright 与 Edge（`msedge`），默认访问回环地址 5180，支持 `LOCAL_BROWSER_URL`；没有浏览器环境时报告未执行。
 
 - `npm run check:local-effects` 验证旧受伤、光束、日志不随选择重播，并验证新伤害仍正常出现。

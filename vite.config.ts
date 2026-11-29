@@ -1,8 +1,9 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { artPack } from './scripts/art-pack.mjs';
 
 export default defineConfig({
-  plugins: [react(), { name: 'admin-artwork-alias', configureServer(server) {
+  plugins: [react(), artPack(), { name: 'admin-artwork-alias', configureServer(server) {
     server.middlewares.use((request, _response, next) => {
       if (request.url?.startsWith('/admin/media/')) request.url = request.url.replace('/admin/media/', '/assets/');
       next();
