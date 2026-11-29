@@ -24,7 +24,7 @@ import {OnlineBattleLog} from './OnlineBattleLog';
 import {FullscreenButton} from './GameDisplay';
 import {onlineLogText,onlineResultName,onlinePhaseText} from './onlineText';
 import type { Action } from '../salon/game/reducer.contract';
-import { allowsSalonDraft, confirmsSalonPlay, editSalonDraft, isDraftAction, projectSalonDraft, sameRoomSeat, sameRoomVersion, type SalonDraft } from './salonSelection';
+import { allowsSalonDraft, confirmsSalonCommand, editSalonDraft, isDraftAction, projectSalonDraft, sameRoomSeat, sameRoomVersion, type SalonDraft } from './salonSelection';
 import '../styles/online.css';
 const SalonTable=lazy(()=>import('../salon/ui/GameScreen').then(m=>({default:m.GameScreen})));
 const POS: SeatPos[] = ['self', 'right', 'topRight', 'topLeft', 'left'];
@@ -54,7 +54,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     const [now, setNow] = useState(Date.now()), [resume, setResume] = useState('');
     const pending = useRef<RoomCommand | null>(null), createID = useRef(freshID()), latest = useRef<RoomView | null>(null), generation = useRef(0), clockOffset = useRef(0);
     const taskSerial = useRef(0), running = useRef(false), streamReady = useRef(false);
-    const submittedPlay = useRef<{ base: RoomView; cardId: string } | null>(null);
+    const commandBase = useRef<RoomView | null>(null);
     const [draft, setDraft] = useState<SalonDraft | null>(null), draftRef = useRef<SalonDraft | null>(null);
     const [pendingPlayCardId, setPendingPlayCardId] = useState<string>();
     function changeDraft(next: SalonDraft | null) {
@@ -69,7 +69,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         taskSerial.current++;
         running.current = false;
         pending.current = null;
-        submittedPlay.current = null;
+        commandBase.current = null;
         setBusy(false);
         clearPresentation();
     }
@@ -103,8 +103,8 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
             finishDeparture(cmd.kind);
             return;
         }
-        const play = submittedPlay.current;
-        if ((previous && !sameRoomSeat(previous, next)) || (play && confirmsSalonPlay(play.base, next, play.cardId))) invalidateRequests();
+        if ((previous && !sameRoomSeat(previous, next)) ||
+            (cmd && commandBase.current && confirmsSalonCommand(commandBase.current, next, cmd))) invalidateRequests();
         else if (previous && previous.version !== next.version) clearPresentation();
         else if (previous?.salon && next.salon) {
             // SSE and POST can deliver the same version. Keep one table/effect snapshot.
@@ -228,8 +228,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         if (pending.current) throw new Error('上一项操作的结果待确认，请重试原操作。');
         const cmd: RoomCommand = { commandId: freshID(), expectedVersion: v.version, matchId: v.matchId, kind, ...extra };
         pending.current = cmd;
-        const cardId = cmd.selection?.cardId || v.salon?.selectedCardId;
-        submittedPlay.current = cmd.action?.type === 'PLAY' && cardId ? { base:v, cardId } : null;
+        commandBase.current = v;
         await send(cmd);
     };
     const send = async (cmd: RoomCommand) => {
@@ -245,14 +244,14 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
                 return;
             }
             pending.current = null;
-            submittedPlay.current = null;
+            commandBase.current = null;
             clearPresentation();
             accept(ack.view);
         } catch (error) {
             if (pending.current !== cmd) return;
             if (error instanceof AccountError && error.status >= 400 && error.status < 500 && error.status !== 429 && error.status !== 408) {
                 pending.current = null;
-                submittedPlay.current = null;
+                commandBase.current = null;
                 clearPresentation();
             }
             throw error;

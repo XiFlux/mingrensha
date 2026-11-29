@@ -1,6 +1,6 @@
-import type { RoomView } from '../../contracts/room';
+import type { RoomCommand, RoomView } from '../../contracts/room';
 import type { Action, reducer } from '../salon/game/reducer.contract';
-import type { GameState } from '../salon/game/types';
+import type { GameState, WuxieWindow } from '../salon/game/types';
 import { nativeRule } from '../salon/native';
 
 const reduceSelection = nativeRule<typeof reducer>('reducer');
@@ -15,20 +15,54 @@ export function sameRoomVersion(a: RoomView, b: RoomView) {
   return sameRoomSeat(a, b) && a.version === b.version;
 }
 
-export function confirmsSalonPlay(base: RoomView, next: RoomView, cardId: string) {
+function sameCounterWindow(a: WuxieWindow, b: WuxieWindow) {
+  return a.tableSeq === b.tableSeq && a.kind === b.kind && a.source === b.source &&
+    a.target === b.target && a.chain === b.chain;
+}
+
+export function confirmsSalonCommand(base: RoomView, next: RoomView, command: RoomCommand) {
   const oldState = base.salon, state = next.salon;
-  if (!sameRoomSeat(base, next) || next.version <= base.version || !oldState || !state) return false;
+  const action = command.action;
+  if (!action || !sameRoomSeat(base, next) || next.version <= base.version || !oldState || !state) return false;
+  const ownCounter = oldState.phase === 'skill' && oldState.skillPrompt?.type === 'wuxie' &&
+    oldState.skillPrompt.source === base.self && base.salonActor === base.self;
+  const previousCounter = oldState.wuxie, current = state.wuxie;
+  if (action.type === 'WUXIE' && !action.use && ownCounter && previousCounter) {
+    // A pass affects only the old question. Once it is closed, an overdue receipt
+    // is irrelevant, including when the server timed out the response itself.
+    if (state.phase !== 'skill' || (next.salonActor != null && next.salonActor !== next.self)) return true;
+    if (next.salonActor !== next.self || !state.skillPrompt) return false;
+    if (state.skillPrompt.type !== 'wuxie') return true;
+    return state.skillPrompt.source === next.self && !!current && !sameCounterWindow(previousCounter, current);
+  }
+  if (action.type === 'SELECT_CARD') {
+    // Only the current responder receives their private prompt and selection.
+    return ownCounter && !!previousCounter && !!current && base.salonClock?.id !== undefined &&
+      base.salonClock.id === next.salonClock?.id && state.phase === 'skill' &&
+      state.skillPrompt?.type === 'wuxie' && state.skillPrompt.source === next.self && next.salonActor === next.self &&
+      sameCounterWindow(previousCounter, current) &&
+      oldState.selectedCardId !== action.cardId && state.selectedCardId === action.cardId;
+  }
+  let cardId: string | null | undefined;
+  if (action.type === 'PLAY') {
+    cardId = command.selection?.cardId || oldState.selectedCardId;
+  } else if (action.type === 'WUXIE' && ownCounter && previousCounter && action.use && action.method === 'normal' &&
+      action.cardId === oldState.selectedCardId && next.version === base.version + 1) {
+    cardId = action.cardId;
+  } else return false;
+  if (!cardId) return false;
   const before = oldState.players[base.self], after = state.players[next.self];
   const holds = (player: typeof before) => player.hand.some(c => c.id === cardId) || player.buildings?.some(c => c.id === cardId);
   if (!before || !after || !holds(before) || holds(after)) return false;
   // Someone else's discard/steal or a timeout can also empty a hand. Require a new
   // public play or equipment move by the original seat before releasing its HTTP lock.
   // `seq` is the next table entry number, whereas `cardMoveSeq` is the last move ID.
-  return state.table.some(entry => entry.seq >= oldState.seq && entry.from === base.self &&
-    (entry.fromZone === 'hand' || entry.fromZone === 'building') && entry.card.id === cardId) ||
-    state.cardMoves?.some(move => move.id > (oldState.cardMoveSeq ?? 0) && move.from.pid === base.self &&
+  const fromTable = state.table.some(entry => entry.seq >= oldState.seq && entry.from === base.self &&
+    (entry.fromZone === 'hand' || entry.fromZone === 'building') && entry.card.id === cardId &&
+    (action.type === 'PLAY' || (entry.seq === oldState.seq && entry.card.kind === 'wuxie')));
+  return fromTable || (action.type === 'PLAY' && state.cardMoves?.some(move => move.id > (oldState.cardMoveSeq ?? 0) && move.from.pid === base.self &&
       (move.from.area === 'hand' || move.from.area === 'building') &&
-      (move.reason === 'use' || move.reason === 'equip') && move.card.id === cardId);
+      (move.reason === 'use' || move.reason === 'equip') && move.card.id === cardId));
 }
 
 export function allowsSalonDraft(view: RoomView) {

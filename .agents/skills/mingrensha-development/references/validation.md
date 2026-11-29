@@ -41,7 +41,7 @@ Go 正式规则及账号房可在 `backend/` 中执行 `go test ./internal/local
 先运行 `npm run dev`。本地引擎浏览器检查使用 Playwright 与 Edge（`msedge`），默认访问回环地址 5180，支持 `LOCAL_BROWSER_URL`；没有浏览器环境时报告未执行。
 
 - `npm run check:local-effects` 验证旧受伤、光束、日志不随选择重播，并验证新伤害仍正常出现。
-- `npm run check:online-play-feedback` 在构建后验证普通联机出牌的浏览器反馈、延迟确认、服务端拒绝和旧服兼容。后端命令验证另由 Go 测试覆盖。
+- `npm run check:online-play-feedback` 在构建后验证联机出牌反馈、延迟确认、服务端拒绝和旧服兼容。单独运行 `npm run check:online-play-feedback -- clock clock-mobile clock-pass` 可检查无懈、反无懈和放弃响应的结算、响应读条，以及房间推送先于 HTTP 回执时的连续操作。后端命令验证另由 Go 测试覆盖。
 - `npm run check:card-zone-ui`、`npm run check:modes-ui` 等用于各自界面需求，执行前读取脚本确认环境。
 - 五人正式账号房从 `?view=online` 创建，覆盖五名玩家准备、确认选角、处理私密决策、断线刷新与历史角色包选项。配置专用数据库后，`go test ./internal/online -run TestSalonRoomRestartDuringMulligan` 验证刷牌决策跨服务重启和重复命令回执。
 - 从大厅分别进入 2v2 和斗地主，使用不同账号验证六位房号邀请、准备、有序选角和本人手牌；在选角或刷牌时重启 Go，确认席位、倒计时、已用次数和重复指令回执。通过短暂返回 502 的同源代理复测，无需刷新即可接回 SSE 并继续操作。

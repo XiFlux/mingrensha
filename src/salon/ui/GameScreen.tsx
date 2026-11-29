@@ -555,12 +555,13 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   const revisionTrial=config.skillDemo?(config.chars[0]==='xujiayin'?'许家印试演':config.chars[0]==='huang'?'黄金荣试演':config.chars[0]==='tokugawa_gashuin'?'德川试演':config.chars[1]==='huang'&&identity?'赎路试演':null):null;
   const range = choosingSha ? attackRange(state, HUMAN) : 0;
   const clock = online?.clock;
-  const personalWire = clock && !clock.clock.shared && online?.canAct;
+  // The server's decision window keeps running while an HTTP acknowledgment is in flight.
+  const visibleClock = clock && (clock.clock.shared || clock.clock.actor === HUMAN) ? clock : null;
   const vote = online?.surrender;
 
 
   return (
-    <ClockContext.Provider value={online?.canAct?clock??null:null}>
+    <ClockContext.Provider value={visibleClock}>
       <TableScene inkStarted={inkStarted} table={state.table} seats={seats} deckCount={state.deck.length} discard={state.discard} hiddenDiscardIds={flyingDiscards} reduced={reduced} flyMs={flyMs} names={names} lastDraw={state.lastDraw} discardFx={state.discardFx} turnSeat={opening || state.phase === 'over' ? null : state.players[state.turn].seat} />
 
       <div className={`stage mode-${state.mode}${opening ? ' is-mulligan' : ''}`} ref={stageRef}>
@@ -700,7 +701,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             {isXu&&human.alive&&<SkillAction target={skillActionRoot} skill="choujian"><button type="button" className={`btn btn-skill${buildingView?' is-on':''}`} aria-label="筹建 · 切换手牌与楼" aria-pressed={buildingView} title={buildingViewLocked?'当前决策只能使用指定区域，完成后可继续查看楼':'仅切换查看区域；供楼在出牌阶段开始时自动询问'} disabled={buildingViewLocked} onClick={()=>{previewId.current = null;dispatch({type:'XU_TOGGLE_VIEW'});}}>筹建</button></SkillAction>}
 
             {config.tutorial && <TutorialCoach state={state} onExit={onMenu} />}
-            {personalWire && !overlayOpen && <DecisionClock {...clock!}/>}
+            {visibleClock && !overlayOpen && <DecisionClock {...visibleClock}/>}
             {online?.pendingPlayCardId ? <p className="hint" role="status">正在出牌…</p> : commandDesk}
             {!online?.pendingPlayCardId && hint && !inkStudy && !commandDesk && <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering && !comboAsk && !boardChoice && !bingjian ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
               {hint}

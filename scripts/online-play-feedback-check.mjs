@@ -117,6 +117,68 @@ function installRoom(mode) {
     applied.set(cmd.commandId,structuredClone(room));
   };
   test.push = () => stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));
+  if (mode.startsWith('clock')) {
+    let clockKey, starts, deadline;
+    test.clockStep = step => {
+      const give = (pid,kind) => {
+        const index=full.deck.findIndex(c=>c.kind===kind);
+        if (index<0) throw Error('Missing fixture card '+kind);
+        const [card]=full.deck.splice(index,1);
+        full.players[pid].hand.push(card);
+        return card;
+      };
+      const reduce = action => {full=native('reducer',full,action);};
+      if (step === 'open') {
+        full.deck.push(...full.players.flatMap(p=>p.hand));
+        // Give both human seats a legal response regardless of character-specific counters.
+        for (const p of full.players) { p.hand=[]; p.isHuman=true; p.skillsDisabled=true; }
+        const duel=give(0,'juedou');
+        test.myCounter=give(0,'wuxie').id;
+        test.followCard=give(0,'sha').id;
+        give(1,'wuxie');
+        give(1,'sha');
+        reduce({type:'SELECT_CARD',cardId:duel.id});
+        reduce({type:'TOGGLE_TARGET',playerId:1});
+        reduce({type:'PLAY'});
+      } else if (step === 'push-command') {
+        const action=held.at(-1).cmd.action;
+        if (!native('allowedAction',full,room.self,action)) throw Error('Illegal client action '+action.type);
+        full.viewerId=room.self;
+        reduce(action);
+      } else if (step === 'counter') {
+        const pid=native('decisionOwner',full);
+        full.viewerId=pid;
+        const card=full.players[pid].hand.find(c=>c.kind==='wuxie');
+        if (!card) throw Error('Expected a real counter card');
+        reduce({type:'WUXIE',use:true,cardId:card.id,method:'normal'});
+      } else if (step === 'pass') {
+        full.viewerId=native('decisionOwner',full);
+        reduce({type:'WUXIE',use:false});
+      } else if (step === 'give-up') {
+        full.viewerId=native('decisionOwner',full);
+        reduce({type:'GIVE_UP'});
+      } else if (step !== 'refresh') throw Error('Unknown clock step');
+      for (let i=0;full.phase==='resolving' && i<40;i++) reduce({type:'RESOLVE'});
+      const decision=native('timedDecision',full);
+      if (!decision) throw Error('No clock at '+full.phase+' / '+step);
+      const durationMs=decision.kind==='play'?90000:20000;
+      if (clockKey!==decision.key) {
+        starts=Date.now()-2500;
+        deadline=starts+durationMs;
+        clockKey=decision.key;
+      }
+      const salon=native('playerView',full,room.self);
+      room={...room,version:room.version+1,salon,salonActor:decision.actor,phase:salon.phase,
+        localSelection:decision.kind==='play',serverTime:Date.now(),deadline,
+        salonClock:{id:deadline,actor:decision.actor,kind:decision.kind,shared:decision.shared,startedAt:starts,durationMs}};
+      test.push();
+      if (step==='push-command') {
+        applied.set(held.at(-1).cmd.commandId,structuredClone(room));
+      }
+      return {actor:decision.actor,shared:decision.shared,id:deadline,kind:decision.kind,chain:full.wuxie?.chain,
+        hp:full.players[1].hp,hasCounter:full.players[room.self].hand.some(c=>c.id===test.myCounter)};
+    };
+  }
   test.finish = (outcome,i=held.length-1) => {
     const {cmd,resolve,reject}=held[i];
     if (outcome==='reject') return resolve(response({error:{code:'ROOM_STALE',message:'牌局状态已变化'}},409));
@@ -129,8 +191,8 @@ function installRoom(mode) {
 
 const browser = await chromium.launch({channel:'msedge',headless:true});
 async function check(mode) {
-  const legacy=mode==='legacy', reduced=mode==='reduced';
-  const context=await browser.newContext({viewport:{width:1280,height:800},
+  const legacy=mode==='legacy', reduced=mode==='reduced'||mode==='clock-mobile';
+  const context=await browser.newContext({viewport:mode==='clock-mobile'?{width:844,height:390}:{width:1280,height:800},
     serviceWorkers:'block',reducedMotion:reduced?'reduce':'no-preference'});
   const errors=[];
   try {
@@ -150,6 +212,102 @@ async function check(mode) {
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/?view=online&table=landlord3&room=123456',{waitUntil:'domcontentloaded'});
     await page.locator('.hand-card').first().waitFor({timeout:45000});
+    if (mode.startsWith('clock')) {
+      const step=name=>page.evaluate(name=>roomTest.clockStep(name),name);
+      const visible=async state=>{
+        const wire=page.locator('.dock [role="timer"][data-clock="'+state.id+'"]');
+        await wire.waitFor({state:'visible'});
+        const fill=wire.locator('.wire-length');
+        assert.ok(await fill.evaluate(el=>{
+          const rect=el.getBoundingClientRect();
+          return rect.width>0 && rect.height>0 && rect.left>=0 && rect.right<=innerWidth && rect.top>=0 && rect.bottom<=innerHeight;
+        }),'The countdown fill must be inside the viewport');
+        const remaining=()=>fill.evaluate(el=>el.getBoundingClientRect().width/el.parentElement.getBoundingClientRect().width);
+        const ratio=await remaining();
+        assert.ok(ratio>0 && ratio<1,'The bar must reflect elapsed server time');
+        await page.waitForFunction(({ratio,id})=>{
+          const el=document.querySelector('.dock [data-clock="'+id+'"] .wire-length');
+          return el && el.getBoundingClientRect().width/el.parentElement.getBoundingClientRect().width<ratio-.002;
+        },{ratio,id:state.id});
+      };
+      const first=await step('open');
+      assert.equal(first.shared,true);assert.equal(first.actor,0);
+      const pass=page.getByRole('button',{name:'不响应',exact:true});
+      await pass.waitFor();
+      const checkNextPlay=async play=>{
+        assert.equal(play.kind,'play');assert.equal(play.shared,false);
+        await visible(play);
+        const followCard=await page.evaluate(()=>roomTest.followCard);
+        const follow=page.locator('.hand-card[data-card="'+followCard+'"]');
+        await follow.press('Enter');
+        await page.locator('.hand-card.selected[data-card="'+followCard+'"]').waitFor({timeout:3000});
+        // A late Wuxie ACK must preserve the selection from the next play window.
+        await page.evaluate(()=>roomTest.finish('ack',1));
+        await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+        assert.equal(await follow.getAttribute('aria-pressed'),'true');
+        assert.equal(await page.evaluate(()=>roomTest.commands.length),2);
+        assert.deepEqual(errors,[]);
+      };
+      if (mode==='clock-pass') {
+        await pass.click();
+        await page.waitForFunction(()=>roomTest.commands.length===1);
+        assert.deepEqual(await page.evaluate(()=>roomTest.commands[0].action),{type:'WUXIE',use:false});
+        // An unrelated room update leaves the same player and same decision in place.
+        const unchanged=await step('refresh');
+        assert.equal(unchanged.id,first.id);assert.equal(unchanged.actor,first.actor);
+        await visible(unchanged);
+        await pass.click();
+        assert.equal(await page.evaluate(()=>roomTest.commands.length),1,'An unchanged decision must remain locked');
+        await page.evaluate(()=>roomTest.finish('reject',0));
+        await page.getByText('牌局状态已变化',{exact:true}).waitFor();
+        await pass.click();
+        await page.waitForFunction(()=>roomTest.commands.length===2);
+        const waiting=await step('push-command');
+        assert.equal(waiting.actor,1);
+        assert.equal(waiting.hasCounter,true,'Passing must preserve the card');
+        await pass.waitFor({state:'detached'});
+        await visible(waiting);
+        const duel=await step('pass');
+        assert.equal(duel.kind,'respond');assert.equal(duel.shared,false);
+        const play=await step('give-up');
+        assert.equal(play.hp,first.hp-1);
+        await checkNextPlay(play);
+        console.log('PASS clock-pass (unchanged decision stays locked; confirmed pass releases input before HTTP reply)');
+        return;
+      }
+      const cardId=await page.evaluate(()=>roomTest.myCounter);
+      await page.locator('.hand-card[data-card="'+cardId+'"]').press('Enter');
+      await page.waitForFunction(()=>roomTest.commands.at(-1)?.action.type==='SELECT_CARD');
+      const selected=await step('push-command');
+      assert.equal(selected.id,first.id,'Selecting a response card preserves its deadline');
+      const respond=page.getByRole('button',{name:'响应',exact:true});
+      await respond.waitFor();
+      await visible(first);
+      await respond.click();
+      await page.waitForFunction(()=>roomTest.commands.at(-1)?.action.type==='WUXIE',null,{timeout:3000});
+      assert.deepEqual(await page.evaluate(()=>roomTest.commands.at(-1).action),{type:'WUXIE',use:true,cardId,method:'normal'});
+      // The selection HTTP reply arrives after submitting Wuxie.
+      await page.evaluate(()=>roomTest.finish('ack',0));
+      const next=await step('push-command');
+      assert.equal(next.shared,true);assert.equal(next.actor,1);assert.equal(next.chain,1);
+      assert.equal(next.hasCounter,false,'The server must consume the exact selected card');
+      await page.getByRole('button',{name:'响应',exact:true}).waitFor({state:'detached'});
+      await visible(next);
+      await page.getByRole('button',{name:'不响应',exact:true}).waitFor({state:'detached'});
+      let play;
+      if (mode==='clock-mobile') {
+        play=await step('pass');
+        assert.equal(play.hp,first.hp,'An uncountered Wuxie cancels the duel');
+      } else {
+        const duel=await step('counter');
+        assert.equal(duel.kind,'respond');assert.equal(duel.shared,false);
+        play=await step('give-up');
+        assert.equal(play.hp,first.hp-1,'Countering Wuxie restores the original duel');
+      }
+      await checkNextPlay(play);
+      console.log('PASS',mode,'(private response, public wait, resumed play)');
+      return;
+    }
     const cardId=await page.evaluate(()=>roomTest.card);
     const hand=page.locator('.hand-card[data-card="'+cardId+'"]');
     const play=page.getByRole('button',{name:'出牌',exact:true});
@@ -344,8 +502,9 @@ async function check(mode) {
 }
 const modes=process.argv.slice(2);
 try {
-  for (const mode of modes.length ? modes : ['normal','reduced','sse','legacy','escape']) {
-    assert.ok(['normal','reduced','sse','legacy','escape'].includes(mode),'Unknown scenario '+mode);
+  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass'];
+  for (const mode of modes.length ? modes : scenarios) {
+    assert.ok(scenarios.includes(mode),'Unknown scenario '+mode);
     await check(mode);
   }
 }
