@@ -39,6 +39,8 @@ src/salon/ui/GameScreen.tsx
 
 ## 内容与生成链路
 
+v0.1.5.14 的生产入口让 Worker 从 GitHub 标签 `art-<清单 SHA-256>` 取媒体。`scripts/publish-art.mjs` 将构建产物验证后发布为仅含清单和加密文件的 Git 树。`public/art-sources-v1.js` 提供候选，Worker 并发验证清单、按实测耗时选站，单文件下载失败时换站。兼容 v0.1.5.13 的同源下载协议，已校验的对象继续使用同一 IndexedDB。先发布标签，再激活新网页。
+
 生产构建时，`scripts/art-pack.mjs` 将 `public/assets/` 转为 `/_art/` 内的清单和按内容寻址的 AES-GCM 对象。HTML 中的清单哈希标识本次美术版本。`public/art-worker.js` 校验对象后写入 IndexedDB，按标签页保存完整版本，拦截同源 `/assets/` 和管理端 `/admin/media/` 的 GET/HEAD。视频与音频支持 Range。新增媒体类型时同时维护 MIME 映射和浏览器验收。账号、上传文件、API、SSE 和引擎沿用各自路径。公网使用 HTTPS。
 
 ```text
@@ -77,5 +79,7 @@ Go 能力与预设
 开发 Vite 默认为 5180，`/api`、`/health` 代理到默认 8080 的 Go API；管理端入口为 `/admin/`。主站构建资源在 `/_app/`，管理端在 `/admin/assets/`，引擎在 `/_engine/`，不要混用路径。
 
 账号服务认证使用 HttpOnly Cookie；已登录写请求携带 CSRF，保持同源校验。唯一管理员在首次初始化时创建，无默认管理员密码；公开 UID 与内部账号 UUID 不可混淆。迁移位于 `backend/migrations/`，已发布文件不可修改，新的结构变更新增编号。
+
+正式账号房在普通出牌窗口用席位视图的 `localSelection` 表示可以暂存在浏览器的选择。浏览器通过 Go/Wasm 计算选牌和目标，将选择随操作一起提交。服务端按房间版本复核并原子提交。出牌起手只改变本人手牌外观，飞牌、伤害、日志及对手视图依赖服务端更新。
 
 部署使用 Nginx、Go 与已有 PostgreSQL。配置及用户数据留在目标环境，不能用开发样例覆盖。静态页面、Wasm 和 API 应作为兼容的一份发布交付；详细升级与回滚以部署文档为准。

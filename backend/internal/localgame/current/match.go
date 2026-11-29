@@ -157,6 +157,86 @@ func (m *Match) setActor(seat int) *record {
 	return object(spread{m.state}, pair{"viewerId", float64(seat)})
 }
 
+// LocalSelection holds only the inputs a player could have selected on this turn.
+type LocalSelection struct {
+	CardID  string `json:"cardId"`
+	Targets []int  `json:"targets"`
+}
+
+func (s *LocalSelection) UnmarshalJSON(data []byte) error {
+	// Decoding directly into []int would turn a JSON null target into seat 0.
+	var wire struct {
+		CardID  string `json:"cardId"`
+		Targets []*int `json:"targets"`
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&wire); err != nil {
+		return err
+	}
+	if wire.Targets == nil {
+		return errors.New("缺少目标数组")
+	}
+	targets := make([]int, len(wire.Targets))
+	for i, target := range wire.Targets {
+		if target == nil {
+			return errors.New("目标座位无效")
+		}
+		targets[i] = *target
+	}
+	*s = LocalSelection{wire.CardID, targets}
+	return nil
+}
+
+func (m *Match) CanSelectLocally(seat int) bool {
+	if m.Phase() != "play" || m.Turn() != seat || m.Owner() != seat ||
+		!truth(field(field(field(m.state, "players"), seat), "isHuman")) {
+		return false
+	}
+	for _, key := range []string{"selectedCardId", "wyq", "juntongMode", "inkCommit", "inkDeclare", "huomoFree", "ask", "skillPrompt", "pending", "takeRequest", "dying", "wuxie"} {
+		if truth(field(m.state, key)) {
+			return false
+		}
+	}
+	return len(items(field(m.state, "selectedTargets"))) == 0 && !truth(guiluActive(m.state, float64(seat)))
+}
+
+// ActWithSelection applies the same rules as successive clicks, publishing only the final state.
+func (m *Match) ActWithSelection(seat int, raw json.RawMessage, selection *LocalSelection) (err error) {
+	if selection == nil {
+		return m.Act(seat, raw)
+	}
+	defer guard(&err)
+	if !m.CanSelectLocally(seat) {
+		return errors.New("当前窗口不能提交本地选牌")
+	}
+	seats := len(items(field(m.state, "players")))
+	if selection.Targets == nil || len(selection.Targets) > seats || selection.CardID == "" ||
+		len(selection.CardID) > 512 || !truth(playableCard(m.state, float64(seat), selection.CardID)) {
+		return errors.New("选择的牌或目标无效")
+	}
+	draft := Match{clone(m.state).(*record)}
+	draft.state = reducer(draft.setActor(seat), object(pair{"type", "SELECT_CARD"}, pair{"cardId", selection.CardID})).(*record)
+	for i, target := range selection.Targets {
+		if target < 0 || target >= seats {
+			return errors.New("目标越界")
+		}
+		next := reducer(draft.state, object(pair{"type", "TOGGLE_TARGET"}, pair{"playerId", float64(target)})).(*record)
+		// The interactive reducer can ignore, deselect or replace a target. An atomic
+		// request must instead reconstruct the exact requested targets in order.
+		targets := items(field(next, "selectedTargets"))
+		if len(targets) != i+1 || targets[i] != float64(target) {
+			return errors.New("选择的目标不合法或重复")
+		}
+		draft.state = next
+	}
+	if err := draft.Act(seat, raw); err != nil {
+		return err
+	}
+	m.state = draft.state
+	return nil
+}
+
 //go:embed actions.json
 var actionJSON []byte
 

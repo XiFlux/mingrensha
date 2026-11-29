@@ -345,6 +345,9 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 	// Hashing never holds the global room lock. Credentials never enter command
 	// hashes (which would provide a fast dictionary oracle) or persisted snapshots.
 	if c.Kind == "join" {
+		if c.Selection != nil {
+			return Ack{}, game.ErrRule
+		}
 		password := ""
 		if len(passwords) > 0 {
 			password = passwords[0]

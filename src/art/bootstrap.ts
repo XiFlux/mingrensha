@@ -8,9 +8,10 @@ type ArtProgress = {
   totalBytes: number;
 };
 
-type ArtMessage = ArtProgress | { type: 'pending' | 'ready' } | { type: 'error'; message: string };
+type ArtRoute = { type: 'scan'; count: number } | { type: 'source'; name: string };
+type ArtMessage = ArtProgress | ArtRoute | { type: 'pending' | 'ready' } | { type: 'error'; message: string };
 
-const workerPath = '/art-worker.js';
+const workerPath = '/art-worker.js?delivery=github-v1';
 const setupTimeout = 30_000;
 
 async function getController(): Promise<ServiceWorker> {
@@ -48,7 +49,7 @@ async function getController(): Promise<ServiceWorker> {
   });
 }
 
-function prepare(worker: ServiceWorker, manifest: string, onProgress: (value: ArtProgress) => void): Promise<void> {
+function prepare(worker: ServiceWorker, manifest: string, onUpdate: (value: ArtProgress | ArtRoute) => void): Promise<void> {
   return new Promise((resolve, reject) => {
     const { port1, port2 } = new MessageChannel();
     let idleTimer: number;
@@ -73,9 +74,11 @@ function prepare(worker: ServiceWorker, manifest: string, onProgress: (value: Ar
         case 'pending':
           watch();
           break;
+        case 'scan':
+        case 'source':
         case 'progress':
           watch();
-          onProgress(data);
+          onUpdate(data);
           break;
         case 'ready':
           cleanup();
@@ -91,7 +94,7 @@ function prepare(worker: ServiceWorker, manifest: string, onProgress: (value: Ar
     watch();
     try {
       if (navigator.serviceWorker.controller !== worker) changed();
-      else worker.postMessage({ type: 'prepare-art', manifest }, [port2]);
+      else worker.postMessage({ type: 'prepare-art', delivery: 'github-v1', manifest }, [port2]);
     } catch (error) {
       fail(error);
     }
@@ -108,8 +111,22 @@ export async function startWithArt(startApp: () => Promise<unknown>): Promise<vo
   const progress = document.getElementById('art-progress') as HTMLProgressElement;
   const detail = document.getElementById('art-detail')!;
   const retry = document.getElementById('art-retry') as HTMLButtonElement;
-  const onProgress = ({ completed, total, loaded, totalBytes }: ArtProgress) => {
-    const caption = total ? '正在下载美术与动画资源' : '本地资源已就绪';
+  let source = '';
+  const onUpdate = (update: ArtProgress | ArtRoute) => {
+    if (update.type === 'scan') {
+      status.textContent = '正在测速，检测 ' + update.count + ' 条 GitHub 下载线路…';
+      progress.removeAttribute('value');
+      progress.removeAttribute('aria-valuetext');
+      detail.textContent = '';
+      return;
+    }
+    if (update.type === 'source') {
+      source = update.name;
+      status.textContent = '正在下载美术与动画资源 · ' + source;
+      return;
+    }
+    const { completed, total, loaded, totalBytes } = update;
+    const caption = total ? '正在下载美术与动画资源' + (source ? ' · ' + source : '') : '本地资源已就绪';
     if (status.textContent !== caption) status.textContent = caption;
     const percent = totalBytes ? Math.min(100, Math.floor(loaded / totalBytes * 100)) : 100;
     progress.max = totalBytes || 1;
@@ -130,7 +147,7 @@ export async function startWithArt(startApp: () => Promise<unknown>): Promise<vo
       retry.hidden = true;
       detail.textContent = '';
       const controller = await getController();
-      await prepare(controller, manifest, onProgress);
+      await prepare(controller, manifest, onUpdate);
     }
     openingApp = true;
     status.textContent = '正在打开页面…';

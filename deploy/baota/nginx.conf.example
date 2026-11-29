@@ -53,7 +53,7 @@ location ^~ /_app/ {
     try_files $uri @mrs_previous_asset;
     add_header Cache-Control "public, max-age=31536000, immutable";
 }
-location = /art-worker.js {
+location ~ ^/(art-worker|art-sources-v1)\.js$ {
     types { }
     default_type application/javascript;
     try_files $uri @mrs_previous_worker;

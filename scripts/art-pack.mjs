@@ -71,6 +71,7 @@ export function artPack({ admin = false } = {}) {
       writeFileSync(join(root, '_art', 'manifests', pack.version + '.json'), pack.manifest);
       if (admin) {
         copyFileSync(join(publicDir, 'art-worker.js'), join(root, 'art-worker.js'));
+        copyFileSync(join(publicDir, 'art-sources-v1.js'), join(root, 'art-sources-v1.js'));
         return;
       }
       // Keep Vite's public URL recognition for CSS while distributing only sealed media.

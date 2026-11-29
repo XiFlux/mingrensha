@@ -17,7 +17,7 @@ const entryArt = entry => readFileSync(join(root, entry), 'utf8')
   .match(/<meta name="mrs-art-manifest" content="(\/_art\/manifests\/[0-9a-f]{64}\.json)"/)?.[1];
 const artURL = entryArt('index.html');
 if (!artURL || entryArt('admin/index.html') !== artURL) throw new Error('Game/admin art manifests must match');
-if (!existsSync(join(root, 'art-worker.js')) || existsSync(join(root, 'assets')))
+if (!existsSync(join(root, 'art-worker.js')) || !existsSync(join(root, 'art-sources-v1.js')) || existsSync(join(root, 'assets')))
   throw new Error('Expected an art worker and sealed web assets');
 const manifestBytes = readFileSync(join(root, artURL.slice(1)));
 const sha256 = data => createHash('sha256').update(data).digest('hex');

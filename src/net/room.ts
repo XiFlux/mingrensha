@@ -12,7 +12,7 @@ export const roomPreview = (code: string) => request<{
     matchId: string;
     hasPassword: boolean;
 }>(`/rooms/${code}/preview`);
-export const roomCommand = (code: string, command: RoomCommand, csrf: string, password?:string) => request<RoomAck>(`/rooms/${code}/commands`, { ...command,...(password===undefined?{}:{password}) }, csrf);
+export const roomCommand = (code: string, command: RoomCommand, csrf: string, password?:string, signal?:AbortSignal) => request<RoomAck>(`/rooms/${code}/commands`, { ...command,...(password===undefined?{}:{password}) }, csrf, signal);
 export function watchRoom(code: string, view: (v: RoomView) => void, status: (connected: boolean, reason?: string) => void) {
     let stream:EventSource|null=null,stopped=false;
     let retryTimer: number | undefined;

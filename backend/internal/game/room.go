@@ -132,6 +132,8 @@ type Command struct {
 	Targets  []int           `json:"targets,omitempty"`
 	Order    []string        `json:"order,omitempty"`
 	Number   int             `json:"number,omitempty"`
+
+	Selection *current.LocalSelection `json:"selection,omitempty"`
 }
 
 // PublicMember deliberately has no internal account ID or other players' cards.
@@ -204,6 +206,8 @@ type View struct {
 	PlayOptions  map[string]map[string]PlayOption `json:"playOptions,omitempty"`
 	Combat       *CombatView                      `json:"combat,omitempty"`
 	SkillActions []SkillAction                    `json:"skillActions,omitempty"`
+
+	LocalSelection bool `json:"localSelection,omitempty"`
 }
 
 func RandomID() string {
@@ -333,6 +337,7 @@ func (r *Room) View(user string, now time.Time) View {
 			v.Surrender = &vote
 		}
 		v.Salon = r.Salon.PlayerView(self)
+		v.LocalSelection = r.Engine == SalonEngine && r.Status == "playing" && now.UnixMilli() < r.Deadline && r.Salon.CanSelectLocally(self)
 		v.SalonClock = r.salonClock()
 		owner := r.Salon.Owner()
 		if owner >= 0 {
@@ -343,6 +348,9 @@ func (r *Room) View(user string, now time.Time) View {
 	return v
 }
 func (r *Room) Apply(actor int, c Command, now time.Time) error {
+	if c.Selection != nil && (c.Kind != "action" || r.Engine != SalonEngine || r.Status != "playing") {
+		return invalid("当前指令不能携带本地选牌")
+	}
 	r.normalizeRescue()
 	if !SupportedEngine(r.Engine) {
 		return invalid("房间规则版本不兼容")
@@ -431,7 +439,7 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 		if now.UnixMilli() >= r.Deadline {
 			return invalid("操作时限已到")
 		}
-		if err := r.Salon.Act(actor, c.Action); err != nil {
+		if err := r.Salon.ActWithSelection(actor, c.Action, c.Selection); err != nil {
 			return invalid(err.Error())
 		}
 		r.syncSalon(now)

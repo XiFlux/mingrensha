@@ -23,6 +23,8 @@ import {GameNotices,useGameHint,useGameNotices} from './GameNotices';
 import {OnlineBattleLog} from './OnlineBattleLog';
 import {FullscreenButton} from './GameDisplay';
 import {onlineLogText,onlineResultName,onlinePhaseText} from './onlineText';
+import type { Action } from '../salon/game/reducer.contract';
+import { allowsSalonDraft, confirmsSalonPlay, editSalonDraft, isDraftAction, projectSalonDraft, sameRoomSeat, sameRoomVersion, type SalonDraft } from './salonSelection';
 import '../styles/online.css';
 const SalonTable=lazy(()=>import('../salon/ui/GameScreen').then(m=>({default:m.GameScreen})));
 const POS: SeatPos[] = ['self', 'right', 'topRight', 'topLeft', 'left'];
@@ -51,10 +53,64 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     const animationStart=useRef({code:'',seq:0}), hadConnection=useRef(false), skipEvents=useRef(false);
     const [now, setNow] = useState(Date.now()), [resume, setResume] = useState('');
     const pending = useRef<RoomCommand | null>(null), createID = useRef(freshID()), latest = useRef<RoomView | null>(null), generation = useRef(0), clockOffset = useRef(0);
+    const taskSerial = useRef(0), running = useRef(false), streamReady = useRef(false);
+    const submittedPlay = useRef<{ base: RoomView; cardId: string } | null>(null);
+    const [draft, setDraft] = useState<SalonDraft | null>(null), draftRef = useRef<SalonDraft | null>(null);
+    const [pendingPlayCardId, setPendingPlayCardId] = useState<string>();
+    function changeDraft(next: SalonDraft | null) {
+        draftRef.current = next;
+        setDraft(next);
+    }
+    function clearPresentation() {
+        changeDraft(null);
+        setPendingPlayCardId(undefined);
+    }
+    function invalidateRequests() {
+        taskSerial.current++;
+        running.current = false;
+        pending.current = null;
+        submittedPlay.current = null;
+        setBusy(false);
+        clearPresentation();
+    }
+    function releaseSeat() {
+        generation.current++;
+        invalidateRequests();
+        streamReady.current = false;
+        hadConnection.current = false;
+        skipEvents.current = false;
+        animationStart.current = {code:'',seq:0};
+        latest.current = null;
+        setView(null);
+        setConnected(false);
+        setResume('');
+    }
+    function finishDeparture(kind: 'leave' | 'escape') {
+        const mode = latest.current?.mode ?? hallMode;
+        releaseSeat();
+        setConfirm(null);
+        history.replaceState(null, '', roomPath(mode));
+        setMessage(kind === 'escape' ? '已离席，电脑将接手。' : '已离开房间。');
+    }
     const accept = (received: RoomView) => {
         // Older servers can send a null log in their final view.
-        const next = received.log == null ? {...received, log: []} : received;
-        if (latest.current?.code === next.code && next.version < latest.current.version) return;
+        let next = received.log == null ? {...received, log: []} : received;
+        const previous = latest.current;
+        if (previous?.code === next.code && next.version < previous.version) return;
+        const cmd = pending.current;
+        if (previous?.code === next.code && cmd?.matchId === next.matchId && next.version > cmd.expectedVersion &&
+            (cmd.kind === 'leave' || cmd.kind === 'escape') && (next.self < 0 || next.status === 'closed')) {
+            finishDeparture(cmd.kind);
+            return;
+        }
+        const play = submittedPlay.current;
+        if ((previous && !sameRoomSeat(previous, next)) || (play && confirmsSalonPlay(play.base, next, play.cardId))) invalidateRequests();
+        else if (previous && previous.version !== next.version) clearPresentation();
+        else if (previous?.salon && next.salon) {
+            // SSE and POST can deliver the same version. Keep one table/effect snapshot.
+            next = { ...next, salon: previous.salon };
+            if (!allowsSalonDraft(next)) changeDraft(null);
+        }
         if (animationStart.current.code !== next.code) {
             const inMatch = next.status === 'playing' || next.status === 'finished';
             animationStart.current = {code: next.code, seq: inMatch ? next.eventSeq : 0};
@@ -81,31 +137,46 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         }
     } }).catch(e => { if (live)
         setMessage(e.message); }).finally(() => { if (live)
-        setLoaded(true); }); return () => { live = false; generation.current++; }; }, []);
+        setLoaded(true); }); return () => { live = false; generation.current++; taskSerial.current++; pending.current=null; }; }, []);
     const activeCode = view?.code;
     useEffect(() => {
         if (!activeCode || !session || view?.status === 'closed' || view?.self === -1)
             return;
         const gen = ++generation.current;
+        streamReady.current = false;
         setConnected(false);
-        return watchRoom(activeCode, v => { if (gen === generation.current)
-            accept(v); }, (v, reason) => { if (gen === generation.current) {
-            if(!v&&hadConnection.current)skipEvents.current=true; if(v)hadConnection.current=true; setConnected(v);
+        return watchRoom(activeCode, v => { if (gen === generation.current) {
+            accept(v);
+            if (gen !== generation.current) return;
+            streamReady.current = true;
+            hadConnection.current = true;
+            setConnected(true);
+        } }, (v, reason) => { if (gen === generation.current) {
+            // An opened stream sends a fresh personal snapshot before input resumes.
+            if (!v) {
+                if (hadConnection.current) skipEvents.current=true;
+                streamReady.current = false;
+                setConnected(false);
+                clearPresentation();
+            }
             if (reason) {
                 if (reason === 'gone') {
-                    latest.current = null; setView(null); setResume(''); pending.current=null;
+                    const kind = pending.current?.kind;
+                    if (kind === 'leave' || kind === 'escape') { finishDeparture(kind); return; }
+                    releaseSeat();
                     history.replaceState(null,'',roomPath(hallMode));
                     setMessage('房间已关闭或席位已释放。');
                     return;
                 }
                 setMessage(reason === 'replaced' ? '已在其他页面连接；请返回该页面或刷新当前页面。' : '登录已失效，请重新登录。');
                 if (reason === 'unauthenticated') {
+                    releaseSeat();
                     setSession(null);
                     setAuth(true);
-                }
+                } else invalidateRequests();
             }
         } });
-    }, [activeCode, session?.user.id, view?.status === 'closed', view?.self === -1]);
+    }, [activeCode, session?.user.id, view?.status === 'closed', view?.self]);
     const inSalonGame=!!view?.salon && view.self>=0;
     useEffect(()=>{if (!inSalonGame) setMusicScene('salon');},[inSalonGame]);
     const legacyClock = view?.self !== undefined && view.self >= 0 && !view.salon && view.status !== 'finished';
@@ -114,52 +185,79 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         const timer = setInterval(() => setNow(Date.now()), 1000);
         return () => clearInterval(timer);
     }, [legacyClock]);
-    useEffect(() => { const focus = () => { readSession().then(s => { setSession(s); if (!s) {
-        setConnected(false);
-        setMessage('登录已失效，请重新登录。');
-    } }).catch(() => { }); }; window.addEventListener('focus', focus); return () => window.removeEventListener('focus', focus); }, []);
+    useEffect(() => {
+        let live = true;
+        const focus = () => { readSession().then(s => {
+            if (!live) return;
+            if (s?.user.id !== session?.user.id) releaseSeat();
+            setSession(s);
+            if (!s) setMessage('登录已失效，请重新登录。');
+        }).catch(() => {}); };
+        window.addEventListener('focus', focus);
+        return () => { live = false; window.removeEventListener('focus', focus); };
+    }, [session?.user.id]);
     const open = async (value: string) => { const v = await roomView(value); accept(v); history.replaceState(null, '', roomPath(v.mode??'identity5',value)); };
-    const run = async (task: () => Promise<void>) => { if (busy)
-        return false; setBusy(true); try {
+    const run = async (task: () => Promise<void>) => { if (running.current)
+        return false; const serial = ++taskSerial.current; running.current = true; setBusy(true); try {
         await task();
         return true;
     }
     catch (e) {
+        if (taskSerial.current !== serial) return false;
         setMessage(e instanceof Error ? e.message : '操作失败',true);
-        if (e instanceof AccountError && e.status >= 400 && e.status < 500 && e.status !== 429)
-            pending.current = null;
         if (e instanceof AccountError && e.status === 401) {
+            releaseSeat();
             setSession(null);
             setAuth(true);
         }
         if (e instanceof AccountError && e.code === 'ROOM_STALE' && latest.current) {
             try {
-                accept(await roomView(latest.current.code));
+                const current = await roomView(latest.current.code);
+                if (taskSerial.current === serial) accept(current);
             }
             catch { /* show original error */ }
         }
     }
     finally {
-        setBusy(false);
+        if (taskSerial.current === serial) { running.current = false; setBusy(false); }
     } return false; };
     const command = async (kind: RoomCommand['kind'], extra: Partial<RoomCommand> = {}) => {
         const v = latest.current;
         if (!v || !session)
             return;
+        if (pending.current) throw new Error('上一项操作的结果待确认，请重试原操作。');
         const cmd: RoomCommand = { commandId: freshID(), expectedVersion: v.version, matchId: v.matchId, kind, ...extra };
         pending.current = cmd;
+        const cardId = cmd.selection?.cardId || v.salon?.selectedCardId;
+        submittedPlay.current = cmd.action?.type === 'PLAY' && cardId ? { base:v, cardId } : null;
         await send(cmd);
     };
-    const send = async (cmd: RoomCommand) => { if (!latest.current || !session)
-        return; const ack = await roomCommand(latest.current.code, cmd, session.csrfToken); pending.current = null; accept(ack.view); if (cmd.kind === 'leave' || cmd.kind === 'escape') {
-        generation.current++;
-        setView(null);
-        hadConnection.current=false;skipEvents.current=false;animationStart.current={code:'',seq:0};latest.current = null;
-        setResume('');
-        history.replaceState(null, '', roomPath(hallMode));
-        setConnected(false);
-        setMessage(cmd.kind==='escape'?'已离席，电脑将接手。':'已离开房间。');
-    } };
+    const send = async (cmd: RoomCommand) => {
+        const source = latest.current;
+        if (!source || !session || pending.current !== cmd) return;
+        const timeout = new AbortController();
+        const timer = window.setTimeout(() => timeout.abort(), 15000);
+        try {
+            const ack = await roomCommand(source.code, cmd, session.csrfToken, undefined, timeout.signal);
+            if (pending.current !== cmd || !latest.current || !sameRoomSeat(source, latest.current)) return;
+            if (cmd.kind === 'leave' || cmd.kind === 'escape') {
+                finishDeparture(cmd.kind);
+                return;
+            }
+            pending.current = null;
+            submittedPlay.current = null;
+            clearPresentation();
+            accept(ack.view);
+        } catch (error) {
+            if (pending.current !== cmd) return;
+            if (error instanceof AccountError && error.status >= 400 && error.status < 500 && error.status !== 429 && error.status !== 408) {
+                pending.current = null;
+                submittedPlay.current = null;
+                clearPresentation();
+            }
+            throw error;
+        } finally { window.clearTimeout(timer); }
+    };
     const join = (code:string,password:string) => run(async () => {
         if(!session){setAuth(true);throw new Error('请先登录');}
         if(!/^[1-9][0-9]{5}$/.test(code))throw new Error('请输入6位房间号');
@@ -196,17 +294,34 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         clock: view.salonClock,
         deadline: performance.now() + view.deadline - view.serverTime,
     } : null, [view]);
+    const displayDraft = draft && view && sameRoomVersion(draft.base, view) && allowsSalonDraft(view) ? draft : null;
+    const salonState = useMemo(() => view?.salon && projectSalonDraft(view.salon, displayDraft), [view?.salon, displayDraft]);
+    const dispatchSalon = async (action: Action) => {
+        const current = latest.current;
+        if (!session || !view || !current?.salon || !sameRoomVersion(view, current) || !streamReady.current ||
+            running.current || pending.current || current.salonActor !== current.self) return;
+        const local = allowsSalonDraft(current);
+        const selection = local && draftRef.current && sameRoomVersion(draftRef.current.base, current) ? draftRef.current : null;
+        if (local && isDraftAction(action)) {
+            changeDraft(editSalonDraft(current, selection, action));
+            return;
+        }
+        if (action.type === 'PLAY') setPendingPlayCardId(selection?.cardId || current.salon.selectedCardId || undefined);
+        await run(() => command('action', { action, ...(selection ? {
+            selection: { cardId: selection.cardId, targets: selection.targets },
+        } : {}) }));
+    };
     const issue = (kind:RoomCommand['kind'],extra?:Partial<RoomCommand>)=>void run(()=>command(kind,extra));
     const invite = ()=>void run(async()=>{
         if (!view) return;
         await copyText(new URL(roomPath(view.mode??'identity5',view.code), location.origin).href);
         setMessage('邀请链接已复制');
     });
-    const retry=pending.current&&!busy&&<button className="btn btn-secondary online-retry" onClick={()=>void run(()=>send(pending.current!))}>重试原操作</button>;
+    const retryCommand = pending.current;
+    const retry=retryCommand&&!busy&&<button className="btn btn-secondary online-retry" onClick={()=>void run(()=>send(retryCommand))}>重试原操作</button>;
     const authDialog=auth && <AccountDialog session={session} onSession={s => {
         if(!s||s.user.id!==session?.user.id) {
-            generation.current++; latest.current=null; setView(null); setConnected(false); setTargets([]); pending.current=null;
-            animationStart.current={code:'',seq:0}; setResume('');
+            releaseSeat(); setTargets([]);
             history.replaceState(null,'',roomPath(hallMode,initialCode));
         }
         setSession(s);
@@ -218,7 +333,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
             connected={connected} busy={busy} command={issue} invite={invite} onBack={onBack}
             deadline={salonClock?.deadline??0}/>{retry}{authDialog}</>;
     }
-    if (view?.salon && view.self >= 0) {
+    if (view?.salon && salonState && view.self >= 0) {
         const leaveSalon = () => issue('leave');
         const activeVote=view.surrender;
         const confirmAction=() => {
@@ -227,14 +342,15 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
             setConfirm(null);
         };
         return <Suspense fallback={<div className="screen-loading">布置牌桌…</div>}>
-            <SalonTable key={view.code+'-'+view.matchId} config={{mode:view.salon.mode,seed:0,chars:view.members.map(p=>p.charId)}}
+            <SalonTable key={view.code+'-'+view.matchId+'-'+view.self} config={{mode:view.salon.mode,seed:0,chars:view.members.map(p=>p.charId)}}
                 reduced={displayReduced} setReducedPref={propsReduced} onMenu={leaveSalon} onRestart={()=>issue('rematch')}
                 online={{
-                    state:view.salon, connected, canAct:connected && !busy && view.salonActor===view.self,
+                    state:salonState, connected, canAct:connected && !busy && !pending.current && view.salonActor===view.self,
+                    pendingPlayCardId,
                     clock:salonClock, host:view.host, rematch:!!teamMode, onEscape:()=>setConfirm('escape'),
                     surrender:activeVote, onSurrender:teamMode&&activeVote?()=>setConfirm('surrender'):undefined,
                     members:view.members.map(tableMember),
-                    dispatch:async(action)=>{ await run(()=>command('action',{action})); },
+                    dispatch:dispatchSalon,
                 }}/>
             {!connected&&<div className="net-offline" role="status">正在重连</div>}
             {confirm&&view.salon.phase!=='over'&&<TableDialog title={confirm==='escape'?'离开牌桌':activeVote?.mine?'撤回投降':'投降'} onClose={()=>setConfirm(null)}>
