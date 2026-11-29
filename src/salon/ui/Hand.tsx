@@ -7,6 +7,7 @@ interface Props {
   cards: Card[];
   arriving?: Set<string>;
   selectedIds: string[];
+  committingCardId?: string;
   /** play：单选出牌；discard：多选弃牌 */
   mode: 'play' | 'discard';
   usable: (c: Card) => Usability;
@@ -22,7 +23,7 @@ interface Props {
 }
 
 /** 弧形手牌：根据可用宽度重算间距，张数增加时收紧重叠而不溢出 */
-export const Hand = memo(function Hand({ cards, arriving, selectedIds, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden, zone='hand' }: Props) {
+export const Hand = memo(function Hand({ cards, arriving, selectedIds, committingCardId, mode, usable, interactive, onSelect, reduced, onPreview, isInkHidden, zone='hand' }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ w: 900, cw: 132 });
 
@@ -57,7 +58,7 @@ export const Hand = memo(function Hand({ cards, arriving, selectedIds, mode, usa
   const maxLift = Math.min(20, maxOff * maxOff * 1.6);
 
   return (
-    <div className="hand" data-card-zone={zone} ref={ref}>
+    <div className="hand" data-card-zone={zone} data-reduced-motion={reduced || undefined} ref={ref}>
       {!n&&zone==='building'&&<p className="building-empty">楼区暂无牌<br/><small>许家印出牌阶段开始时，所有存活角色自行选择是否供楼</small></p>}
       {cards.map((c, i) => {
         const mid = (n - 1) / 2;
@@ -67,16 +68,18 @@ export const Hand = memo(function Hand({ cards, arriving, selectedIds, mode, usa
         const lift = maxOff ? (off * off / (maxOff * maxOff)) * maxLift - maxLift : 0;
         const u = availability[i];
         const sel = selectedIds.includes(c.id);
+        const committing = c.id === committingCardId;
         return (
           <button
             key={c.id}
             data-card={c.id}
             type="button"
-            className={`hand-card ${interactive ? '' : 'is-inert'} ${sel ? 'selected' : ''} ${u.ok ? 'usable' : 'unusable'} ${mode === 'discard' ? 'discard-mode' : ''} ${c.virtual ? 'is-virtual' : ''} ${c.ink ? 'is-ink' : ''}`}
+            className={`hand-card ${interactive ? '' : 'is-inert'} ${sel ? 'selected' : ''} ${committing ? 'is-committing' : ''} ${u.ok ? 'usable' : 'unusable'} ${mode === 'discard' ? 'discard-mode' : ''} ${c.virtual ? 'is-virtual' : ''} ${c.ink ? 'is-ink' : ''}`}
             style={{ ['--hand-x' as string]: `${start + i * step}px`, ['--rot' as string]: `${angle}deg`, ['--arc' as string]: `${lift}px`, zIndex: sel && mode === 'play' ? 50 : i + 1 }}
             onClick={() => interactive && onSelect(c.id)}
             // 不可操作时仍保持可聚焦、可悬停，以便查阅卡牌详情
             aria-disabled={!interactive}
+            aria-busy={committing || undefined}
             data-arriving={arriving?.has(c.id) || undefined}
             onMouseEnter={() => onPreview?.(c.id)}
             onMouseLeave={() => onPreview?.(null)}

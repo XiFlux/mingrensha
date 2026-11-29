@@ -59,6 +59,7 @@ export type RoomView = {
     engine: 'identity5-basic-v1'|'identity5-skills-v2'|'identity5-packages-v3'|'salon-v4';
     salon?:import('../src/salon/game/types').GameState;
     salonActor?:number;
+    localSelection?:boolean;
     salonClock?:import('../src/salon/online/DecisionClock').DecisionClockData;
     mode?: RoomMode;
     capacity?: number;
@@ -110,6 +111,7 @@ export type RoomCommand = {
     kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide'|'action'|'bots'|'removeBot'|'rematch'|'surrender'|'escape';
     vote?: boolean;
     action?:import('../src/salon/game/reducer').Action;
+    selection?:{cardId:string; targets:number[]};
     charId?: string;
     cardId?: string;
     target?: number;

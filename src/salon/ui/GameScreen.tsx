@@ -118,7 +118,7 @@ interface Props {
   onMenu: () => void;
   /** 独立验收夹具可提供真实规则快照；产品入口始终从 config 建局。 */
   initialState?: GameState;
-  online?: { state: GameState; canAct: boolean; connected?: boolean; members?:Member[]; host?:number; clock?:ClockView|null; rematch?:boolean; surrender?:Surrender; onSurrender?:()=>void; onEscape?:()=>void; dispatch: (a: Parameters<typeof reducer>[1]) => void | Promise<void> };
+  online?: { state: GameState; canAct: boolean; pendingPlayCardId?: string; connected?: boolean; members?:Member[]; host?:number; clock?:ClockView|null; rematch?:boolean; surrender?:Surrender; onSurrender?:()=>void; onEscape?:()=>void; dispatch: (a: Parameters<typeof reducer>[1]) => void | Promise<void> };
 }
 
 export function GameScreen({ config, reduced, setReducedPref, onRestart: restartParent, onMenu: menuParent, initialState, online }: Props) {
@@ -701,8 +701,8 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
 
             {config.tutorial && <TutorialCoach state={state} onExit={onMenu} />}
             {personalWire && !overlayOpen && <DecisionClock {...clock!}/>}
-            {commandDesk}
-            {hint && !inkStudy && !commandDesk && <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering && !comboAsk && !boardChoice && !bingjian ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
+            {online?.pendingPlayCardId ? <p className="hint" role="status">正在出牌…</p> : commandDesk}
+            {!online?.pendingPlayCardId && hint && !inkStudy && !commandDesk && <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering && !comboAsk && !boardChoice && !bingjian ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
               {hint}
               {myTurn && !boardChoice && !selHidden && sel && (sel.kind === 'nanman' || sel.kind === 'wanjian') && <span className="battle-affected">受影响角色：{aoeTargets(state,HUMAN,sel.kind).map(id=>`${nameOf(state,id)}${human.team&&state.players[id].team===human.team?'（队友）':''}`).join('、') || '无'}；按原牌目标条件依次结算</span>}
               {state.mode !== 'demo6' && choosingSha && !blocked && <span className="hint-sub">攻击范围 {range}</span>}
@@ -883,6 +883,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             cards={visibleCards}
             zone={buildingView?'building':'hand'}
             arriving={arriving}
+            committingCardId={online?.pendingPlayCardId}
             selectedIds={boardChoice ? boardChoice.cards : discarding ? state.discardSel : jinfuAsk ? jinfuAsk.picks : flooding && skill?.type === 'chongyan' ? skill.keep : wyq?.mode === 'zhijian' ? wyq.cards : state.selectedCardId ? [state.selectedCardId] : []}
             mode={discarding ? 'discard' : 'play'}
             usable={boardChoice?.cardUsable ?? handUsable}

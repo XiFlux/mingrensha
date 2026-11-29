@@ -796,6 +796,19 @@ button.seat:focus-visible,
     0 0 26px rgba(232, 200, 130, 0.55),
     0 16px 24px rgba(0, 0, 0, 0.55);
 }
+.stage .hand .hand-card.is-committing {
+  opacity: 1;
+}
+.stage .hand .hand-card.is-committing .card-face {
+  outline: 2px solid #f1dca6;
+  filter: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app:not(.reduced) .hand:not([data-reduced-motion]) .hand-card.is-committing {
+    --raise: 50px;
+    transition: transform 120ms cubic-bezier(.2,.7,.25,1);
+  }
+}
 /* 弃牌阶段：多选，选中的牌朱红描边并标“弃” */
 .hand-card.discard-mode.selected {
   --raise: 22px;
