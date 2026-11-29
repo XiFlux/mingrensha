@@ -10,7 +10,16 @@
 4. 完成适用检查后，向 `main` 提交 PR；尚未完成的工作使用 Draft PR。
 5. 根据评审意见更新同一分支，补充验证结果。由维护者确认后合并；贡献者无需自行发布或部署。
 
-本仓库为私有仓库，提交者需要具备访问权限。无法访问时请联系仓库维护者授权。
+## 版本 PR 与标签
+
+普通 PR 在模板的版本栏填「不涉及发布」。交付新版本时，提交者为每个版本各列一行，给出四段式 `package.json.releaseVersion`、更新说明链接和已验证的完整提交 SHA。宝塔部署包用包内 `release.json` 核对 `version`、`commit` 和 `dirty: false`。其他格式的产物可引用构建记录中的源码提交。例如 `releaseVersion` 为 `0.1.5.15` 时，源码标签为 `v0.1.5.15`。
+
+维护者负责在合并后逐个发布附注标签。一个 PR 含多个版本时，保留每个版本独立的已验证提交，选择能将这些提交纳入 `main` 历史的合并方式。补历史标签时也按同一流程核对。
+
+1. 运行 `git fetch origin main`，用 `git merge-base --is-ancestor <SHA> origin/main` 确认目标提交已进入主分支（退出码为 0）。用 `git show <SHA>:package.json` 核对 `releaseVersion`，并检查该提交包含对应更新说明。有部署包时，使用包内记录的构建提交。
+2. 用 `git ls-remote --tags origin "refs/tags/<标签>" "refs/tags/<标签>^{}"` 核对远端。附注标签取 `^{}` 行的提交 SHA，轻量标签取直接引用。已有标签与目标一致即可记为完成。发现同名标签指向不同提交时，停止并记录差异，保留现有引用。
+3. 查询成功且远端缺失时，运行 `git tag -a <标签> <SHA> -m "<版本及变更摘要>"`，再运行 `git push origin refs/tags/<标签>`。本地已有同名标签时，先确认 `git cat-file -t refs/tags/<标签>` 返回 `tag`，且 `git rev-parse "refs/tags/<标签>^{commit}"` 与目标一致，再复用它。每次只推送本次列明的标签。
+4. 重跑第 2 步的远端查询，在 PR 中逐项记录经核验的标签与 SHA。GitHub 的 Tags 页提供源码归档。需要分发安装包时，另建 GitHub Release 并核对附件。美术资源使用独立的 `art-<清单摘要>` 标签。
 
 ## 使用 AI 协助开发
 
