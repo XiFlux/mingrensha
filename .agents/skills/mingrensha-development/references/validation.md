@@ -40,7 +40,7 @@ Go 正式规则和邀请桌可在 `backend/` 中执行 `go test ./internal/local
 - `npm run check:card-zone-ui`、`npm run check:modes-ui` 等用于各自界面需求，执行前读取脚本确认环境。
 - 五人正式账号房从 `?view=online` 创建，覆盖五名玩家准备、确认选角、处理私密决策、断线刷新与历史角色包选项。配置专用数据库后，`go test ./internal/online -run TestSalonRoomRestartDuringMulligan` 验证刷牌决策跨服务重启和重复命令回执。
 - 邀请桌从 `?mode=online` 进入。用两个独立浏览器会话测试邀请链接、准备和选角，进入牌桌后核对各自手牌与可操作席位。Go 的 `TestGuestDraftAndPrivateRedraw` 也是该路径的回归用例。
-- `npm run check:online` 需要独立测试 API、数据库及 `ONLINE_UI_URL`，会注册五位玩家，对旧首页和账号房控件也有断言。运行前核对其选择器与目标入口，报告实际覆盖的页面和规则。
+- `npm run check:online` 需要独立测试 API、数据库及 `ONLINE_UI_URL`，会注册五名测试玩家，从新版大厅的「账号房间」进入，显式选择后台角色包，验证历史账号房的出牌、私有视图与重连。新版正式账号房需另测默认规则、选角和刷牌。
 - `npm run check:online-skills` 需要独立五人检查产生的 `ONLINE_SKILLS_PROFILE`；其中含测试账号资料，不能提交或展示凭据。
 - 后台浏览器检查的参数见 `backend/README.md` 和对应脚本，不猜测默认管理员或读取生产凭据。
 
