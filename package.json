@@ -14,6 +14,7 @@
     "check:player-social": "node scripts/player-social-check.mjs",
     "check:initial-setup": "node scripts/initial-setup-check.mjs",
     "check:online": "node scripts/online-room-check.mjs",
+    "check:online-close": "node scripts/online-room-close-check.mjs",
     "dev": "vite --port 5180",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --port 5181",

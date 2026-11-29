@@ -41,6 +41,7 @@ Go 正式规则及账号房可在 `backend/` 中执行 `go test ./internal/local
 - 五人正式账号房从 `?view=online` 创建，覆盖五名玩家准备、确认选角、处理私密决策、断线刷新与历史角色包选项。配置专用数据库后，`go test ./internal/online -run TestSalonRoomRestartDuringMulligan` 验证刷牌决策跨服务重启和重复命令回执。
 - 从大厅分别进入 2v2 和斗地主，使用不同账号验证六位房号邀请、准备、有序选角和本人手牌；在选角或刷牌时重启 Go，确认席位、倒计时、已用次数和重复指令回执。通过短暂返回 502 的同源代理复测，无需刷新即可接回 SSE 并继续操作。
 - `npm run check:online` 需要独立测试 API、数据库及 `ONLINE_UI_URL`，会注册五名测试玩家，从新版大厅的「账号房间」进入，显式选择后台角色包，验证历史账号房的出牌、私有视图与重连。新版正式账号房需另测默认规则、选角和刷牌。
+- `npm run check:online-close` 在独立回环测试站点（`ONLINE_UI_URL`）注册五个测试账号，验证三种模式的最后一人离席、关房推送、丢失回执后重试，以及再次建房和加入。
 - `npm run check:online-skills` 需要独立五人检查产生的 `ONLINE_SKILLS_PROFILE`；其中含测试账号资料，不能提交或展示凭据。
 - 后台浏览器检查的参数见 `backend/README.md` 和对应脚本，不猜测默认管理员或读取生产凭据。
 

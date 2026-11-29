@@ -246,6 +246,9 @@ func TestAbandonedDraftClearsPrivateDecision(t *testing.T) {
 			if r.Draft != nil || r.Deadline != 0 || r.Status != "closed" || v.Draft != nil || v.SalonClock != nil || v.Self != -1 || len(v.Members) != 0 {
 				t.Fatal("closed room exposed an active decision")
 			}
+			if v.Log == nil || len(v.Log) != 0 {
+				t.Fatal("a closed room must send an empty log array")
+			}
 		})
 	}
 }

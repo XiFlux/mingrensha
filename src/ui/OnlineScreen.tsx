@@ -51,8 +51,24 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     const animationStart=useRef({code:'',seq:0}), hadConnection=useRef(false), skipEvents=useRef(false);
     const [now, setNow] = useState(Date.now()), [resume, setResume] = useState('');
     const pending = useRef<RoomCommand | null>(null), createID = useRef(freshID()), latest = useRef<RoomView | null>(null), generation = useRef(0), clockOffset = useRef(0);
-    const accept = (next: RoomView) => { if (latest.current?.code === next.code && next.version < latest.current.version)
-        return; if(animationStart.current.code!==next.code){animationStart.current={code:next.code,seq:next.status==='playing'||next.status==='finished'?next.eventSeq:0};} if(skipEvents.current){animationStart.current={code:next.code,seq:next.eventSeq};skipEvents.current=false;} latest.current = next; setHallMode(next.mode??'identity5'); clockOffset.current = next.serverTime - Date.now(); setView(next); setSelected(id => next.hand.some(c => c.id === id) ? id : ''); };
+    const accept = (received: RoomView) => {
+        // Older servers can send a null log in their final view.
+        const next = received.log == null ? {...received, log: []} : received;
+        if (latest.current?.code === next.code && next.version < latest.current.version) return;
+        if (animationStart.current.code !== next.code) {
+            const inMatch = next.status === 'playing' || next.status === 'finished';
+            animationStart.current = {code: next.code, seq: inMatch ? next.eventSeq : 0};
+        }
+        if (skipEvents.current) {
+            animationStart.current = {code: next.code, seq: next.eventSeq};
+            skipEvents.current = false;
+        }
+        latest.current = next;
+        setHallMode(next.mode ?? 'identity5');
+        clockOffset.current = next.serverTime - Date.now();
+        setView(next);
+        setSelected(id => next.hand.some(c => c.id === id) ? id : '');
+    };
     useEffect(() => { let live = true; readSession().then(async (s) => { if (!live)
         return; setSession(s); if (s) {
         const current = await currentRoom();
@@ -231,7 +247,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     return <main data-room-version={view?.version} data-event-seq={view?.eventSeq} className={`screen online-screen ${view?.status === 'playing' || view?.status === 'finished' ? 'online-playing' : ''}`}>
  {header}
  {retry}
- {view&&<OnlineMessages view={view} connected={connected} after={animationStart.current.seq}/>}
+ {view&&hasSeat&&<OnlineMessages view={view} connected={connected} after={animationStart.current.seq}/>}
  {(!view || view.status === 'closed' || view.self < 0) ? <OnlineHall signedIn={!!session} loaded={loaded} busy={busy} initialMode={hallMode} initialCode={initialCode} resume={resume} onLogin={()=>setAuth(true)} onJoin={join} onResume={()=>void run(()=>open(resume))} onCreate={options=>run(async()=>{
    if(!session){setAuth(true);throw new Error('请先登录');}
    const v=await createRoom(session.csrfToken,createID.current,options);createID.current=freshID();accept(v);setResume(v.code);history.replaceState(null,'',roomPath(v.mode??'identity5',v.code));

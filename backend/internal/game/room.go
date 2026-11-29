@@ -294,7 +294,12 @@ func (r *Room) closeRoom() {
 func (r *Room) View(user string, now time.Time) View {
 	// Closed rooms have no active seat or decision. This also handles older closed snapshots.
 	if r.Status == "closed" {
-		return View{Code: r.Code, Version: r.Version, MatchID: r.MatchID, Status: r.Status, Mode: r.mode(), Capacity: len(r.Members), Engine: r.Engine, Self: -1, Host: -1, Turn: -1, Members: []PublicMember{}, Hand: []Card{}, ServerTime: now.UnixMilli()}
+		return View{
+			Code: r.Code, Version: r.Version, MatchID: r.MatchID, Status: r.Status,
+			Mode: r.mode(), Capacity: len(r.Members), Engine: r.Engine, Self: -1, Host: -1, Turn: -1,
+			Members: []PublicMember{}, Characters: []Character{}, CardFaces: map[string]CardFace{},
+			Hand: []Card{}, Log: []string{}, ServerTime: now.UnixMilli(),
+		}
 	}
 
 	self := r.Seat(user)
