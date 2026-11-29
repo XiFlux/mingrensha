@@ -45,7 +45,7 @@ npm run dev
 
 需要 Node.js/npm 和符合 `backend/go.mod` 要求的 Go 工具链。`npm run dev` 与 `npm run build` 的前置脚本会生成角色内容并构建 Go/Wasm 引擎；可通过 `GO_BIN` 指定 Go。直接执行本地规则检查前，先运行 `npm run content:build` 和 `npm run build:local-engine`。
 
-主站默认地址为 `http://localhost:5180/`。联机、账号和管理端需要另行启动 Go API 并准备 PostgreSQL，见 [后端启动说明](backend/README.md)。环境配置参考 `.env.example`，不要将真实凭据写入仓库或 PR。
+主站默认地址为 `http://localhost:5180/`。五人、2v2 和斗地主均使用同源 Go API、账号会话及 PostgreSQL。见[后端启动说明](backend/README.md)和[合并版运行说明](docs/Go合并版.md)。环境配置参考 `.env.example`，不要将真实凭据写入仓库或 PR。
 
 ## 按变更范围验证
 
@@ -55,10 +55,10 @@ PR 中逐项填写实际执行的命令、结果与必要的手动操作。未�
 | --- | --- |
 | 主站代码、共享类型或资源引用 | `npm run build`；手动验证受影响入口 |
 | 管理端 | `npm run build:admin`；验证受影响操作及权限表现 |
-| 本地规则、AI、技能或模式 | 构建本地引擎后运行 `npm run check:rules`，再运行相应专项检查，如 `check:skills`、`check:song`、`check:modes`；为修复的结算边界补充有意义的回归用例 |
+| 本地规则、AI、技能或模式 | 构建本次 Wasm 后运行 `npm run check:rules`。新版正式角色与场上交互运行 `npm run check:salon`，模式或长局模拟按涉及范围单独验证。为修复的结算边界补充回归用例 |
 | 角色包、模式配置 | `npm run content:check`、`npm run check:character-content`；涉及本地执行能力时先构建引擎，并验证实际选角与技能流程 |
 | Go 后端 | 在 `backend/` 下运行 `go test ./...` 与 `go vet ./...`，按影响范围补充测试 |
-| 联机规则、房间或协议 | 完成相关 Go 测试，并按前置环境运行 `npm run check:online` 或 `npm run check:online-skills` 等对应检查；提供多玩家流程的验证记录 |
+| 联机规则、房间或协议 | 各模式检查个人视图、重复指令、多人选角、重连和数据库恢复。按对应引擎选用 Go 与浏览器用例，提供多玩家流程的验证记录 |
 | 界面、交互、动画或美术 | 构建对应前端，提供前后截图或短视频，注明入口、窗口尺寸及复现步骤；影响动态效果时验证减少动态效果设置 |
 | 部署、数据库迁移 | 说明升级步骤、旧数据兼容性、备份与回滚方案，并记录实际验证环境 |
 
@@ -69,7 +69,7 @@ PR 中逐项填写实际执行的命令、结果与必要的手动操作。未�
 ## 项目边界
 
 - **规则依据**：身份场以 [docs/rules.md](docs/rules.md) 为准，2v2 和斗地主参考 [模式扩展实施记录](docs/模式扩展-实施与验收.md)。规则调整需同步更新玩家说明和相关测试；未定稿技能不能当作已确认规则实现。
-- **规则引擎**：本地模式由 `backend/internal/localgame` 和 `backend/cmd/localwasm` 执行，前端桥接在 `src/local-engine/`；联机规则在 `backend/internal/game`，房间逻辑在 `backend/internal/online`。同时影响两端的规则需分别验证，避免只改旧 TypeScript 入口而未改变实际结算。
+- **规则引擎**：正式角色使用 `backend/internal/localgame/current/`，供本地 Go/Wasm 和各模式账号房调用。网页桥接位于 `src/salon/native.ts`。历史账号房按快照的引擎标识进入对应的 Go 规则。涉及多个入口的结算和按席位可见信息需分别验证。
 - **接口与权限**：接口变更同步更新 `contracts/` 与调用方。账号、权限、私密手牌和隐藏身份相关修改，应说明可见范围，并验证越权或非法请求被拒绝。
 - **数据库**：已经发布的迁移文件不得修改或重新编号；结构变更新增迁移，保留已有账号、UID、好友、内容和对局数据的兼容性。
 - **生成文件**：角色目录、引擎能力清单等应修改来源并用现有脚本重新生成；检查生成差异，不手工修改生成结果掩盖问题。构建目录是否入库沿用现有跟踪规则，不额外加入缓存、临时截图或本地工具链。

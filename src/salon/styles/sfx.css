@@ -1,0 +1,23 @@
+/* 设置面板：音效音量 */
+.sfx-volume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--fs-md);
+}
+.sfx-volume input[type='range'] {
+  flex: 1;
+  min-width: 120px;
+  accent-color: var(--brass);
+  cursor: pointer;
+}
+.sfx-volume input[type='range']:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.sfx-volume-num {
+  width: 2.5em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

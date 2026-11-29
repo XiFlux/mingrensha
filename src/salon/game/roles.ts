@@ -1,0 +1,10 @@
+import type * as API from './roles.contract';
+import { nativeRule, nativeValue } from '../native';
+export const isIdentityMode = nativeRule<typeof API.isIdentityMode>("isIdentityMode");
+export type { RoleDef } from './roles.contract';
+export const ROLES = nativeValue<typeof API.ROLES>("ROLES");
+export const IDENTITY5_ROLES = nativeValue<typeof API.IDENTITY5_ROLES>("IDENTITY5_ROLES");
+export const IDENTITY8_ROLES = nativeValue<typeof API.IDENTITY8_ROLES>("IDENTITY8_ROLES");
+export const IDENTITY8_VERSION = nativeValue<typeof API.IDENTITY8_VERSION>("IDENTITY8_VERSION");
+export const SEATS_BY_COUNT = nativeValue<typeof API.SEATS_BY_COUNT>("SEATS_BY_COUNT");
+export const isAlly = nativeRule<typeof API.isAlly>("isAlly");

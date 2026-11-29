@@ -1,0 +1,109 @@
+:root {
+  --seat-w: clamp(128px, 8.4vw, 162px);
+  --self-w: clamp(160px, 10.6vw, 204px);
+  --health-w: 44px;
+  --health-gap: 6px;
+  --btn-h: 52px;
+}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; padding: 0; border: 0; }
+
+/* 角色牌与右侧血量一起参与座位布局，不把血量挤出屏幕。 */
+.seat-slot { width: calc(var(--seat-w) + var(--health-w) + var(--health-gap)); }
+.seat-slot.slot-self { width: calc(var(--self-w) + var(--health-w) + var(--health-gap)); }
+.slot-topLeft, .slot-topRight, .slot-top { top: calc(var(--top-h) + 36px); }
+.seat-side { position: absolute; left: calc(100% + var(--health-gap)); top: 0; bottom: 0; width: var(--health-w); display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.seat-side.has-skills { justify-content: flex-end; }
+.seat-side .health-rail { position: static; left: auto; top: auto; transform: none; flex: 0 1 auto; min-height: 0; }
+.seat-side .health-rail .health-gun { flex: 1 1 23px; min-height: 14px; max-height: 23px; }
+.health-rail { position: absolute; left: calc(100% + var(--health-gap)); top: 50%; transform: translateY(-50%); width: var(--health-w); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 3px; background: linear-gradient(180deg, #20392eec, #101d18ed); border: 1px solid #b598607d; box-shadow: 0 3px 8px #0007, inset 0 0 0 2px #07140c; border-radius: 3px; pointer-events: none; }
+.health-rail .health-gun { position: relative; display: block; width: 36px; height: 23px; object-fit: contain; flex-shrink: 0; margin: 0; border: 0; filter: drop-shadow(0 1px 1px #000c); }
+.health-rail .empty { opacity: .65; }
+.health-danger { border-color: #ae5c4e; }
+.is-dead .health-rail { filter: grayscale(1); opacity: .6; }
+.seat-plate { height: 56px; padding: 2px 0; background: #0c1511ed; }
+.seat-plate::before { display: none; }
+.seat-name { position: absolute; left: 0; right: 0; bottom: 56px; padding: 10px 0 5px; font-size: 18px; background: linear-gradient(transparent, #0c1511ed 50%); }
+.seat-big .seat-name { font-size: 23px; }
+.seat.is-turn .seat-name { color: #f6d99a; }
+.seat.is-targetable .seat-name { color: #fff0cf; text-decoration: underline; text-underline-offset: 4px; }
+.seat.is-targeted .seat-name, .seat.is-aimed .seat-name { background: linear-gradient(transparent, #79352aed 45%); }
+.seat-skills { flex-shrink: 0; display: flex; flex-direction: column; gap: 4px; }
+.seat-skill { display: inline-flex; align-items: center; justify-content: center; min-height: 25px; padding: 3px 2px; border: 1px solid #b5986090; background: #293e31f2; color: #f1dfb9; font: 500 12px/1.3 var(--sans); white-space: nowrap; }
+.seat-skill.derived { background: #632d27f2; border-color: #c78260; }
+.seat-skill.spent { color: #b9ad97; border-color: #76664a; background: #2f2a21; text-decoration: line-through; }
+.seat .seat-equips { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, 24px); gap: 3px; margin: 0; padding: 0; width: 100%; }
+.seat .seat-equips li { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 0; margin: 0; padding: 2px; background: #53634b30; border: 0; border-radius: 0; font: 11px/1.2 var(--sans); color: #ecddbc; white-space: nowrap; }
+.seat .seat-equips li > span { overflow: hidden; text-overflow: ellipsis; }
+.seat .seat-equips .eq-empty { color: #a99e86; background: #53634b16; }
+.seat .seat-equips b { flex-shrink: 0; min-width: 13px; padding: 1px; font-size: 10px; }
+.seat-marks { top: 50px; }
+.seat-top { top: 18px; left: 5px; right: 3px; align-items: flex-start; min-height: 40px; pointer-events: none; }
+.seat-hand { margin-left: auto; min-width: 49px; height: 36px; padding: 3px 3px 3px 2px; gap: 7px; background: transparent; border: 0; box-shadow: none; }
+.seat-hand b { font: 700 22px/1 var(--sans); color: #fff0cf; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000, 1px 0 2px #000; }
+.card-back-mini { position: relative; width: 13px; height: 20px; flex-shrink: 0; transform: rotate(-17deg); background: #2d6250; border: 1px solid #d7bd83; box-shadow: 2px 1px 0 #142c22, 3px 2px 0 #b59860; }
+.card-back-mini::after { content: ''; position: absolute; inset: 3px 2px; border: 1px solid #c4b1848c; }
+.seat-no { max-width: 65px; font-size: 12px; padding: 5px 4px; }
+
+/* 目标按钮与身份按钮互为同级，身份猜测不会误触目标选择。 */
+.seat-target { position: absolute; inset: 0; z-index: 4; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 3px; }
+.seat-target:focus-visible { outline: 3px solid #f1d99e; outline-offset: 4px; }
+.target-tag, .seat-note { pointer-events: none; }
+.seat-role-button, .seat-role-static { position: absolute; left: -8px; top: -32px; z-index: 6; display: flex; align-items: center; justify-content: center; width: 96px; height: 44px; padding: 0; border: 0; background: transparent; }
+.seat-role-button { cursor: pointer; }
+.seat-role-button:hover { filter: brightness(1.2); }
+.seat-role-button:focus-visible { outline: 2px solid var(--ivory); outline-offset: 1px; }
+.seat-role.art-role-badge { position: relative; display: inline-flex; width: 94px; height: 43px; min-width: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-indent: 0; letter-spacing: 0; }
+.seat-role.art-role-badge.big { width: 104px; height: 52px; min-width: 0; padding: 0; }
+.art-role-badge > img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.role-guess-mark { position: absolute; right: -2px; top: -2px; padding: 1px 3px; color: #fff2d5; background: #963d36; border: 1px solid #e1ba7b; font: 700 10px/1.2 var(--sans); text-indent: 0; }
+.art-role-badge.is-guessed { filter: saturate(.7); }
+
+/* 同一款 imagegen 黄铜木质边框用于主要、次要和危险操作。 */
+.btn, .tb-btn, .log-tab { position: relative; isolation: isolate; min-height: 44px; border-radius: 2px; border: 1px solid #947443; box-shadow: 0 4px 10px #0005, inset 0 0 0 2px #1a170d40; }
+.btn::before, .tb-btn::before, .log-tab::before { content: ''; position: absolute; inset: -7px -1px; background: url('/assets/ui/button-frame.png') center / 100% 100% no-repeat; pointer-events: none; z-index: -1; }
+.btn { padding: 0 22px; letter-spacing: .1em; font-size: 15px; }
+.btn-primary { background: linear-gradient(#ddc590, #b49a60); color: #1d231b; }
+.btn-secondary { background: linear-gradient(#3e3024, #241d16); color: #eee1c5; }
+.btn-ghost { background: #17271ded; color: #e8dcc5; }
+.btn-danger, .btn-skill { background: linear-gradient(#783b30, #4d2621); color: #f3dfbd; }
+.btn:disabled { opacity: .53; filter: saturate(.35); box-shadow: none; }
+.tb-btn, .log-tab { background: #1d2c22ed; min-height: 44px; padding: 0 18px; color: #ead9b4; }
+.btn:hover:not(:disabled), .tb-btn:hover, .log-tab:hover { filter: brightness(1.13); }
+.btn-row { gap: 14px; }
+.hint { max-width: 100%; padding: 6px 14px; color: #f5e9d0; border: 1px solid #b5986055; background: #0d1913eb; font-size: 15px; line-height: 1.5; }
+.dock { left: calc(var(--gutter) + var(--self-w) + var(--health-w) + var(--health-gap) + 24px); right: calc(var(--gutter) + var(--self-w) + 28px); }
+.actions { width: 100%; gap: 8px; margin-bottom: 10px; }
+.tb-tools { align-items: center; }
+.tb-btn.is-auto-wuxie { color: #f0c5a9; border-color: #b97f55; }
+.wuxie-auto-flag { display: block; margin-top: 2px; color: #e8ad83; font-size: 11px; line-height: 1.2; letter-spacing: 0; }
+.wuxie-auto-help { display: block; max-width: 230px; margin-top: 4px; color: #d3b994; font-size: 12px; line-height: 1.5; }
+
+.guess-layer { position: absolute; inset: 0; z-index: 65; }
+.guess-dismiss { position: absolute; inset: 0; border: 0; background: transparent; padding: 0; cursor: default; }
+.role-guess-menu { position: absolute; width: 300px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 16px; border: 1px solid var(--brass); background: #18291ffb; box-shadow: 0 12px 32px #000b, inset 0 0 0 3px #0b170e; }
+.role-guess-menu h2 { margin: 0 0 7px; font: 600 18px var(--serif); color: var(--ivory); }
+.role-guess-menu p { margin: 0 0 12px; color: #d7cbb2; font-size: 12px; line-height: 1.6; }
+.guess-options { display: flex; flex-direction: column; gap: 6px; }
+.guess-option { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 3px 10px; background: #263a2c; border: 1px solid #b5986055; color: #ddd0b7; font-size: 13px; cursor: pointer; }
+.guess-option[aria-pressed=true] { border-color: #ebcc8c; background: #48553a; }
+.guess-option:focus-visible { outline: 2px solid #e7d6a6; outline-offset: 2px; }
+.guess-actions { display: flex; gap: 12px; margin-top: 14px; }
+.guess-actions .btn { min-width: 0; height: 44px; flex: 1; padding: 0 12px; font-size: 13px; }
+
+.result-list li { grid-template-columns: 40px 1fr 96px 44px; }
+
+@media (max-width: 1200px) {
+  :root { --health-w: 40px; --health-gap: 5px; }
+  .health-rail { gap: 3px; padding: 6px 2px; }
+  .health-rail .health-gun { width: 33px; height: 22px; }
+  .btn-row { gap: 10px; }
+  .btn-row .btn { padding: 0 15px; min-width: 94px; font-size: 14px; }
+  .btn-row .btn-primary { min-width: 114px; }
+}
+@media (max-height: 800px) {
+  .seat-name { font-size: 17px; }
+  .seat-big .seat-name { font-size: 20px; }
+  .health-rail { gap: 3px; padding: 6px 3px; }
+  .health-rail .health-gun { height: 22px; }
+  .seat-skill { min-height: 25px; font-size: 12px; padding: 3px 2px; }
+}

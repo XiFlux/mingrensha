@@ -48,7 +48,7 @@ export function OnlineCharacterSelection(props:Props){
       <img src={ch.portrait} alt="" style={{objectPosition:ch.focus}} draggable={false}/><strong>{ch.name}</strong><small>{view.engine!=='identity5-basic-v1'?(ch.skills?.filter(s=>!s.derived).map(s=>s.name).join(' · ')||'无已定义技能'):'基础规则'}</small><small>{taken?'已被选择':selected?'当前选择':`体力 ${ch.hp} / ${ch.maxHp}`}</small>
     </button>;
   })}</div></section>
-  <div className="online-selection-footer"><p>{me?.charId?`已选 · ${view.characters.find(ch=>ch.id===me.charId)?.name}`:'请先选择一位名人'}<small>{view.engine!=='identity5-basic-v1'?'已开放九组已定义技能和装备':'此旧房间继续使用基础规则'}</small></p><button className="btn btn-primary" disabled={!connected||busy||!me?.charId||me.confirmed} onClick={()=>onCommand('confirm')}>{me?.confirmed?'已确认，等待同桌':'确认选角'}</button><span>{view.members.filter(p=>p.confirmed).length} / 5 已确认</span></div>
+  <div className="online-selection-footer"><p>{me?.charId?`已选 · ${view.characters.find(ch=>ch.id===me.charId)?.name}`:'请先选择一位名人'}<small>{view.engine!=='identity5-basic-v1'?'技能、锦囊与装备已启用':'此旧房间继续使用基础规则'}</small></p><button className="btn btn-primary" disabled={!connected||busy||!me?.charId||me.confirmed} onClick={()=>onCommand('confirm')}>{me?.confirmed?'已确认，等待同桌':'确认选角'}</button><span>{view.members.filter(p=>p.confirmed).length} / 5 已确认</span></div>
   <p className="online-rules">断线60秒内可恢复选角。选角阶段有人离开或重连超时，将退回等待室重新准备。</p>
  </section>;
 }

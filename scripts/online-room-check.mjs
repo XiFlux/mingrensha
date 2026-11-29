@@ -23,11 +23,15 @@ try{
   const page=await context.newPage();page.setDefaultTimeout(45000);page.on('pageerror',e=>errors.push(e.message));pages.push(page);
  }
  await pages[0].goto(root,{waitUntil:'domcontentloaded'});
- await pages[0].getByRole('radio',{name:/本地对电脑/}).check();
+ await pages[0].getByRole('button',{name:'点击开始游戏',exact:true}).click();
+ await pages[0].locator('#hall-mode-identity5').click();
  await pages[0].screenshot({path:`${output}/home-modes.png`,fullPage:true});
  await pages[0].getByRole('button',{name:/进入选角/}).click();await pages[0].locator('.pick-screen').waitFor();
- await pages[0].goto(root,{waitUntil:'domcontentloaded'});await pages[0].getByRole('radio',{name:/在线联机/}).check();await pages[0].getByRole('button',{name:/进入联机大厅/}).click();
+ await pages[0].goto(root,{waitUntil:'domcontentloaded'});
+ await pages[0].getByRole('button',{name:'点击开始游戏',exact:true}).click();
+ await pages[0].getByRole('button',{name:'账号房间',exact:true}).click();
  await pages[0].getByRole('heading',{name:'在线联机',exact:true}).waitFor();
+ await pages[0].getByLabel('对局规则',{exact:true}).selectOption('packages');
  await pages[0].getByLabel('创建房间密码',{exact:true}).fill(roomPassword);
  await pages[0].getByRole('button',{name:'创建房间',exact:true}).click();
  await pages[0].getByRole('heading',{name:/房间 [1-9][0-9]{5}/}).waitFor();
@@ -156,6 +160,7 @@ try{
  assert.deepEqual(errors,[]);
  // Private fixture credentials support the separate process-restart verification.
  const beforeRestart=await Promise.all(users.map((_,i)=>view(i,code)));
+ mkdirSync('.tools',{recursive:true});
  writeFileSync('.tools/online-restart-profile.json',JSON.stringify({root,code,users,sessions,beforeRestart},null,2));
  writeFileSync(`${output}/report.json`,JSON.stringify({checks,errors},null,2));
 }finally{await Promise.all(contexts.map(c=>c.close()));await browser.close();}

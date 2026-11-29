@@ -1,0 +1,1458 @@
+/* ================================================================
+   角色框第二版：体力玉牌、筹码式手牌数、印章式身份、精简装备
+   覆盖 combat-polish.css 中的同名规则，统一在此维护
+   ================================================================ */
+:root {
+  --health-w: 30px;
+  --health-gap: 0px;
+}
+
+/* ---------- 体力：与角色框拼接的竖排玉牌 ---------- */
+.seat-side {
+  gap: 0;
+  justify-content: stretch;
+}
+.seat-side.has-skills {
+  justify-content: stretch;
+}
+.health-rail,
+.seat-side .health-rail {
+  position: absolute;
+  left: calc(100% + var(--health-gap));
+  top: 0;
+  bottom: 0;
+  transform: none;
+  width: var(--health-w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 8px 0 7px;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.45), transparent 35%),
+    linear-gradient(180deg, #1c2c24, #0d1712);
+  border: 1.5px solid rgba(181, 152, 96, 0.72);
+  border-left: 1px solid rgba(10, 6, 4, 0.9);
+  border-radius: 0 4px 4px 0;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.5);
+}
+.seat-side .health-rail {
+  position: relative;
+  left: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.hp-gems {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.hp-gem {
+  display: block;
+  width: 17px;
+  height: 12px;
+  border-radius: 3px;
+  transition:
+    background var(--t-mid),
+    box-shadow var(--t-mid);
+}
+.hp-gem.empty {
+  background: #0a110d;
+  border: 1px solid #3d4a40;
+  box-shadow: inset 0 1px 2px #000;
+}
+.hp-gem.full {
+  border: 1px solid #a9e0bb;
+  background: radial-gradient(ellipse at 35% 30%, #d9f7e2 0, #5cbb83 38%, #1f6440 100%);
+  box-shadow:
+    0 0 5px rgba(92, 187, 131, 0.45),
+    inset 0 -2px 2px rgba(0, 0, 0, 0.25);
+}
+.hp-warn .hp-gem.full {
+  border-color: #f0d08a;
+  background: radial-gradient(ellipse at 35% 30%, #fff1c9 0, #e0a43e 40%, #8a5a14 100%);
+  box-shadow:
+    0 0 5px rgba(224, 164, 62, 0.45),
+    inset 0 -2px 2px rgba(0, 0, 0, 0.25);
+}
+.hp-crit .hp-gem.full {
+  border-color: #f4b2a6;
+  background: radial-gradient(ellipse at 35% 30%, #ffd8cf 0, #d0503f 40%, #7a1f17 100%);
+  animation: hp-crit 1.2s ease-in-out infinite;
+}
+@keyframes hp-crit {
+  50% {
+    box-shadow: 0 0 10px rgba(208, 80, 63, 0.9);
+  }
+}
+.hp-count {
+  font: 700 15px/1 var(--sans);
+  color: #f1e3c4;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
+.hp-crit .hp-count {
+  color: #ffb4a6;
+}
+.seat.is-turn .seat-side .health-rail {
+  border-color: #e3c98e;
+}
+.seat.is-targeted .seat-side .health-rail,
+.seat.is-aimed .seat-side .health-rail {
+  border-color: #f0b4ab;
+}
+.is-dead .health-rail {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+/* 技能签挂在体力条下方，与体力条同宽 */
+.seat-side .seat-skills {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: var(--health-w);
+  flex-direction: column;
+  gap: 3px;
+}
+.seat-side .seat-skill {
+  min-height: 0;
+  padding: 4px 0;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.1em;
+  font-size: 12px;
+  border-radius: 2px;
+}
+/* 自己的角色框在屏幕底部，技能签改挂在体力条上方 */
+.seat-big .seat-side .seat-skills {
+  top: auto;
+  bottom: calc(100% + 4px);
+  flex-direction: column-reverse;
+}
+.seat-side.has-skills .health-rail {
+  flex: 1 1 auto;
+}
+
+/* ---------- 手牌数：赌场筹码 ---------- */
+.hand-chip {
+  position: absolute;
+  z-index: 7;
+  top: -11px;
+  right: -14px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #183e33 0 47%, #b59860 48% 51%, transparent 52%),
+    repeating-conic-gradient(#e8dcc5 0 18deg, #8f3a33 18deg 36deg);
+  border: 2px solid #0d1612;
+  box-shadow:
+    0 3px 7px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.15);
+  pointer-events: none;
+}
+.hand-chip b {
+  font: 700 14px/1 var(--sans);
+  color: #fff3d6;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px #000;
+}
+.seat-big .hand-chip {
+  width: 40px;
+  height: 40px;
+  top: -13px;
+  right: -16px;
+}
+.seat-big .hand-chip b {
+  font-size: 17px;
+}
+
+/* ---------- 身份：火漆印章 ---------- */
+.seat-role-button,
+.seat-role-static {
+  left: -13px;
+  top: -13px;
+  width: auto;
+  height: auto;
+  z-index: 7;
+  border-radius: 50%;
+}
+.seat-role-button:focus-visible {
+  outline-offset: 3px;
+}
+.role-seal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.role-seal-disc {
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font: 900 18px/1 var(--serif);
+  border: 2px solid;
+  box-shadow:
+    0 3px 7px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.18),
+    inset 0 2px 3px rgba(255, 255, 255, 0.25);
+}
+.seat-big .role-seal-disc {
+  width: 40px;
+  height: 40px;
+  font-size: 21px;
+}
+.role-commander .role-seal-disc {
+  color: #2a1d0c;
+  border-color: #f6e6b8;
+  background: radial-gradient(circle at 35% 30%, #fbecc0, #c9a865 55%, #7c6232);
+}
+.role-staff .role-seal-disc {
+  color: #eef6fa;
+  border-color: #a9c8d6;
+  background: radial-gradient(circle at 35% 30%, #7fa9c0, #2f5568 55%, #18303d);
+}
+.role-rebel .role-seal-disc {
+  color: #fdeee8;
+  border-color: #e7a596;
+  background: radial-gradient(circle at 35% 30%, #e07a6c, #963d36 55%, #5a201b);
+}
+.role-agent .role-seal-disc {
+  color: #f5edfa;
+  border-color: #c7b3d8;
+  background: radial-gradient(circle at 35% 30%, #ab8fc2, #5a4470 55%, #33264a);
+}
+.role-hidden .role-seal-disc {
+  color: #c9ad72;
+  border: 2px dashed rgba(181, 152, 96, 0.75);
+  background: radial-gradient(circle at 35% 30%, #2f4237, #121d17);
+  font-family: var(--sans);
+  font-weight: 700;
+}
+.role-seal.is-guessed .role-seal-disc {
+  border-style: dashed;
+  filter: saturate(0.75);
+}
+.role-guess-mark {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  top: auto;
+  padding: 0 3px;
+  font: 700 10px/1.4 var(--sans);
+  color: #fff2d5;
+  background: #963d36;
+  border: 1px solid #e1ba7b;
+  border-radius: 2px;
+}
+.role-seal.big .role-seal-disc {
+  width: 52px;
+  height: 52px;
+  font-size: 27px;
+}
+.role-seal-name {
+  font: 600 22px/1 var(--serif);
+  letter-spacing: 0.15em;
+  color: var(--ivory);
+}
+
+/* ---------- 装备：立绘左下的小药丸图标 ---------- */
+.seat-plate,
+.seat .seat-equips {
+  display: none;
+}
+.equip-icons {
+  position: absolute;
+  z-index: 3;
+  left: 6px;
+  bottom: 38px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  pointer-events: auto;
+}
+.equip-icons li {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 21px;
+  padding: 0 6px 0 4px;
+  border-radius: 11px;
+  background: rgba(12, 20, 16, 0.86);
+  border: 1px solid rgba(181, 152, 96, 0.6);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+.equip-icons svg {
+  width: 15px;
+  height: 15px;
+  fill: #e6cf95;
+}
+.equip-icons .eq-armor svg {
+  fill: #a9c8d6;
+}
+.equip-icons b {
+  font: 700 11px/1 var(--sans);
+  color: #fff0cf;
+  font-variant-numeric: tabular-nums;
+}
+.seat-big .equip-icons {
+  bottom: 44px;
+}
+
+/* ---------- 姓名：贴底，去掉原装备栏后立绘更完整 ---------- */
+.seat-name {
+  bottom: 0;
+  padding: 22px 0 7px;
+  background: linear-gradient(transparent, rgba(12, 21, 17, 0.88) 45%, rgba(12, 21, 17, 0.96));
+}
+.seat-marks {
+  top: 28px;
+  left: 6px;
+}
+.seat-no {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 2;
+}
+
+@media (max-height: 800px) {
+  .hp-gem {
+    width: 15px;
+    height: 10px;
+  }
+  .hp-gems {
+    gap: 2px;
+  }
+  .hp-count {
+    font-size: 13px;
+  }
+  .equip-icons {
+    bottom: 32px;
+  }
+  .seat-name {
+    padding: 18px 0 5px;
+  }
+}
+
+
+/* ---------- 身份印章：黄铜花纹外圈 ---------- */
+.role-seal-medal {
+  --medal: 46px;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--medal);
+  height: var(--medal);
+  flex-shrink: 0;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.7));
+}
+.seat-big .role-seal-medal {
+  --medal: 54px;
+}
+.role-seal.big .role-seal-medal {
+  --medal: 70px;
+}
+.role-seal-medal .role-seal-disc {
+  width: 72%;
+  height: 72%;
+  border: 0;
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    inset 0 3px 4px rgba(255, 255, 255, 0.25),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.35);
+  font-size: calc(var(--medal) * 0.36);
+}
+.role-seal-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.role-hidden .role-seal-medal .role-seal-disc {
+  border: 0;
+}
+.role-seal.is-guessed .role-seal-ring {
+  filter: saturate(0.4) brightness(0.8);
+}
+.seat-role-button,
+.seat-role-static {
+  left: -18px;
+  top: -18px;
+}
+.seat-big ~ .seat-role-button,
+.seat-big .seat-role-button {
+  left: -20px;
+  top: -20px;
+}
+
+/* ---------- 体力：白日 / 灰日 ---------- */
+.hp-suns {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.hp-sun {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  user-select: none;
+  transition:
+    filter var(--t-mid),
+    opacity var(--t-mid);
+}
+.hp-sun.full {
+  filter: drop-shadow(0 0 3px rgba(255, 248, 230, 0.55)) drop-shadow(0 1px 1px #000);
+}
+.hp-sun.empty {
+  filter: grayscale(1) brightness(0.38) contrast(1.1);
+  opacity: 0.85;
+}
+.hp-crit .hp-sun.full {
+  animation: sun-crit 1.2s ease-in-out infinite;
+}
+@keyframes sun-crit {
+  50% {
+    filter: drop-shadow(0 0 7px rgba(255, 150, 130, 0.95)) drop-shadow(0 1px 1px #000);
+  }
+}
+.hp-crit .hp-count {
+  color: #ffb4a6;
+}
+.health-rail,
+.seat-side .health-rail {
+  gap: 4px;
+  padding: 6px 0 6px;
+}
+@media (max-height: 800px) {
+  .hp-sun {
+    width: 19px;
+    height: 19px;
+  }
+  .hp-suns {
+    gap: 1px;
+  }
+}
+
+/* ---------- “盟”标记图标 ---------- */
+.seat-marks .mark-meng-icon {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  pointer-events: auto;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.75));
+}
+.mark-meng-icon img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.mark-meng-icon b {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  padding: 0 3px;
+  font: 700 10px/1.4 var(--serif);
+  color: #fff2d5;
+  background: #963d36;
+  border: 1px solid #e1ba7b;
+  border-radius: 2px;
+}
+.seat-marks {
+  top: 36px;
+  left: 4px;
+  z-index: 5;
+}
+
+/* ---------- 点击头像展开技能卡 ---------- */
+.seat-info-btn {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: help;
+  border-radius: 4px;
+}
+.seat-info-btn:hover ~ .seat-frame,
+.seat:has(.seat-info-btn:hover) .seat-frame {
+  border-color: #e3c98e;
+}
+.seat-info-btn:focus-visible {
+  outline: 2px solid var(--ivory);
+  outline-offset: 3px;
+}
+.skill-card {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  width: 280px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 12px 14px 14px;
+  text-align: left;
+  color: var(--ivory);
+  background:
+    radial-gradient(circle at 0 0, rgba(181, 152, 96, 0.14), transparent 55%),
+    rgba(22, 30, 25, 0.97);
+  border: 1px solid var(--brass-soft);
+  border-radius: 4px;
+  box-shadow:
+    0 16px 36px rgba(0, 0, 0, 0.65),
+    inset 0 0 0 3px rgba(7, 20, 12, 0.8);
+  animation: fade-in 160ms ease-out;
+}
+/* 左侧座位向右展开，右侧座位向左展开，上方座位向下展开 */
+.skill-card-left,
+.skill-card-topLeft,
+.skill-card-top {
+  left: calc(100% + var(--health-w) + 10px);
+}
+.skill-card-right,
+.skill-card-topRight {
+  right: calc(100% + 10px);
+}
+.skill-card header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(181, 152, 96, 0.35);
+}
+.skill-card header strong {
+  font: 900 20px/1.2 var(--serif);
+  letter-spacing: 0.12em;
+}
+.skill-card-faction {
+  font-size: var(--fs-xs);
+  color: var(--brass);
+  letter-spacing: 0.15em;
+}
+.skill-card-brief {
+  margin: 6px 0 10px;
+  font-size: var(--fs-xs);
+  color: var(--ivory-dim);
+  line-height: 1.6;
+}
+.skill-card ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.skill-card li p {
+  margin: 4px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.65;
+  color: #e3d6bb;
+  white-space: pre-line;
+}
+.skill-card-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.skill-card-name b {
+  font: 600 16px/1.3 var(--serif);
+  color: #f1dfb9;
+}
+.skill-card-name em {
+  font-style: normal;
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid rgba(181, 152, 96, 0.55);
+  border-radius: 2px;
+  color: var(--brass);
+}
+.skill-card li.derived .skill-card-name b {
+  color: #f0b4a6;
+}
+.skill-card-name em.spent {
+  color: #b9ad97;
+  border-color: #76664a;
+}
+.skill-card-empty {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ivory-dim);
+}
+
+/* 装备图标在头像点击层之上，保留悬停说明 */
+.equip-icons {
+  z-index: 4;
+}
+
+
+/* 图标裁边后放大，确保小尺寸下仍可辨认 */
+:root {
+  --health-w: 32px;
+}
+.hp-sun {
+  width: 26px;
+  height: 26px;
+}
+.hp-suns {
+  gap: 1px;
+}
+.seat-marks .mark-meng-icon {
+  width: 38px;
+  height: 38px;
+}
+@media (max-height: 800px) {
+  .hp-sun {
+    width: 21px;
+    height: 21px;
+  }
+}
+
+/* 技能按钮开启态（如暗流） */
+.btn-skill.is-on {
+  background: linear-gradient(#b9483f, #7a2f29);
+  box-shadow: 0 0 0 2px #f0b4ab, 0 0 16px rgba(185, 72, 63, 0.6);
+}
+
+
+/* ---------- 装备：2×2 文字格（武器 防具 / +1 −1） ---------- */
+.equip-icons {
+  display: none;
+}
+.equip-grid {
+  position: absolute;
+  z-index: 4;
+  left: 5px;
+  bottom: 38px;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px 3px;
+  padding: 3px 4px;
+  background: rgba(10, 18, 14, 0.78);
+  border: 1px solid rgba(181, 152, 96, 0.5);
+  border-radius: 3px;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+}
+.eq-cell {
+  min-width: 2.2em;
+  padding: 0 2px;
+  font: 600 12px/1.45 var(--sans);
+  color: #f1e3c4;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.eq-cell.eq-armor {
+  color: #bcd8e4;
+}
+.eq-cell.eq-plus,
+.eq-cell.eq-minus {
+  color: #e6cf95;
+}
+.seat-big .equip-grid {
+  bottom: 44px;
+}
+.seat-big .eq-cell {
+  font-size: 13px;
+}
+@media (max-height: 800px) {
+  .equip-grid {
+    bottom: 32px;
+  }
+  .eq-cell {
+    font-size: 11px;
+  }
+}
+
+/* ---------- 卡牌详情区（右下，战报上方） ---------- */
+.card-detail { position:absolute;z-index:var(--z-log);right:var(--gutter);bottom:calc(var(--card-w) * 1.4 + 54px);
+  width:clamp(230px,22vw,305px);max-width:calc(100% - 2 * var(--gutter));max-height:calc(100dvh - 218px);overflow:auto;
+  color:#413628;background:#eee2c8 url('/assets/ui/codex/ivory-paper-v1.webp') center/550px;border:1px solid #a48b5f;
+  box-shadow:0 7px 23px #120e0ba3;pointer-events:none;animation:fade-in 120ms ease-out; }
+.card-detail header{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;
+  min-height:51px;padding:6px 12px;color:#fff0d5;background:#232c26;border-bottom:1px solid #9f875d;}
+.cd-art{position:absolute;inset:0 0 0 auto;width:64%;height:100%;object-fit:cover;object-position:58% 47%;z-index:-1;opacity:.72;mask-image:linear-gradient(90deg,transparent,#000 28%,#000b)}
+.cd-title{display:grid;gap:1px;text-shadow:0 1px 4px #15150f}.cd-title strong{font:600 19px/1.2 var(--serif);letter-spacing:.06em}
+.cd-type{color:#e6cea1;font:11px/1.3 var(--sans)}.cd-index{align-self:flex-start;padding:1px 5px;background:#201d18da;color:#f6eace;font:600 13px/1.4 var(--sans)}.cd-index.red{color:#ffbcab}
+.cd-effect{margin:9px 12px 7px;font:600 14px/1.5 var(--serif);color:#332c21}
+.card-detail dl{display:grid;grid-template-columns:2em 1fr;align-items:baseline;gap:3px 8px;margin:0 12px 10px;font:12px/1.55 var(--sans)}
+.card-detail dt{color:#786449}.card-detail dd{margin:0;color:#473d30}
+.cd-convert,.cd-notes{margin:6px 12px;font:12px/1.45 var(--sans);color:#763a30}.cd-notes{list-style:none;border-top:1px solid #aa936a75;padding:6px 0 1px}
+.hand-card.is-inert{cursor:help}.hand-card.is-inert:hover{--raise:6px}
+@media(max-height:650px){.card-detail{bottom:calc(var(--card-w) * 1.4 + 38px)}.card-detail header{min-height:39px}.cd-effect{margin-block:6px}}
+/* 本人角色框的技能卡向上展开；技能卡内的装备小节 */
+.skill-card-self {
+  top: auto;
+  bottom: calc(100% + 14px);
+  left: 0;
+}
+.skill-card-sub {
+  margin: 12px 0 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(181, 152, 96, 0.3);
+  font: 600 13px var(--sans);
+  color: var(--brass);
+  letter-spacing: 0.15em;
+}
+
+.screen-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 600 18px var(--serif);
+  letter-spacing: 0.2em;
+  color: var(--ivory-dim);
+}
+
+
+/* ================= P0 美术修改（2026-10-19） ================= */
+
+/* 1. 太阳血量：象牙满血、暗铜失血槽、1 血朱红微光，顶部“当前/上限” */
+.health-rail,
+.seat-side .health-rail {
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 6px 0;
+}
+.health-rail .hp-count,
+.seat-side .hp-count {
+  order: -1;
+  font: 700 14px/1 var(--sans);
+  color: #e8dcc5;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: none;
+}
+.hp-crit .hp-count {
+  color: #963d36;
+}
+.hp-suns {
+  gap: 2px;
+}
+.hp-sun-slot {
+  display: block;
+  width: 21px;
+  height: 21px;
+}
+.hp-sun-shape {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-mask: url('/assets/ui/hp-sun.png') center / contain no-repeat;
+  mask: url('/assets/ui/hp-sun.png') center / contain no-repeat;
+}
+.hp-sun-slot.full .hp-sun-shape {
+  background: #e8dcc5;
+}
+/* 失血：暗铜，上暗下亮，读作凹进板面的空槽 */
+.hp-sun-slot.empty .hp-sun-shape {
+  background: linear-gradient(180deg, #241c12 0%, #3f3324 35%, #5a4a32 70%, #6b5a3f 100%);
+}
+.hp-crit .hp-sun-slot.full {
+  filter: drop-shadow(0 0 4px rgba(150, 61, 54, 0.6));
+  animation: none;
+}
+@media (max-height: 800px) {
+  .hp-sun-slot {
+    width: 17px;
+    height: 17px;
+  }
+  .health-rail .hp-count,
+  .seat-side .hp-count {
+    font-size: 12px;
+  }
+}
+
+/* 2. 手牌数筹码：立绘左下、姓名左侧，深绿底白边分段刻纹 */
+.hand-chip,
+.seat-big .hand-chip {
+  top: auto;
+  right: auto;
+  left: 6px;
+  bottom: 6px;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  pointer-events: auto;
+  cursor: default;
+  background:
+    radial-gradient(circle, #153d33 0 56%, #e8dcc5 57% 60%, transparent 61%),
+    repeating-conic-gradient(#e8dcc5 0 15deg, #153d33 15deg 45deg);
+  box-shadow:
+    0 0 0 2px #e8dcc5,
+    0 2px 5px rgba(0, 0, 0, 0.6);
+}
+.hand-chip b,
+.seat-big .hand-chip b {
+  font: 700 13px/1 var(--sans);
+  color: #e8dcc5;
+  text-shadow: none;
+}
+@media (max-height: 800px) {
+  .hand-chip,
+  .seat-big .hand-chip {
+    width: 22px;
+    height: 22px;
+  }
+  .hand-chip b,
+  .seat-big .hand-chip b {
+    font-size: 11px;
+  }
+}
+/* 装备格让出左下角给筹码 */
+.equip-grid {
+  bottom: 40px;
+}
+.seat-big .equip-grid {
+  bottom: 46px;
+}
+
+/* 3. 当前回合：2px 旧黄铜亮边 + 暖黄投影；“出牌中”改黄铜铭牌 */
+.seat.is-turn .seat-frame {
+  border-color: #b59860;
+  box-shadow:
+    0 0 0 1px rgba(10, 6, 4, 0.9),
+    0 0 12px rgba(181, 152, 96, 0.55),
+    0 10px 22px rgba(0, 0, 0, 0.55);
+}
+.seat.is-turn .seat-side .health-rail {
+  border-color: #b59860;
+}
+
+/* 4. 卡牌纸色统一：#E8DCC5 纸底，插画 multiply 叠底；去掉冷灰与去饱和 */
+.card-face {
+  background:
+    radial-gradient(circle at 30% 18%, rgba(255, 250, 238, 0.25), transparent 60%),
+    #e8dcc5;
+}
+.card-art img {
+  mix-blend-mode: multiply;
+}
+.hand-card.unusable .card-face {
+  filter: none;
+}
+/* 不可用的牌改用暖色压暗遮罩提示，不改变纸色色相 */
+.hand-card.unusable .card-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(52, 35, 28, 0.32);
+  pointer-events: none;
+  z-index: 3;
+}
+.hand-card.discard-mode.selected .card-face {
+  filter: none;
+}
+
+/* 6. 牌堆 / 弃牌标签：13px 黑体，象牙白 0.8 透明度，无底块 */
+.pile-label span {
+  padding: 0;
+  font: 500 13px/1.2 var(--sans);
+  color: rgba(232, 220, 197, 0.8);
+  background: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+
+/* P0 微调：失血槽提亮到可一眼数清；姓名为左下筹码让位 */
+.hp-sun-slot.empty .hp-sun-shape {
+  background: linear-gradient(180deg, #4a3c28 0%, #5a4a32 45%, #75613f 100%);
+}
+.seat-name {
+  padding-left: 30px;
+  padding-right: 6px;
+}
+@media (max-height: 800px) {
+  .seat-name {
+    padding-left: 24px;
+  }
+}
+
+/* 展开技能卡的座位整体提到其他座位之上，避免简介被相邻角色框压住 */
+.seat-slot:has(.skill-card) {
+  z-index: 55;
+}
+
+/* 本人技能：放在角色牌右下角，纯文字，不加框 */
+.seat-big .seat-side .seat-skills {
+  top: auto;
+  left: auto;
+  right: calc(100% + 7px);
+  bottom: 42px;
+  width: auto;
+  z-index: 4;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  pointer-events: auto;
+}
+.seat-big .seat-side .seat-skill {
+  writing-mode: horizontal-tb;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 600 13px/1.35 var(--serif);
+  letter-spacing: 0.08em;
+  color: #e8cf96;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgba(0, 0, 0, 0.9);
+  cursor: help;
+}
+.seat-big .seat-side .seat-skill.derived {
+  color: #f0a898;
+}
+.seat-big .seat-side .seat-skill.spent {
+  color: #9d917b;
+  text-decoration: line-through;
+}
+@media (max-height: 800px) {
+  .seat-big .seat-side .seat-skills {
+    bottom: 34px;
+  }
+  .seat-big .seat-side .seat-skill {
+    font-size: 12px;
+  }
+}
+
+/* ================= 觉醒动画（蓝萍 → 江青） =================
+   参考炉石传说“迦拉克隆”式变身：角色牌抬起放大、绕竖轴旋转，
+   转到侧面（约 40%）时换上觉醒立绘，继续转回正面后落下。 */
+.seat-slot:has(.is-awakening) {
+  z-index: 70;
+}
+.seat.is-awakening {
+  animation: awaken-card 1600ms cubic-bezier(0.45, 0, 0.25, 1) both;
+  transform-origin: 50% 60%;
+}
+@keyframes awaken-card {
+  0% {
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0) scale(1);
+    filter: none;
+  }
+  22% {
+    transform: perspective(900px) translate3d(0, -36px, 120px) rotateY(0) scale(1.22);
+    filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.7)) brightness(1.05);
+  }
+  40% {
+    transform: perspective(900px) translate3d(0, -40px, 140px) rotateY(90deg) scale(1.26);
+    filter: drop-shadow(0 0 22px rgba(200, 60, 50, 0.9)) brightness(1.6);
+  }
+  40.01% {
+    transform: perspective(900px) translate3d(0, -40px, 140px) rotateY(-90deg) scale(1.26);
+  }
+  70% {
+    transform: perspective(900px) translate3d(0, -34px, 120px) rotateY(0) scale(1.22);
+    filter: drop-shadow(0 0 30px rgba(200, 60, 50, 0.85)) brightness(1.15);
+  }
+  100% {
+    transform: perspective(900px) translate3d(0, 0, 0) rotateY(0) scale(1);
+    filter: none;
+  }
+}
+/* 换图瞬间的红色闪光，从立绘中心扩散 */
+.awaken-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 210, 190, 0.95), rgba(190, 50, 40, 0.75) 40%, rgba(120, 20, 15, 0) 75%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  animation: awaken-flash 1600ms ease-out both;
+}
+@keyframes awaken-flash {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.25;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.awaken-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 8;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  padding: 6px 18px;
+  font: 900 22px/1.2 var(--serif);
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #fbe9d8;
+  background: linear-gradient(180deg, #a3443c, #6b231d);
+  border-top: 1px solid #e9b49f;
+  border-bottom: 1px solid #3a120e;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+  opacity: 0;
+  animation: awaken-banner 1600ms ease-out both;
+}
+@keyframes awaken-banner {
+  0%,
+  55% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.7);
+  }
+  68% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.05);
+  }
+  90% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* 逢共三选二展板：胡桃木底板、黄铜细框，三块象牙色立牌并排 */
+.fenggong-panel {
+  position: absolute;
+  z-index: var(--z-pop);
+  top: 51%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(820px, 64vw);
+  padding: 18px 22px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  color: var(--ivory);
+  background:
+    linear-gradient(180deg, rgba(255, 220, 160, 0.06), transparent 30%),
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, 0.12) 0 2px, transparent 2px 7px),
+    linear-gradient(180deg, #3b281f, #24170f);
+  border: 1px solid var(--brass);
+  outline: 1px solid rgba(181, 152, 96, 0.35);
+  outline-offset: -7px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+  animation: fg-board-in 260ms var(--ease) both;
+}
+@keyframes fg-board-in {
+  from { opacity: 0; transform: translate(-50%, -46%); }
+}
+.fenggong-head { text-align: center; }
+.fenggong-tag {
+  display: inline-block;
+  padding: 2px 12px;
+  font: 600 12px var(--sans);
+  letter-spacing: 0.2em;
+  color: #f0d9b0;
+  background: var(--vermilion);
+  border: 1px solid rgba(233, 180, 159, 0.5);
+}
+.fenggong-head h2 {
+  margin: 6px 0 2px;
+  font: 900 30px var(--serif);
+  letter-spacing: 0.5em;
+  text-indent: 0.5em;
+  color: #f1dfb9;
+}
+.fenggong-head p { margin: 0; font: 14px var(--sans); color: var(--ivory-dim); }
+.fenggong-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  width: 100%;
+}
+.fenggong-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 190px;
+  padding: 16px 14px 14px;
+  text-align: center;
+  color: var(--ink);
+  background: radial-gradient(ellipse at 50% 30%, #f3ead6, #e3d4b6 70%, #d6c4a0);
+  border: 1px solid rgba(181, 152, 96, 0.8);
+  border-radius: 3px;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), opacity var(--t-fast);
+}
+.fenggong-option::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(110, 84, 46, 0.45);
+  pointer-events: none;
+}
+.fenggong-option:hover:not(:disabled) { transform: translateY(-4px); }
+.fg-num {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  font: 700 17px var(--serif);
+  font-style: normal;
+  color: #f1dfb9;
+  background: #294638;
+  box-shadow: inset 0 0 0 2px var(--brass);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  width: 40px;
+  height: 40px;
+}
+.fenggong-option b { font: 900 22px var(--serif); color: #294638; }
+.fenggong-option em { font: 600 13px var(--sans); font-style: normal; color: var(--vermilion); }
+.fenggong-option span { font: 13px/1.6 var(--sans); color: #4a3d2b; }
+.fenggong-option[aria-pressed='true'] {
+  transform: translateY(-6px);
+  border-color: var(--vermilion-hi);
+  box-shadow: 0 0 0 2px var(--vermilion-hi), 0 12px 20px rgba(0, 0, 0, 0.55);
+}
+.fg-seal {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 3px 5px;
+  font: 700 13px var(--serif);
+  font-style: normal;
+  writing-mode: vertical-rl;
+  color: #f4e3c4;
+  background: var(--vermilion);
+  border: 1px solid #c7685d;
+  transform: rotate(6deg);
+}
+.fenggong-option:disabled { opacity: 0.5; cursor: not-allowed; }
+.fenggong-panel > .btn-primary { min-width: 220px; }
+@media (max-height: 800px) {
+  .fenggong-head { display: flex; align-items: baseline; justify-content: center; gap: 12px; }
+  .fenggong-panel { top: calc(50% + 44px); padding: 10px 16px 12px; gap: 8px; width: min(740px, 64vw); }
+  .fenggong-head p { font-size: 13px; }
+  .fenggong-head h2 { margin: 0; order: -1; }
+  .fenggong-option span { font-size: 12px; line-height: 1.5; }
+  .fenggong-option em { font-size: 12px; }
+  .fenggong-head h2 { font-size: 24px; }
+  .fenggong-option { min-height: 0; padding: 8px 10px 10px; gap: 3px; }
+  .fenggong-option b { font-size: 19px; }
+  .fg-num { width: 30px; height: 30px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fenggong-panel { animation: none; }
+}
+
+/* ---------- “奸”：背面朝上的小牌叠，朱红印章写“奸”，右下角为张数 ---------- */
+.seat-marks .mark-jian {
+  position: relative;
+  display: block;
+  width: 34px;
+  height: 46px;
+  margin-top: 6px;
+  pointer-events: auto;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8));
+}
+.mark-jian i,
+.mark-jian::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 2px;
+  border: 1px solid var(--brass);
+  background:
+    repeating-linear-gradient(45deg, rgba(181, 152, 96, 0.16) 0 2px, transparent 2px 5px),
+    linear-gradient(160deg, #1d4a3d, #0f2a22);
+}
+.mark-jian::before { transform: translate(3px, -3px) rotate(6deg); opacity: 0.85; }
+.mark-jian b {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  font: 900 17px/1 var(--serif);
+  color: #fff0d6;
+  background: var(--vermilion);
+  border: 1px solid #d9877c;
+  border-radius: 2px;
+}
+.mark-jian em {
+  position: absolute;
+  right: -7px;
+  bottom: -5px;
+  min-width: 18px;
+  padding: 0 4px;
+  font: 700 12px/18px var(--sans);
+  font-style: normal;
+  text-align: center;
+  color: var(--ink);
+  background: var(--ivory);
+  border: 1px solid var(--brass);
+  border-radius: 8px;
+}
+
+/* ---------- 鲁迅【活笔】虚拟牌：墨线描边、半透明，右上角“虚”字签 ---------- */
+.hand-card.is-virtual .card-face {
+  opacity: 0.86;
+  filter: saturate(0.55) contrast(0.95);
+  outline: 2px dashed rgba(38, 60, 86, 0.85);
+  outline-offset: -5px;
+}
+.hand-card.is-virtual .card-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(160deg, rgba(40, 70, 110, 0.16), rgba(20, 30, 50, 0.08));
+}
+.virtual-tag {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font: 900 15px/1 var(--serif);
+  color: #f2ead6;
+  background: #2d4258;
+  border: 1px solid #9fb2c6;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+/* 张啸林【附敌】：受限角色头像上的小签 */
+.seat-marks .mark-fudi {
+  display: block;
+  margin-top: 4px;
+  background: #3a2a1a;
+  border-color: #c9a46a;
+  color: #f3dfb8;
+  white-space: nowrap;
+}
+
+/* ---------- 伸治：墨水牌 ---------- */
+/* 本人看不清的墨水牌：宣纸上一大团化开的墨，中间一个“墨”字 */
+.card-ink-hidden {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2cqw;
+  background:
+    radial-gradient(circle at 30% 28%, rgba(20, 18, 16, 0.92) 0 14%, transparent 15%),
+    radial-gradient(circle at 70% 64%, rgba(20, 18, 16, 0.85) 0 18%, transparent 19%),
+    radial-gradient(circle at 46% 50%, rgba(20, 18, 16, 0.95) 0 26%, rgba(20, 18, 16, 0.5) 34%, transparent 46%),
+    radial-gradient(circle at 80% 18%, rgba(20, 18, 16, 0.7) 0 5%, transparent 6%),
+    radial-gradient(circle at 18% 82%, rgba(20, 18, 16, 0.7) 0 6%, transparent 7%),
+    #e8dcc5;
+}
+.card-ink-hidden b {
+  position: relative;
+  z-index: 1;
+  font: 900 30cqw/1 var(--brush);
+  color: #e8dcc5;
+}
+.card-ink-hidden small {
+  position: relative;
+  z-index: 1;
+  font: 600 9cqw var(--sans);
+  color: #e8dcc5;
+  letter-spacing: .2em;
+}
+/* 伸治本人看得清：牌面上叠一层墨渍 */
+.hand-card.is-ink .card-face:not(.card-ink-hidden)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 75% 30%, rgba(15, 12, 10, 0.55) 0 12%, transparent 13%),
+    radial-gradient(circle at 25% 75%, rgba(15, 12, 10, 0.45) 0 10%, transparent 11%);
+}
+
+/* 活墨面板 */
+.huomo-panel {
+  position: absolute;
+  z-index: var(--z-pop);
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(900px, 70vw);
+  max-height: 64vh;
+  overflow-y: auto;
+  padding: 16px 22px 18px;
+  color: var(--ivory);
+  background: linear-gradient(180deg, #2a2420, #17120f);
+  border: 1px solid var(--brass);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+}
+.huomo-head h2 { margin: 0; font: 900 26px var(--serif); letter-spacing: .4em; color: #f1dfb9; }
+.huomo-head p { margin: 4px 0 10px; font: 14px var(--sans); color: var(--ivory-dim); }
+.huomo-row h3 { margin: 8px 0 6px; font: 600 14px var(--serif); color: #d5ba83; letter-spacing: .2em; }
+.huomo-cards { display: flex; flex-wrap: wrap; gap: 10px; }
+.huomo-card { position: relative; width: 84px; padding: 0; border: 0; background: none; cursor: pointer; transition: transform 160ms var(--ease); }
+.huomo-face { position: relative; display: block; width: 100%; aspect-ratio: 63 / 88; }
+.huomo-card[aria-pressed='true'] { transform: translateY(-6px); }
+.huomo-card[aria-pressed='true'] .huomo-face { outline: 3px solid #111; outline-offset: 2px; border-radius: 6px; box-shadow: 0 0 0 5px rgba(232, 220, 197, 0.6); }
+.huomo-card[aria-pressed='true'] .huomo-face::after { content: '墨'; position: absolute; inset: 0; display: grid; place-items: center; font: 900 34px var(--brush); color: #e8dcc5; background: radial-gradient(circle, rgba(10, 10, 10, 0.8) 0 38%, transparent 60%); border-radius: 6px; }
+.huomo-card:disabled { opacity: .45; cursor: not-allowed; }
+.huomo-empty { font: 13px var(--sans); color: var(--ivory-dim); }
+.huomo-actions { display: flex; gap: 10px; justify-content: center; margin-top: 14px; }
+@media (max-height: 800px) {
+  .huomo-card { width: 64px; }
+  .huomo-head h2 { font-size: 21px; }
+}
+
+/* 起笔：牌堆顶调换顺序；活墨：墨水牌角标 */
+.huomo-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.huomo-move { display: flex; gap: 4px; }
+.huomo-move button { min-width: 36px; min-height: 30px; font-size: 12px; color: var(--ivory); background: #2b3a31; border: 1px solid var(--brass-soft); cursor: pointer; }
+.huomo-move button:disabled { opacity: .35; cursor: not-allowed; }
+.huomo-inkmark { position: absolute; top: -6px; right: -6px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; font: 900 14px/1 var(--brush); font-style: normal; color: #e8dcc5; background: #111; border: 1px solid #e8dcc5; border-radius: 50%; }
+.huomo-card.take-mode:not(:disabled) .huomo-face { box-shadow: 0 0 0 2px #e8dcc5; border-radius: 6px; }
+.huomo-card.take-mode[aria-pressed='true'] .huomo-face::after { content: '用'; }
+
+/* 起笔拖动排序：与慈幼同款的拖动态 */
+.huomo-slot { cursor: grab; padding: 4px; border: 1px dashed transparent; border-radius: 4px; transition: border-color 160ms, opacity 160ms; }
+.huomo-slot.is-drag-source { opacity: .45; }
+.huomo-slot.is-drop-target { border-color: #e8dcc5; background: rgba(232, 220, 197, 0.08); }
+.huomo-pos, .huomo-drag-hint { font: 12px var(--sans); color: var(--ivory-dim); }
+.huomo-move { display: none; }
+
+/* 决策提示第二行：收益、代价与后果 */
+.hint-detail { display: block; margin-top: 3px; font: 13px/1.5 var(--sans); color: var(--ivory-dim); }
+
+.hint:has(.hint-detail) { white-space: normal; overflow: visible; text-overflow: clip; max-width: min(760px, 58vw); height: auto; }
+.hint .hint-detail { white-space: normal; margin: 3px auto 0; }
+
+
+/* 设置：对局速度 */
+.speed-select { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font: 14px var(--sans); color: var(--ivory); }
+.speed-select select { min-height: 36px; padding: 0 10px; font: 14px var(--sans); color: var(--ivory); background: #1f2a24; border: 1px solid var(--brass-soft); }
+
+/* 公共区：标签限宽换行、上下交错；虚拟牌“虚”印；处理区说明 */
+.table-note span { display: inline-block; width: max-content; max-width: 150px; white-space: normal; text-align: center; line-height: 1.35; }
+.table-virtual span { display: grid; place-items: center; width: 22px; height: 22px; font: 900 13px/1 var(--serif); color: #f2ead6; background: #2d4258; border: 1px dashed #9fb2c6; border-radius: 50%; }
+
+/* ===== 试玩评审 第一批 ===== */
+/* 不可用手牌：半透明去饱和；弃牌阶段全部可选不压暗 */
+.hand-card.unusable { opacity: 0.55; }
+.hand-card.unusable .card-face { filter: saturate(0.4); }
+/* 响应：可打出的牌上移 12px 并加金边 */
+.dock.responding .hand-card.usable { translate: var(--hand-x, 0px) -12px; }
+.dock.responding .hand-card.usable .card-face { box-shadow: 0 0 0 2px #e2c47e, 0 0 14px rgba(226, 196, 126, 0.55), 0 8px 16px rgba(0, 0, 0, 0.5); }
+/* 可选目标：3px 黄铜外发光，1.2s 呼吸；不可选目标压暗到 50% */
+.seat.is-targetable .seat-frame { box-shadow: 0 0 0 1px rgba(10, 6, 4, 0.9), 0 0 0 3px #b59860, 0 0 18px rgba(181, 152, 96, 0.65); }
+.seat-state-glow { position: absolute; inset: 0; border-radius: 4px; pointer-events: none; z-index: 2; }
+/* 状态呼吸与受伤轻震分层，取消选目标时不能重启受伤动画。 */
+.seat.is-targetable .seat-state-glow { animation: target-breathe 1.2s ease-in-out infinite; }
+@keyframes target-breathe { 50% { box-shadow: 0 0 0 1px rgba(10, 6, 4, 0.9), 0 0 0 3px #d9bd82, 0 0 28px rgba(217, 189, 130, 0.85); } }
+.reduced .seat.is-targetable .seat-state-glow { animation: none; }
+@media (prefers-reduced-motion: reduce) { .seat.is-targetable .seat-state-glow { animation: none; } }
+.seat.is-dimmed .seat-frame { filter: brightness(0.5); }
+.seat.is-dimmed .seat-info-btn { cursor: not-allowed; }
+/* 距离说明放到角色框外正下方，不压姓名 */
+.seat .seat-note { bottom: -28px; z-index: 6; }
+/* 技能名浮牌：姓名牌上方 1.2 秒 */
+.skill-flash { position: absolute; left: 50%; bottom: 44px; z-index: 30; padding: 3px 12px; font: 700 15px var(--serif); letter-spacing: 0.15em; color: #1d1510; background: linear-gradient(180deg, #e6cf98, #b59860); border: 1px solid #f4e3b8; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6); pointer-events: none; transform: translateX(-50%); animation: skill-flash 1.2s ease-out forwards; white-space: nowrap; }
+@keyframes skill-flash { 0% { opacity: 0; transform: translate(-50%, 8px); } 15% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+.reduced .skill-flash { animation: none; }
+
+/* 无懈可击：被抵消的锦囊加灰色「已抵消」印 */
+.table-cancelled span { display: inline-block; padding: 3px 10px; font: 700 15px/1.2 var(--serif); letter-spacing: 0.2em; color: #d9d2c3; background: rgba(40, 38, 34, 0.78); border: 2px double rgba(217, 210, 195, 0.75); transform: rotate(-12deg); white-space: nowrap; pointer-events: none; }
+
+/* ===== 试玩评审 第三批 ===== */
+/* 1. 状态带：盟、奸、附敌移到角色框正下方，最多 3 枚；本人座位放在体力条右侧 */
+.seat-under { position: absolute; left: 50%; top: calc(100% + 4px); z-index: 6; display: flex; flex-direction: column; align-items: center; gap: 3px; transform: translateX(-50%); pointer-events: none; }
+.seat .seat-under .seat-note { position: static; bottom: auto; transform: none; }
+.status-band { display: flex; gap: 3px; white-space: nowrap; pointer-events: auto; }
+.status-chip { padding: 1px 6px; font: 600 12px/1.5 var(--sans); color: var(--ivory); background: rgba(14, 22, 18, 0.92); border: 1px solid rgba(181, 152, 96, 0.6); border-radius: 2px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5); cursor: help; }
+.status-chip.chip-meng { color: #f1dca8; }
+.status-chip.chip-jian { border-color: #7d6a4a; }
+.status-chip.chip-fudi { color: #f2d3bd; border-color: #963d36; }
+.status-chip.chip-more { color: #b59860; }
+.seat-big .seat-under { left: calc(100% + var(--health-gap) * 2 + var(--health-w)); top: 2px; align-items: flex-start; transform: none; }
+.seat-big .status-band { flex-direction: column; align-items: flex-start; }
+/* 装备：一行贴在立绘最底部、姓名之上，不压脸 */
+.equip-grid { display: flex; left: 4px; right: 4px; bottom: 31px; justify-content: center; gap: 3px; padding: 0; background: none; border: 0; box-shadow: none; }
+.seat-big .equip-grid { bottom: 37px; }
+.eq-cell { min-width: 0; padding: 0 4px; background: rgba(10, 18, 14, 0.82); border: 1px solid rgba(181, 152, 96, 0.45); border-radius: 2px; }
+@media (max-height: 800px) {
+  .equip-grid { bottom: 27px; }
+  .seat-big .equip-grid { bottom: 31px; }
+}
+.seat-big .equip-grid { left: 6px; right: auto; justify-content: flex-start; }
+/* 回合高亮不改变边框宽度，避免回合交接时立绘缩放、跳位。 */
+.seat.is-turn .seat-frame { border-color: #d2b16f; box-shadow: inset 0 0 0 2px #d2b16f, 0 0 0 1px rgba(10, 6, 4, 0.9), 0 0 0 4px rgba(181, 152, 96, 0.35), 0 0 22px 4px rgba(214, 178, 104, 0.6), 0 10px 22px rgba(0, 0, 0, 0.55); }
+.seat.is-turn .seat-side .health-rail { border-color: #d2b16f; box-shadow: 0 0 12px rgba(214, 178, 104, 0.45); }
+/* 2. 阵亡小牌：三个旁观选项 */
+.death-card { position: absolute; left: 50%; top: 42%; z-index: 60; width: min(420px, calc(100vw - 32px)); padding: 20px 22px 18px; text-align: center; color: var(--ivory); background: linear-gradient(180deg, rgba(30, 22, 17, 0.97), rgba(18, 13, 10, 0.97)); border: 1px solid #b59860; box-shadow: 0 0 0 3px rgba(52, 35, 28, 0.9), 0 18px 40px rgba(0, 0, 0, 0.7); transform: translate(-50%, -50%); }
+.death-card h3 { margin: 0 0 6px; font: 900 26px var(--serif); letter-spacing: 0.2em; color: #e8b9a8; }
+.death-card p { margin: 0 0 16px; font: 14px/1.6 var(--sans); color: rgba(232, 220, 197, 0.85); }
+.death-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.death-actions .btn { min-height: 44px; }
+/* 3. 结算页：本局数据与关键时刻 */
+.result-panel { width: min(660px, calc(100vw - 32px)); }
+.result-sub, .result-moments h3 { margin: 0 0 6px; font: 600 14px var(--serif); letter-spacing: 0.2em; color: var(--brass); text-align: left; }
+.result-list li, .combat-polish .result-list li { grid-template-columns: 40px minmax(0, 1fr) auto auto 40px; }
+.rl-badge { display: flex; justify-content: flex-end; min-width: 0; }
+.rl-stats { display: flex; gap: 10px; font: 12px var(--sans); color: rgba(232, 220, 197, 0.7); white-space: nowrap; }
+.rl-stats b { margin-right: 2px; font: 700 16px var(--sans); color: var(--ivory); font-variant-numeric: tabular-nums; }
+.result-moments { margin: 0 0 16px; text-align: left; }
+.result-moments ol { margin: 0; padding: 0 0 0 1.4em; font: 14px/1.75 var(--sans); color: var(--ivory); }
+@media (max-height: 800px) {
+  .result-panel { padding: 18px 24px 16px; }
+  .result-panel h2 { font-size: 32px; margin: 0 0 2px; }
+  .result-detail { margin: 4px 0 10px; }
+  .result-list { margin-bottom: 12px; }
+  .result-list li { padding: 4px; gap: 10px; }
+  .result-list li > img { width: 34px; height: 34px; }
+  .result-moments ol { line-height: 1.6; }
+}
+/* 4. 小分辨率（高度 ≤ 800）：手牌区少留抬升空间，提示条与按钮贴到手牌正上方、桌沿以下 */
+@media (max-height: 800px) {
+  .hand { height: calc(var(--card-w) * 1.4 + 52px); }
+  .actions { margin-bottom: 2px; }
+}
+/* 5. 技能按钮：黄铜铭牌（深木底 + 黄铜边与刻线），红色只留给伤害和危险 */
+.btn.btn-skill { color: #f1e1bb; background: linear-gradient(180deg, #3a2b1e 0%, #2a1f16 55%, #22190f 100%); border: 1px solid #b59860; box-shadow: inset 0 0 0 2px rgba(20, 14, 9, 0.9), inset 0 0 0 3px rgba(181, 152, 96, 0.45), inset 0 1px 0 rgba(255, 236, 190, 0.18), 0 3px 8px rgba(0, 0, 0, 0.5); letter-spacing: 0.08em; }
+.btn.btn-skill:hover:not(:disabled) { background: linear-gradient(180deg, #4a3826, #2e2218); color: #fff0cf; }
+.btn.btn-skill.is-on { color: #20160e; background: linear-gradient(180deg, #e2c98f, #b59860 60%, #8f7444); border-color: #f0dca8; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -1px 0 #5c4626, 0 0 0 2px rgba(240, 220, 168, 0.35), 0 0 14px rgba(214, 178, 104, 0.45); }
+/* 墨水牌：先声明再明示 —— 声明牌名的小牌组 */
+.ink-declare { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: min(640px, 60vw); }
+.ink-declare .btn.ink-opt { min-width: 0; height: 44px; padding: 0 12px; font-size: 14px; }
+.ink-declare .ink-opt em { margin-left: 4px; padding: 0 4px; font: 600 11px/1.6 var(--sans); font-style: normal; color: #20160e; background: #d2b16f; border-radius: 2px; }
+.btn-row:has(.ink-declare) { flex-wrap: wrap; justify-content: center; max-width: min(760px, 62vw); row-gap: 6px; }
+.btn-row .ink-declare { flex-basis: 100%; max-width: none; }
+.ink-declare .btn.ink-opt { height: 44px; min-height: 44px; padding: 0 10px; }

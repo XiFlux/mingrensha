@@ -1,0 +1,149 @@
+/* A paper dossier beside the inspected seat; the board itself stays visible. */
+.skill-card.skill-dossier {
+  position: fixed;
+  z-index: 150;
+  width: min(344px, calc(100vw - 24px));
+  max-height: min(550px, calc(100dvh - 24px));
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  color: #35271e;
+  border: 1px solid #ab8658;
+  border-radius: 3px;
+  background: #eee0c4;
+  box-shadow: 0 12px 42px #080604a8, 0 2px 7px #100b0880;
+  outline: none;
+  animation: none;
+}
+.skill-dossier .dossier-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 13px;
+  padding: 12px 14px;
+  color: #f9eacf;
+  background: linear-gradient(112deg, #4c2826, #322121 58%, #211c1b);
+  border-bottom: 3px double #c8a46e;
+}
+.dossier-head img {
+  width: 49px;
+  height: 60px;
+  object-fit: cover;
+  outline: 1px solid #b68d56;
+  outline-offset: 2px;
+}
+.dossier-head > div { display: grid; gap: 4px; }
+.dossier-head .skill-card-faction { color: #e1bd83; font: 500 12px/1.2 var(--sans); }
+.skill-dossier .dossier-head strong { font: 600 23px/1.25 var(--serif); letter-spacing: .08em; }
+.sheet-close {
+  width: 34px; height: 34px; margin-left: auto;
+  display: grid; place-items: center;
+  border: 1px solid #ac906175; border-radius: 50%;
+  background: transparent; color: #e9daba; cursor: pointer;
+  font: 24px/1 Georgia, serif;
+}
+.sheet-close:hover, .sheet-close:focus-visible { background: #ffffff16; color: white; outline: 1px solid #d9b881; }
+.dossier-body {
+  overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 17px 12px;
+  background: linear-gradient(98deg,#c3a37217,transparent 12%,#fff8e721 62%,#b3925c13);
+  scrollbar-color: #a88a62 #dfcfb2; scrollbar-width: thin;
+}
+.skill-dossier ul { gap: 0; }
+.skill-dossier li + li { border-top: 1px solid #9b795549; margin-top: 10px; padding-top: 10px; }
+.skill-dossier .skill-card-name b { color: #4c2923; font-size: 17px; }
+.skill-dossier li.derived .skill-card-name b { color: #653b30; }
+.skill-dossier .skill-card-name em {
+  color: #6a4933; border-color: #a17e5859; background: #b3966719;
+  font: 500 11px/1.55 var(--sans);
+}
+.skill-dossier li p, .skill-dossier .skill-card-empty { font: 400 14px/1.65 var(--sans); color: #3b3128; }
+.skill-dossier .skill-card-sub { font: 600 15px/1.5 var(--serif); margin: 15px 0 5px; color: #724a34; }
+.skill-dossier .hand-limit-info {
+  margin: 12px 0 0; padding: 8px 0 0; border: 0; border-top: 1px solid #987b555a;
+  background: transparent; color: #584737; font-size: 12px;
+}
+.skill-dossier .hand-limit-info b, .skill-dossier .hand-limit-info span, .skill-dossier .hand-limit-info small { color: #584737; }
+.skill-dossier .luxun-type-status { color: #4c3b2a; }
+
+.popover.settings-sheet {
+  width: min(310px, calc(100vw - 24px)); padding: 0;
+  max-height: calc(100dvh - 84px); overflow: auto; overscroll-behavior: contain;
+  z-index: 110; border: 1px solid #ad8b59; border-radius: 3px;
+  background: #1c2524; color: #f3e7cf;
+  box-shadow: 0 16px 42px #080606aa, inset 0 0 0 3px #0e171635;
+  scrollbar-width: thin;
+}
+.settings-sheet .sheet-header {
+  display: flex; align-items: center; padding: 11px 17px;
+  background: linear-gradient(110deg,#3d3530,#222726); border-bottom: 3px double #99805a;
+}
+.settings-sheet .sheet-header h3 { margin: 0; font: 600 22px/1.4 var(--serif); letter-spacing: .12em; color: #f5e4c6; }
+.sheet-controls { padding: 3px 17px 8px; }
+.settings-sheet .sheet-toggle, .settings-sheet .speed-select {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  min-height: 45px; margin: 0; padding: 8px 0; border-bottom: 1px solid #cab18829;
+  color: #f1e5cd; font: 500 14px/1.5 var(--sans);
+}
+.sheet-toggle { cursor: pointer; }
+.sheet-toggle small { display: block; color: #c3b69b; font: 400 12px/1.65 var(--sans); }
+.sheet-toggle input {
+  appearance: none; flex: none; position: relative; width: 34px; height: 20px; margin: 0;
+  border: 1px solid #9a9179; border-radius: 20px; background: #121a1b; cursor: pointer;
+}
+.sheet-toggle input::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #b8af9e;
+}
+.sheet-toggle input:checked { background: #c7a775; border-color: #dfbd83; }
+.sheet-toggle input:checked::after { left: 17px; background: #27312d; }
+.settings-sheet :is(input,select,button):focus-visible { outline: 2px solid #f1ce88; outline-offset: 2px; }
+.sheet-volume { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #cab18829; font: 500 14px/1.5 var(--sans); }
+.sheet-volume output { color: #e3c493; font-variant-numeric: tabular-nums; text-align: right; font-size: 13px; }
+.sheet-volume input { width: 100%; margin: 0; height: 24px; accent-color: #dabc8b; cursor: pointer; }
+.sheet-audition, .settings-sheet .speed-select select {
+  color: #f4e4c9; background: #2e3834; border: 1px solid #9e86625c; border-radius: 2px;
+  padding: 3px 10px; min-height: 28px; font: 500 12px/1.5 var(--sans); cursor: pointer;
+}
+.sheet-music input { grid-column: 1 / -1; }
+.sheet-volume :disabled { opacity: .45; cursor: default; }
+.settings-sheet .pop-actions { margin: 10px 0 2px; display: grid; grid-template-columns: 1fr 1fr; }
+.settings-sheet .pop-actions .btn { min-height: 36px; font-size: 13px; }
+.role-guess-menu, .log-panel {
+  background-color: #1e2724; border-color: #9f835a;
+}
+@media (max-height: 760px) {
+  .skill-card.skill-dossier { max-height: calc(100dvh - 58px); }
+}
+
+
+.skill-wording { margin-top: 4px; }
+.skill-wording summary { width: fit-content; cursor: pointer; font: 500 12px/1.65 var(--sans); text-decoration: underline; text-underline-offset: 3px; }
+.skill-dossier .skill-wording summary { color: #725039; }
+.skill-dossier .skill-wording[open] p { border-left: 2px solid #b39468; padding-left: 8px; font-size: 13px; }
+.skill-dossier .luxun-types { background: #e5d4b4; border-color: #ad9472; margin: 0 0 12px; }
+.skill-dossier .luxun-types :is(p, b) { color: #584936; }
+.skill-dossier .luxun-types .done { color: #85452d; }
+
+.role-guess-menu .guess-options { display: grid; grid-template-columns: repeat(3, 1fr); }
+.role-guess-menu .guess-option { flex-direction: column; justify-content: center; gap: 5px; min-height: 76px; background: #303532; }
+.role-guess-menu .guess-option[aria-pressed=true] { background: #484438; border-color: #d7b984; }
+.role-guess-menu .guess-option > span:last-child { font: 500 14px/1.5 var(--sans); }
+
+.codex-hero-portrait.print-trigger {
+  cursor: zoom-in; padding: 0; overflow: hidden; border: 1px solid #97764e; background: #2d271f;
+  box-shadow: 0 3px 9px #40271339;
+}
+.codex-hero-portrait.print-trigger > .portrait { position: absolute; inset: 0; width: 100%; height: 100%; }
+.print-trigger > span { position: absolute; bottom: 0; inset-inline: 0; padding: 18px 0 5px; color: #f5e9d3; font: 500 12px/1.5 var(--sans); background: linear-gradient(transparent,#17110bd6); }
+.portrait-viewer { position: fixed; inset: 0; margin: auto; padding: 0; width: fit-content; height: fit-content; max-width: 96vw; max-height: 96dvh; overflow: visible; border: 0; background: transparent; color: #efe3cd; }
+.portrait-viewer::backdrop { background: #100e0be6; }
+.portrait-print { position: relative; margin: 0; width: fit-content; border: 1px solid #aa8a5f; background: #241f1c; box-shadow: 0 20px 80px #060504; }
+.print-art { display: block; max-width: calc(96vw - 2px); max-height: calc(95dvh - 54px); width: auto; height: auto; margin: auto; object-fit: contain; }
+.print-caption { display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 48px; padding: 6px 12px; border-top: 1px solid #a1855f85; }
+.print-caption strong { font: 600 19px/1.4 var(--serif); }
+.print-forms { display: flex; gap: 4px; }
+.print-forms button { color: #e8dac5; background: transparent; padding: 4px 7px; border: 1px solid transparent; font: 500 12px/1.5 var(--sans); cursor: pointer; }
+.print-forms button[aria-pressed=true] { background: #dbc49d; border-color: #b99a67; color: #2d241e; }
+.portrait-print .sheet-close { position: absolute; right: 9px; top: 9px; background: #1b1918df; }

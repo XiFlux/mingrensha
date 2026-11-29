@@ -111,6 +111,8 @@ func (a *API) createRoom(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ID       string `json:"commandId"`
 		Private  bool   `json:"private"`
+		Mode     string `json:"mode"`
+		Ruleset  string `json:"ruleset"`
 		Password string `json:"password"`
 	}
 	if !decode(w, r, &body) {
@@ -120,10 +122,14 @@ func (a *API) createRoom(w http.ResponseWriter, r *http.Request) {
 		problem(w, 400, "INVALID_COMMAND", "commandId 必须为 UUID")
 		return
 	}
+	if body.Ruleset != "" && body.Ruleset != "salon" && body.Ruleset != "packages" {
+		problem(w, 400, "INVALID_RULESET", "不支持的对局规则")
+		return
+	}
 	if !a.socialAllowed(w, r, "room-create:"+identity(r).user.ID, 10) {
 		return
 	}
-	v, err := a.Rooms.Create(r.Context(), identity(r).user, body.ID, online.CreateOptions{Private: body.Private, Password: body.Password})
+	v, err := a.Rooms.Create(r.Context(), identity(r).user, body.ID, online.CreateOptions{Mode: body.Mode, Private: body.Private, Password: body.Password, SalonRules: body.Ruleset == "salon"})
 	if err != nil {
 		a.roomFailure(w, err)
 		return

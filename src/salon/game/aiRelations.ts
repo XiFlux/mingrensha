@@ -1,0 +1,12 @@
+import type * as API from './aiRelations.contract';
+import { nativeRule } from '../native';
+export type { AiPublicEvidence } from './aiRelations.contract';
+export const observeAiIntent = nativeRule<typeof API.observeAiIntent>("observeAiIntent");
+export const observeAiCard = nativeRule<typeof API.observeAiCard>("observeAiCard");
+export const aiKnownRole = nativeRule<typeof API.aiKnownRole>("aiKnownRole");
+export const aiAttitude = nativeRule<typeof API.aiAttitude>("aiAttitude");
+export const aiAllied = nativeRule<typeof API.aiAllied>("aiAllied");
+export const aiTieBreak = nativeRule<typeof API.aiTieBreak>("aiTieBreak");
+export const aiCompareTargets = nativeRule<typeof API.aiCompareTargets>("aiCompareTargets");
+export const aiEnemies = nativeRule<typeof API.aiEnemies>("aiEnemies");
+export const aiWantsSave = nativeRule<typeof API.aiWantsSave>("aiWantsSave");

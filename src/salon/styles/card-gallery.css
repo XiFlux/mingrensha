@@ -1,0 +1,99 @@
+/* 卡牌图鉴：沿用名人图鉴的皮面目录与纸质档案，左侧换成实体牌面网格 */
+.cg-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-content: start;
+  gap: 16px 12px;
+  overflow-y: auto;
+  min-height: 0;
+  padding: 8px 7px 12px;
+  margin: 0 -7px;
+  scrollbar-width: thin;
+  scrollbar-color: #b5986080 transparent;
+}
+.cg-card {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transition: transform 180ms var(--ease);
+}
+.cg-face {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+}
+.cg-card:hover { transform: translateY(-4px); }
+.cg-card.selected { transform: translateY(-6px); }
+.cg-card.selected .cg-face { outline: 2px solid #f1d69d; outline-offset: 3px; border-radius: 6px; }
+.cg-count {
+  position: absolute;
+  right: -5px;
+  top: -6px;
+  z-index: 2;
+  min-width: 30px;
+  padding: 1px 6px;
+  font: 700 12px/18px var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: #f8ecd2;
+  background: #234032;
+  border: 1px solid var(--brass);
+  border-radius: 10px;
+  box-shadow: 0 2px 4px #0006;
+}
+
+/* 术语表 */
+.cg-glossary { margin: 0; overflow-y: auto; min-height: 0; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #b5986080 transparent; }
+.cg-glossary > div { padding: 12px 0; border-bottom: 1px solid #b5986033; }
+.cg-glossary dt { font: 600 17px var(--serif); letter-spacing: .12em; color: #f1dfb9; margin-bottom: 4px; }
+.cg-glossary dd { margin: 0; font: 14px/1.75 var(--sans); color: #ddd6c2; }
+
+/* 档案页：大牌 + 名称、类别、数量与花色 */
+.cg-hero { display: flex; gap: 28px; align-items: center; padding-bottom: 18px; flex-shrink: 0; width: 100%; max-width: 44em; margin-inline: auto; }
+.cg-hero-card { position: relative; flex-shrink: 0; width: 200px; aspect-ratio: 63 / 88; }
+.cg-identity { min-width: 0; flex: 1; }
+.cg-identity h2 { margin: 6px 0 4px; font: 900 40px/1.3 var(--serif); letter-spacing: .14em; color: var(--codex-ink); }
+.cg-sub { margin: 0 0 8px; font: 600 14px var(--sans); color: #8f453b; letter-spacing: .06em; }
+.cg-brief { margin: 0; font: 15px/1.75 var(--serif); color: var(--codex-muted-ink); }
+.cg-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--codex-rule); font: 12px var(--sans); color: var(--codex-muted-ink); }
+.cg-stats > span { display: flex; align-items: baseline; gap: 6px; }
+.cg-stats b { font: 900 22px var(--serif); color: var(--codex-ink); font-variant-numeric: tabular-nums; }
+.cg-suits i { font: 600 15px var(--sans); font-style: normal; color: #2a2620; margin-right: 6px; }
+.cg-suits i.red { color: #963d36; }
+.cg-suits small { font-size: 12px; color: var(--codex-muted-ink); margin-left: 4px; }
+
+.cg-rule { margin: 0 0 22px; display: grid; gap: 0; }
+.cg-rule > div { display: grid; grid-template-columns: 4.5em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--codex-rule); }
+.cg-rule dt { font: 600 15px var(--serif); color: #8f453b; letter-spacing: .2em; }
+.cg-rule dd { margin: 0; font: 16px/1.75 var(--sans); color: var(--codex-body-ink); }
+
+@media (max-width: 1500px) {
+  .cg-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 10px; }
+  .cg-hero { gap: 20px; padding-bottom: 14px; }
+  .cg-hero-card { width: 150px; }
+  .cg-identity h2 { font-size: 33px; }
+  .cg-rule dd { font-size: 15px; }
+}
+@media (max-height: 800px) and (min-width: 701px) {
+  .cg-hero-card { width: 126px; }
+  .cg-identity h2 { font-size: 30px; margin: 2px 0 2px; }
+  .cg-brief { font-size: 14px; line-height: 1.6; }
+  .cg-stats { margin-top: 8px; padding-top: 8px; }
+  .cg-stats b { font-size: 19px; }
+  .cg-rule > div { padding: 7px 0; }
+}
+@media (max-width: 1150px) and (min-width: 701px) {
+  .cg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .cg-grid { display: flex; overflow-x: auto; overflow-y: hidden; gap: 12px; padding: 10px 7px 12px; }
+  .cg-card { width: 84px; flex-shrink: 0; }
+  .cg-hero { align-items: start; gap: 14px; }
+  .cg-hero-card { width: 96px; }
+  .cg-identity h2 { font-size: 28px; }
+  .cg-rule > div { grid-template-columns: 1fr; gap: 2px; }
+}
+.reduced .cg-card { transition: none; }
+@media (prefers-reduced-motion: reduce) { .cg-card { transition: none; } }

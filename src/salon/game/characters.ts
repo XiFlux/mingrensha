@@ -1,0 +1,13 @@
+import type * as API from './characters.contract';
+import { nativeRule, nativeValue } from '../native';
+export type { Faction } from './characters.contract';
+export type { CharacterDef } from './characters.contract';
+export const CHARACTERS = nativeValue<typeof API.CHARACTERS>("CHARACTERS");
+export const DEMO_CHARS = nativeValue<typeof API.DEMO_CHARS>("DEMO_CHARS");
+export const SEAT_ORDER = nativeValue<typeof API.SEAT_ORDER>("SEAT_ORDER");
+export const SEAT_LABEL = nativeValue<typeof API.SEAT_LABEL>("SEAT_LABEL");
+export const charOf = nativeRule<typeof API.charOf>("charOf");
+export type { Form } from './characters.contract';
+export const displayOf = nativeRule<typeof API.displayOf>("displayOf");
+export const formOf = nativeRule<typeof API.formOf>("formOf");
+export const startingHealth = nativeRule<typeof API.startingHealth>("startingHealth");

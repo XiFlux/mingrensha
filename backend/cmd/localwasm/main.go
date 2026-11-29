@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/localgame"
+	"mingrensha/backend/internal/localgame/current"
+	"strings"
 	"syscall/js"
 )
 
@@ -14,6 +16,7 @@ var bridge js.Func
 
 func main() {
 	engine := localgame.NewEngine(content.Templates().Characters)
+	var queries current.StateQueries
 	bridge = js.FuncOf(func(_ js.Value, args []js.Value) (value any) {
 		response := map[string]any{}
 		defer func() {
@@ -23,6 +26,8 @@ func main() {
 			}
 		}()
 		var request struct {
+			Snapshot json.RawMessage     `json:"snapshot"`
+			Version  uint64              `json:"version"`
 			Protocol int                 `json:"protocol"`
 			Method   string              `json:"method"`
 			Args     []json.RawMessage   `json:"args"`
@@ -38,7 +43,13 @@ func main() {
 			if request.Catalog != nil {
 				engine = localgame.NewEngine(request.Catalog)
 			}
-			value, err := engine.Call(request.Method, request.Args)
+			var value any
+			var err error
+			if operation, query := strings.CutPrefix(request.Method, "salon-query/"); query {
+				value, err = queries.Call(operation, request.Version, request.Snapshot, request.Args)
+			} else {
+				value, err = engine.Call(request.Method, request.Args)
+			}
 			if err != nil {
 				response["error"] = err.Error()
 			} else {
