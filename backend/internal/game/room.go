@@ -54,6 +54,7 @@ type Character struct {
 	Presentation     *content.Presentation   `json:"presentation,omitempty"`
 }
 type Member struct {
+	Bot       bool            `json:"bot,omitempty"`
 	UserID    string          `json:"userId"`
 	UID       string          `json:"uid"`
 	Nickname  string          `json:"nickname"`
@@ -82,6 +83,9 @@ type Prompt struct {
 	Deadline  int64  `json:"deadline"`
 }
 type Room struct {
+	Mode            string              `json:"mode,omitempty"`
+	Draft           *SalonDraft         `json:"draft,omitempty"`
+	SurrenderVotes  map[int]bool        `json:"surrenderVotes,omitempty"`
 	Salon           *current.Match      `json:"salon,omitempty"`
 	SalonWindow     string              `json:"salonWindow,omitempty"`
 	ID              string              `json:"id"`
@@ -112,6 +116,7 @@ type Room struct {
 	Rules           *RulesState         `json:"rules,omitempty"`
 }
 type Command struct {
+	Vote     *bool           `json:"vote,omitempty"`
 	Action   json.RawMessage `json:"action,omitempty"`
 	ID       string          `json:"commandId"`
 	Version  int64           `json:"expectedVersion"`
@@ -131,6 +136,7 @@ type Command struct {
 
 // PublicMember deliberately has no internal account ID or other players' cards.
 type PublicMember struct {
+	Bot            bool            `json:"bot,omitempty"`
 	UID            string          `json:"uid"`
 	Nickname       string          `json:"nickname"`
 	Seat           int             `json:"seat"`
@@ -159,6 +165,10 @@ type SalonClock struct {
 }
 
 type View struct {
+	Mode         string                           `json:"mode"`
+	Capacity     int                              `json:"capacity"`
+	Draft        *SalonDraftView                  `json:"draft,omitempty"`
+	Surrender    *SurrenderView                   `json:"surrender,omitempty"`
 	SalonClock   *SalonClock                      `json:"salonClock,omitempty"`
 	Salon        any                              `json:"salon,omitempty"`
 	SalonActor   *int                             `json:"salonActor,omitempty"`
@@ -218,7 +228,7 @@ func shuffle[T any](xs []T) {
 }
 func (r *Room) Seat(user string) int {
 	for i, p := range r.Members {
-		if p != nil && !p.Departed && p.UserID == user {
+		if p != nil && !p.Bot && !p.Departed && p.UserID == user {
 			return i
 		}
 	}
@@ -277,10 +287,24 @@ func New(id, code, catalogID string, doc content.Document, host Member, now time
 	}
 	return r, nil
 }
+func (r *Room) closeRoom() {
+	r.Status, r.Preparation, r.SalonWindow = "closed", "", ""
+	r.Draft, r.SurrenderVotes, r.Deadline = nil, nil, 0
+}
 func (r *Room) View(user string, now time.Time) View {
+	// Closed rooms have no active seat or decision. This also handles older closed snapshots.
+	if r.Status == "closed" {
+		return View{Code: r.Code, Version: r.Version, MatchID: r.MatchID, Status: r.Status, Mode: r.mode(), Capacity: len(r.Members), Engine: r.Engine, Self: -1, Host: -1, Turn: -1, Members: []PublicMember{}, Hand: []Card{}, ServerTime: now.UnixMilli()}
+	}
+
 	self := r.Seat(user)
 	v := View{Code: r.Code, Engine: r.Engine, CatalogID: r.CatalogID, Host: r.Host, Version: r.Version, MatchID: r.MatchID, Status: r.Status, Self: self, Characters: r.Characters, CardFaces: r.CardFaces, Hand: []Card{}, Members: []PublicMember{}, DeckCount: len(r.Deck), DiscardCount: len(r.Discard), Turn: r.Turn, Round: r.Round, ShaUsed: r.ShaUsed, Discarding: r.Discarding, Deadline: r.Deadline, Prompt: r.Prompt, Result: r.Result, Log: r.Log, ServerTime: now.UnixMilli()}
 	v.Preparation = r.Preparation
+	v.Mode, v.Capacity = r.mode(), len(r.Members)
+	if r.Draft != nil {
+		v.Draft = r.draftView(self)
+		v.SalonClock = &SalonClock{ID: r.Deadline, Actor: v.Draft.Seat, Kind: "draft", StartedAt: r.Deadline - draftTime.Milliseconds(), DurationMs: draftTime.Milliseconds()}
+	}
 	for i, p := range r.Members {
 		if p == nil {
 			continue
@@ -293,12 +317,16 @@ func (r *Room) View(user string, now time.Time) View {
 		if p.OfflineAt != 0 {
 			until = p.OfflineAt + Grace.Milliseconds()
 		}
-		v.Members = append(v.Members, PublicMember{UID: p.UID, Nickname: p.Nickname, Seat: i, CharID: p.CharID, Ready: p.Ready, Confirmed: p.Confirmed, Online: p.OfflineAt == 0, ReconnectUntil: until, Role: role, HP: p.HP, MaxHP: p.MaxHP, Alive: p.Alive, HandCount: r.realCount(i), Skills: r.skillPublic(i), Equips: p.Equips, ActiveSkills: []content.Skill{}})
+		v.Members = append(v.Members, PublicMember{Bot: p.Bot || p.Departed && r.orderedDraft(), UID: p.UID, Nickname: p.Nickname, Seat: i, CharID: p.CharID, Ready: p.Ready, Confirmed: p.Confirmed, Online: p.OfflineAt == 0, ReconnectUntil: until, Role: role, HP: p.HP, MaxHP: p.MaxHP, Alive: p.Alive, HandCount: r.realCount(i), Skills: r.skillPublic(i), Equips: p.Equips, ActiveSkills: []content.Skill{}})
 	}
 	if self >= 0 {
 		v.Hand = append(v.Hand, r.Members[self].Hand...)
 	}
 	if r.Salon != nil && self >= 0 {
+		if r.orderedDraft() && r.Status == "playing" {
+			vote := r.surrenderView(self)
+			v.Surrender = &vote
+		}
 		v.Salon = r.Salon.PlayerView(self)
 		v.SalonClock = r.salonClock()
 		owner := r.Salon.Owner()
@@ -314,34 +342,31 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	if !SupportedEngine(r.Engine) {
 		return invalid("房间规则版本不兼容")
 	}
-	if actor < 0 || actor >= 5 || r.Members[actor] == nil {
+	if actor < 0 || actor >= len(r.Members) || r.Members[actor] == nil {
 		return invalid("你不在该房间")
 	}
 	p := r.Members[actor]
+	if r.orderedDraft() {
+		switch c.Kind {
+		case "bots", "removeBot":
+			return r.changeBots(actor, c.Kind == "bots")
+		case "rematch":
+			return r.rematch(actor)
+		case "surrender":
+			return r.voteSurrender(actor, c.Vote, now)
+		case "escape", "leave":
+			if r.Status == "playing" || c.Kind == "escape" {
+				return r.escapeSalon(actor, now)
+			}
+		}
+	}
 	if c.Kind == "leave" {
 		if r.Status == "playing" {
 			p.OfflineAt = now.UnixMilli()
 			return nil
 		}
 		r.Members[actor] = nil
-		occupied := false
-		for _, m := range r.Members {
-			if m != nil && !m.Departed {
-				occupied = true
-				break
-			}
-		}
-		if !occupied {
-			r.Status = "closed"
-		}
-		if actor == r.Host {
-			for i, m := range r.Members {
-				if m != nil {
-					r.Host = i
-					break
-				}
-			}
-		}
+		r.electHost()
 		r.note(p.Nickname + " 离开了房间")
 		r.Prepare()
 		return nil
@@ -356,7 +381,10 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 			return nil
 		}
 		if r.Preparation != "choosing" {
-			return invalid("等待五名在线玩家全部准备后再选角")
+			return invalid("等待全桌在线玩家准备后再选角")
+		}
+		if r.orderedDraft() {
+			return r.pickSalon(actor, c, now)
 		}
 		switch c.Kind {
 		case "choose":
@@ -561,8 +589,8 @@ func (r *Room) start(now time.Time) error {
 	return nil
 }
 
-// Prepare assigns identities only when five connected players have readied. A changed roster invalidates
-// the previous allocation and every selection; reconnecting preserves them.
+// Prepare starts the mode-specific draft when all seats are ready. A roster change
+// resets preparation while reconnecting preserves existing picks.
 // It also upgrades waiting snapshots created before the preparation workflow.
 func (r *Room) Prepare() bool {
 	if r.Status != "waiting" {
@@ -591,6 +619,10 @@ func (r *Room) Prepare() bool {
 		return true
 	}
 	if full && ready {
+		if r.orderedDraft() {
+			r.beginDraft(time.Now())
+			return true
+		}
 		roles := []string{"commander", "staff", "agent", "rebel", "rebel"}
 		shuffle(roles)
 		for i, p := range r.Members {
@@ -604,18 +636,19 @@ func (r *Room) Prepare() bool {
 	return changed
 }
 func (r *Room) resetPreparation() {
+	r.Draft, r.Deadline = nil, 0
 	r.PreparationFlow = 2
 	r.Preparation, r.MatchID = "gathering", ""
 	for _, p := range r.Members {
 		if p != nil {
-			p.Role, p.CharID, p.Ready, p.Confirmed = "", "", false, false
+			p.Role, p.CharID, p.Ready, p.Confirmed = "", "", p.Bot, false
 		}
 	}
 }
 
 // MaybeStart is called both after readiness changes and after reconnecting.
 func (r *Room) MaybeStart(now time.Time) bool {
-	if r.Status != "waiting" || r.Preparation != "choosing" {
+	if r.orderedDraft() || r.Status != "waiting" || r.Preparation != "choosing" {
 		return false
 	}
 	for _, p := range r.Members {
@@ -847,12 +880,12 @@ func (r *Room) Tick(now time.Time) bool {
 	}
 	allGone := true
 	for _, p := range r.Members {
-		if p != nil && (p.OfflineAt == 0 || now.UnixMilli() < p.OfflineAt+Grace.Milliseconds()) {
+		if p != nil && !p.Bot && !p.Departed && (p.OfflineAt == 0 || now.UnixMilli() < p.OfflineAt+Grace.Milliseconds()) {
 			allGone = false
 		}
 	}
 	if allGone {
-		r.Status = "closed"
+		r.closeRoom()
 		r.note("所有玩家离线，房间已保存并卸载")
 		return true
 	}
@@ -865,15 +898,29 @@ func (r *Room) Tick(now time.Time) bool {
 				changed = true
 			}
 		}
-		if r.Members[r.Host] == nil {
-			for i, p := range r.Members {
-				if p != nil {
-					r.Host = i
-					break
-				}
+		if changed {
+			r.electHost()
+		}
+		if r.Prepare() {
+			return true
+		}
+		if r.Draft != nil && now.UnixMilli() >= r.Deadline {
+			return r.expireDraft(now) || changed
+		}
+		return changed
+	}
+	if r.orderedDraft() && r.Status == "finished" {
+		changed := false
+		for i, p := range r.Members {
+			if p != nil && !p.Bot && p.OfflineAt != 0 && now.UnixMilli() >= p.OfflineAt+Grace.Milliseconds() {
+				r.Members[i] = nil
+				changed = true
 			}
 		}
-		return r.Prepare() || changed
+		if changed {
+			r.electHost()
+		}
+		return changed
 	}
 	if r.Status != "playing" {
 		return false

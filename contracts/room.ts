@@ -1,3 +1,4 @@
+export type RoomMode = 'identity5' | 'team4' | 'landlord3';
 export type OnlineCard = { id:string;kind:'sha'|'shan'|'tao'|'jiu'|'wuzhong'|'juedou'|'ansha'|'nanman'|'wanjian'|'chai'|'shun'|'tommy'|'browning'|'mauser'|'sniper'|'vest'|'mirror'|'car'|'moto'|'shinjibag';suit:'spade'|'heart'|'club'|'diamond';rank:number;virtual?:boolean;ink?:boolean;hidden?:boolean;converted?:boolean };
 import type { CharacterPresentation, SkillDefinition } from './content';
 export type OnlineSkill=SkillDefinition;
@@ -29,6 +30,7 @@ export type RoomMember = {
     charId: string;
     ready: boolean;
     confirmed: boolean;
+    bot?: boolean;
     online: boolean;
     reconnectUntil: number;
     role?: string;
@@ -58,6 +60,10 @@ export type RoomView = {
     salon?:import('../src/salon/game/types').GameState;
     salonActor?:number;
     salonClock?:import('../src/salon/online/DecisionClock').DecisionClockData;
+    mode?: RoomMode;
+    capacity?: number;
+    draft?: { seat:number; candidates:string[] | null };
+    surrender?: {required:number; votes:number; mine:boolean; eligible:boolean};
     catalogId: string;
     host: number;
     version: number;
@@ -101,7 +107,8 @@ export type RoomCommand = {
     commandId: string;
     expectedVersion: number;
     matchId: string;
-    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide'|'action';
+    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide'|'action'|'bots'|'removeBot'|'rematch'|'surrender'|'escape';
+    vote?: boolean;
     action?:import('../src/salon/game/reducer').Action;
     charId?: string;
     cardId?: string;
@@ -119,5 +126,5 @@ export type RoomAck = {
     appliedVersion: number;
     duplicate: boolean;
 };
-export type RoomListing = { code:string;host:string;members:number;status:RoomView['status'];hasPassword:boolean };
-export type CreateRoomOptions = { ruleset?:'salon'|'packages'; private:boolean;password:string };
+export type RoomListing = { code:string;host:string;members:number;mode?:RoomMode;capacity?:number;status:RoomView['status'];hasPassword:boolean };
+export type CreateRoomOptions = { ruleset?:'salon'|'packages'; mode?:RoomMode; private:boolean;password:string };

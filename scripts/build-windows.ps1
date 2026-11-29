@@ -25,15 +25,15 @@ try {
     & node node_modules/vite/bin/vite.js build --mode portable --outDir (Join-Path $bundle 'game') --logLevel warn
     if ($LASTEXITCODE) { throw 'Game build failed' }
     $go = if ($env:GO_BIN) { $env:GO_BIN } elseif (Test-Path .tools/go/bin/go.exe) { (Resolve-Path .tools/go/bin/go.exe).Path } else { 'go' }
-    Push-Location backend
-    try {
-        & $go build -trimpath '-ldflags=-s -w' -o (Join-Path $bundle 'table-server.exe') ./cmd/table
-        if ($LASTEXITCODE) { throw 'Go room server build failed' }
-    } finally { Pop-Location }
+    # The previous demo put these two files in the reusable output directory.
+    foreach ($oldName in 'table-server.exe','启动牌桌服务.cmd') {
+        $oldFile = Join-Path $bundle $oldName
+        if ([IO.File]::Exists($oldFile)) { [IO.File]::Delete($oldFile) }
+    }
     $goRoot = & $go env GOROOT
     New-Item -ItemType Directory -Force (Join-Path $bundle 'licenses') | Out-Null
     Copy-Item -LiteralPath (Join-Path $goRoot 'LICENSE') -Destination (Join-Path $bundle 'licenses/Go-LICENSE.txt')
-    Copy-Item -LiteralPath 'desktop/启动牌桌服务.cmd','desktop/联机说明.txt' -Destination $bundle
+    Copy-Item -LiteralPath 'desktop/联机说明.txt' -Destination $bundle
     $core = Join-Path $sdk 'lib/net462/Microsoft.Web.WebView2.Core.dll'
     $forms = Join-Path $sdk 'lib/net462/Microsoft.Web.WebView2.WinForms.dll'
     Copy-Item -LiteralPath $core,$forms,(Join-Path $sdk 'runtimes/win-x64/native/WebView2Loader.dll') -Destination $bundle

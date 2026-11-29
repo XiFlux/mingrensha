@@ -4,17 +4,16 @@
 
 ## 运行
 
-Windows x64 试玩包需完整解压，再双击「名人杀.exe」。主机需要 Edge WebView2 运行时。离线可玩五人、八人、协作 2v2、斗地主。协作和斗地主可从大厅点「联机入席」→「本机开桌」，朋友从同一局域网打开邀请链接。临时桌随进程关闭而清空。
+Windows x64 试玩包需完整解压，再双击「名人杀.exe」。主机需要 Edge WebView2 运行时。离线可玩五人、八人、协作 2v2、斗地主。联机时输入部署好的游戏站点地址或邀请链接，以各自的账号登录后同桌。房主关闭客户端后，房间仍由服务器管理。
 
-开发环境按仓库要求安装 Go 与 Node，执行 `npm ci` 和 `npm run dev`。生产前端执行 `npm run build`、`npm run build:admin`。在 Windows x64 上执行 `pwsh -File scripts/build-windows.ps1` 可生成同款试玩包。额外的五人账号房、好友和后台使用完整 Go 服务与 PostgreSQL，部署沿用仓库的[部署文档](../deploy/baota/ONLINE.md)。
+开发环境按仓库要求安装 Go 与 Node，执行 `npm ci` 和 `npm run dev`。生产前端执行 `npm run build`、`npm run build:admin`。在 Windows x64 上执行 `pwsh -File scripts/build-windows.ps1` 可生成同款试玩包。所有联机模式、好友和后台均使用完整 Go 服务与 PostgreSQL，部署沿用仓库的[部署文档](../deploy/baota/ONLINE.md)。
 
 ## 对局从哪里结算
 
 | 入口 | 执行规则的位置 | 状态保存位置 |
 | --- | --- | --- |
 | 离线单机、教学与技能演示 | 浏览器或 WebView2 加载 Go/Wasm | 当前客户端内存 |
-| 邀请桌 | `cmd/table` 或主服务中的同一 Go 包 | 房主服务进程内存 |
-| 新版五人账号房 | 主服务调用同一 Go 包，按席位投影 | PostgreSQL，支持断线和服务重启后恢复 |
+| 五人暗局、协作 2v2、斗地主账号房 | 主服务调用同一 Go 包，按席位投影 | PostgreSQL，支持在重连宽限期内恢复选角、手牌、计时与表决 |
 
 `src/salon` 负责 React 界面、Three.js 牌桌、粒子、牌面动画、音乐与音声。玩家提交操作，Go 校验当前决策者及目标，完成技能、摸弃牌、濒死与胜负结算。联机按席位返回可见状态。角色结算按主题分在 `backend/internal/localgame/current`，例如 `cai.go`、`du.go`、`buildings.go` 和 `ink_actions.go`。
 

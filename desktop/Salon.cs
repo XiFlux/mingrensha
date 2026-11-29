@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.IO;
-using System.Diagnostics;
 using System.Net;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
@@ -117,15 +116,13 @@ internal sealed class Salon : Form
         int ticket = ++navigationTicket;
         try {
             Uri target;
-            if (message.StartsWith("host|") && source.GetLeftPart(UriPartial.Authority) == OfflineOrigin) {
-                target = new Uri("http://127.0.0.1:5182/?mode=online&table=" + (message == "host|landlord3" ? "landlord3" : "team4"));
-                if (!await IsTableService(target)) await StartLocalTable(target);
-            } else if (message.StartsWith("open|") && message.Length < 1200) {
+            if (source.GetLeftPart(UriPartial.Authority) == OfflineOrigin && message.StartsWith("open|") && message.Length < 1200) {
                 if (!Uri.TryCreate(message.Substring(5), UriKind.Absolute, out target) ||
                     (target.Scheme != "http" && target.Scheme != "https") ||
-                    !String.IsNullOrEmpty(target.UserInfo) || target.AbsolutePath != "/" || !target.Query.StartsWith("?mode=online"))
+                    !String.IsNullOrEmpty(target.UserInfo) || target.AbsolutePath != "/" ||
+                    Array.IndexOf(target.Query.TrimStart('?').Split('&'), "view=online") < 0)
                     throw new IOException("服务器地址无效。");
-                if (!await IsTableService(target)) throw new IOException("未连接到牌桌，请核对服务器地址和端口。");
+                if (!await IsServerReady(target)) throw new IOException("联机服务尚未就绪，请核对游戏服务器地址。");
             } else return;
             if (ticket != navigationTicket || IsDisposed || view.Source == null || view.Source.GetLeftPart(UriPartial.Authority) != source.GetLeftPart(UriPartial.Authority)) return;
             tableOrigin = target.GetLeftPart(UriPartial.Authority);
@@ -135,35 +132,10 @@ internal sealed class Salon : Form
         } finally { if (ticket == navigationTicket) connecting = false; }
     }
 
-    private static async Task StartLocalTable(Uri target)
-    {
-        string folder = AppDomain.CurrentDomain.BaseDirectory;
-        string table = Path.Combine(folder, "table-server.exe");
-        if (!File.Exists(table))
-            throw new IOException("请完整解压试玩包，或连接其他服务器。");
-        var start = new ProcessStartInfo(table);
-        start.WorkingDirectory = folder;
-        start.UseShellExecute = false;
-        start.CreateNoWindow = true;
-        start.WindowStyle = ProcessWindowStyle.Hidden;
-        start.EnvironmentVariables["HOST"] = "0.0.0.0";
-        start.EnvironmentVariables["PORT"] = "5182";
-        start.EnvironmentVariables["MRS_WEB_ROOT"] = Path.Combine(folder, "game");
-        start.EnvironmentVariables["MRS_DESKTOP_IDLE_MS"] = "180000";
-        using (var service = Process.Start(start)) {
-            for (int attempt = 0; attempt < 20; attempt++) {
-                await Task.Delay(150);
-                if (await IsTableService(target)) return;
-                if (service.HasExited) break;
-            }
-        }
-        throw new IOException("本机牌桌未能启动，请检查 5182 端口，或连接其他服务器。");
-    }
-
-    private static async Task<bool> IsTableService(Uri target)
+    private static async Task<bool> IsServerReady(Uri target)
     {
         try {
-            var request = (HttpWebRequest)WebRequest.Create(new Uri(target, "/api/health"));
+            var request = (HttpWebRequest)WebRequest.Create(new Uri(target, "/health/ready"));
             request.AllowAutoRedirect = false;
             var responseTask = request.GetResponseAsync();
             if (await Task.WhenAny(responseTask, Task.Delay(2500)) != responseTask) { request.Abort(); return false; }
@@ -176,8 +148,7 @@ internal sealed class Salon : Form
                 int length = await reading;
                 if (length == buffer.Length) return false;
                 var result = new JavaScriptSerializer().Deserialize<Dictionary<string,object>>(new string(buffer,0,length));
-                return result.ContainsKey("service") && Object.Equals(result["service"], "mingrensha-online")
-                    && result.ContainsKey("protocol") && Object.Equals(result["protocol"], 2);
+                return result.ContainsKey("status") && Object.Equals(result["status"], "ready");
             }
         } catch { return false; }
     }

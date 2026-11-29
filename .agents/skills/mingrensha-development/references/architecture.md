@@ -12,8 +12,7 @@
 | --- | --- |
 | 离线选角 | `?mode=identity5&seed=123`、`?mode=identity8&seed=123`、`?mode=team4&seed=8`、`?mode=landlord3&role=farmer` |
 | 固定试演 | `?mode=demo6` 进入六人演示，`?mode=caiyp` 进入蔡元培试演；宋美龄试演入口为 `?mode=song`，角色 ID 为 `songml` |
-| 五人账号房 | `?view=online`；邀请入口为 `?room=六位数字房号` |
-| 2v2／斗地主邀请桌 | `?mode=online`；客户端分享的链接带 `table` 和 `room` 参数 |
+| 多人账号房 | `?view=online`；`table=team4` 或 `table=landlord3` 选择模式，`room` 为六位数字房号 |
 
 ## 本地对局
 
@@ -32,12 +31,11 @@ src/salon/ui/GameScreen.tsx
 
 | 入口 | 客户端与服务端 | 状态和传输 |
 | --- | --- | --- |
-| 五人账号房 | `src/ui/OnlineScreen.tsx`、`src/net/room.ts` → `backend/internal/httpapi/`、`backend/internal/online/` → `backend/internal/game/` | 用账号会话确定席位，HTTP 命令和 SSE 个人视图，PostgreSQL 保存房间快照与指令回执 |
-| 2v2／斗地主邀请桌 | `src/salon/online/OnlineScreen.tsx` → `backend/internal/salonroom/`，可由主服务或 `backend/cmd/table` 托管 | 用桌内席位凭证确认操作者，轮询个人视图，进程内保存房间 |
+| 五人、2v2、斗地主账号房 | `src/ui/OnlineScreen.tsx`、`src/net/room.ts` → `backend/internal/httpapi/`、`backend/internal/online/` → `backend/internal/game/` | 用账号会话确定席位，HTTP 命令和 SSE 个人视图，PostgreSQL 保存房间快照与指令回执 |
 
-账号房创建页默认提交 `ruleset="salon"`。五人全部准备并确认选角后，`backend/internal/game/salon.go` 建立正式对局。账号房和邀请桌均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。
+账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。
 
-`ruleset="packages"` 和旧客户端省略规则字段的请求沿用角色包房。已开局账号房按既有的 `engine` 恢复。账号房类型见 `contracts/room.ts`，邀请桌类型见 `src/salon/online/types.ts`，接口字段与恢复语义见 [API 契约](../../../../contracts/README.md)。
+`ruleset="packages"` 和旧客户端省略规则字段的请求沿用角色包房。已开局账号房按既有的 `engine` 恢复。房间类型见 `contracts/room.ts`，接口字段与恢复语义见 [API 契约](../../../../contracts/README.md)。
 
 ## 内容与生成链路
 
@@ -65,14 +63,14 @@ Go 能力与预设
 
 | 范围 | 实现入口与边界 |
 | --- | --- |
-| 二维牌桌 | `src/salon/ui/GameScreen.tsx`、同目录的 `Seat.tsx`、`Hand.tsx` 和 `TargetCardPicker.tsx`；账号房与邀请桌将个人视图传入正式牌桌 |
+| 二维牌桌 | `src/salon/ui/GameScreen.tsx`、同目录的 `Seat.tsx`、`Hand.tsx` 和 `TargetCardPicker.tsx`；账号房将个人视图传入正式牌桌 |
 | 三维与动效 | `src/salon/scene/TableScene.tsx`、`src/salon/ui/CardTransferLayer.tsx`、`src/salon/audio/` |
 | 样式 | `src/salon/styles/tokens.css` 是正式牌桌基础变量，角色框使用同目录的 `seat-v2.css` |
 | 玩家与好友 | `src/net/account.ts`、`social.ts`、`src/ui/AccountEntry.tsx`、`PlayerScreen.tsx`；公开名片与私有账号类型分离 |
 | 管理端 | `admin/main.tsx`、`CatalogManager.tsx`、`CharacterPackages.tsx`、`CharacterRulesEditor.tsx`、`api.ts`、`packageApi.ts` |
 | 服务端 | `backend/cmd/server/main.go`，`internal/config`、`bootstrap`、`auth`、`httpapi`、`store`、`media` |
 | 契约 | `contracts/account.ts`、`social.ts`、`content.ts`、`room.ts`、`local-game.ts` |
-| 部署 | `deploy/baota/DEPLOY.md` 与 `ONLINE.md`，根目录 `start.sh`、`stop.sh`；Windows 试玩包使用 `scripts/build-windows.ps1`，包含 WebView2 宿主和邀请桌服务 |
+| 部署 | `deploy/baota/DEPLOY.md` 与 `ONLINE.md`，根目录 `start.sh`、`stop.sh`；Windows 试玩包使用 `scripts/build-windows.ps1`，包含 WebView2 宿主、离线游戏和服务器连接入口 |
 
 开发 Vite 默认为 5180，`/api`、`/health` 代理到默认 8080 的 Go API；管理端入口为 `/admin/`。主站构建资源在 `/_app/`，管理端在 `/admin/assets/`，引擎在 `/_engine/`，不要混用路径。
 

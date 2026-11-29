@@ -152,18 +152,6 @@ func run() error {
 	if err = a.Rooms.Initialize(ctx); err != nil {
 		return err
 	}
-	go func() {
-		ticker := time.NewTicker(250 * time.Millisecond)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case now := <-ticker.C:
-				a.Tables.Tick(now)
-			}
-		}
-	}()
 	realtimeDone := make(chan struct{})
 	go func() { defer close(realtimeDone); a.Rooms.Run(ctx) }()
 	workersDone := make(chan struct{})

@@ -17,7 +17,7 @@ description: Develop, review, and prepare pull requests for the Mingrensha card 
 ## 关键约束
 
 - 不在 React 或旧 TypeScript 入口中另写一套规则来绕过 Go。界面负责输入与展示，合法操作和结算由对应引擎决定。
-- 新版正式牌桌共用 `backend/internal/localgame/current/` 的 Go 结算。账号房与邀请桌的鉴权、命令和恢复协议各自独立，均由服务端确定操作者，并通过 `Match.PlayerView` 按席位投影。
+- 新版正式牌桌共用 `backend/internal/localgame/current/` 的 Go 结算。五人、2v2 和斗地主沿用同一账号房协议。服务端验证会话及 CSRF，将命令回执、成员关系和快照写入同一 PostgreSQL 事务后，用 SSE 推送席位视图。
 - 角色包声明已编译能力，不执行用户上传的任意代码。新技能行为需要实现、注册、校验和测试，单写 JSON 不会产生新能力。
 - 后台角色包按发布版本锁定到角色包房间。正式角色池由 Go 内置定义提供。恢复已开始的房间时遵从快照里的引擎标识。
 - 区分确认规则、技能草案、历史说明和当前实现。发现冲突时报告具体差异；不要自行将草案当作玩法改动依据。

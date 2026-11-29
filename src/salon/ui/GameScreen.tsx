@@ -654,7 +654,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
           return (
             <div key={p.id} className={`seat-slot slot-${p.seat}${pickerView?.target === p.id ? ' is-zone-target' : ''}`} data-pid={p.id}>
               <Seat
-                player={p} tableState={state} member={online?.members?.[p.id]} host={online?.host===p.id} connected={online?.connected ?? true}
+                player={p} tableState={state} member={online?.members?.find(member => member.id === p.id)} host={online?.host===p.id} connected={online?.connected ?? true}
                 incomingArmor={reduced ? 0 : boardCues.reduce((n,c)=>c.kind==='armor'&&c.pid===p.id?n+c.amount:n,0)}
                 buildingCount={p.buildings?.length??0}
                 buildingThreshold={p.charId === 'xujiayin' ? buildingThreshold(state) : undefined}

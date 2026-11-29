@@ -1,4 +1,6 @@
-import type {OnlineMode} from './types';
+import type { RoomMode } from '../../../contracts/room';
+import { isRoomMode, roomPath } from '../../net/roomLink';
+
 interface NativeBridge {
   postMessage(message:string):void;
   addEventListener(type:'message',handler:(event:MessageEvent<string>)=>void):void;
@@ -6,25 +8,19 @@ interface NativeBridge {
 }
 export const bridge=(window as Window & {chrome?:{webview?:NativeBridge}}).chrome?.webview;
 export const offlineDesktop=!!bridge && location.hostname==='salon.localhost';
-export function tableUrl(address:string,mode:OnlineMode){
+
+export function tableUrl(address:string, mode:RoomMode, initialCode?:string) {
   let value=address.trim();
-  if(!value || value.length>1000)throw Error('请输入服务器地址或邀请链接');
-  if(!/^https?:\/\//i.test(value)){
-    const loop=/^(?:localhost|\d+\.\d+\.\d+\.\d+|\[[\w:]+\])(?=[:/?#]|$)/i.test(value);
-    value=(loop?'http://':'https://')+value;
-    const local=new URL(value);
-    if(loop&&!local.port){local.port='5182';value=local.href;}
+  if (!value || value.length>1000) throw Error('请输入服务器地址或邀请链接');
+  if (value.includes('\\') || (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) && !/^https?:\/\//i.test(value))) throw Error('服务器地址无效');
+  if (!/^https?:\/\//i.test(value)) {
+    const local=/^(?:localhost|\d+\.\d+\.\d+\.\d+|\[[\da-f:]+\])(?=[:/?#]|$)/i.test(value);
+    value=(local?'http://':'https://')+value;
   }
   const input=new URL(value);
-  if(!['http:','https:'].includes(input.protocol)||input.username||input.password)throw Error('服务器地址无效');
-  const dest=new URL('/?mode=online',input.origin);
-  dest.searchParams.set('table',mode);
-  const room=input.searchParams.get('room')?.toUpperCase();
-  if(room&&/^[A-F0-9]{6}$/.test(room))dest.searchParams.set('room',room);
-  return dest;
-}
-export function openServer(address:string,mode:OnlineMode){
-  const url=tableUrl(address,mode);
-  if(bridge)bridge.postMessage('open|'+url.href);
-  else location.assign(url.href);
+  if (input.username || input.password || input.hostname==='salon.localhost') throw Error('服务器地址无效');
+  const room=input.searchParams.get('room') ?? initialCode;
+  if (room && !/^[1-9][0-9]{5}$/.test(room)) throw Error('请输入六位数字房号的邀请链接');
+  const invitedMode=input.searchParams.get('table');
+  return new URL(roomPath(isRoomMode(invitedMode)?invitedMode:mode, room), input.origin);
 }

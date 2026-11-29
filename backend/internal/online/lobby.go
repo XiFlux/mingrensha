@@ -8,6 +8,8 @@ import (
 )
 
 type Listing struct {
+	Mode        string `json:"mode"`
+	Capacity    int    `json:"capacity"`
 	Code        string `json:"code"`
 	Host        string `json:"host"`
 	Members     int    `json:"members"`
@@ -17,7 +19,7 @@ type Listing struct {
 
 // List exposes only explicit lobby metadata, never the room snapshot or accounts.
 func (s *Service) List(ctx context.Context) ([]Listing, error) {
-	rows, err := s.store.Pool.Query(ctx, `SELECT code,COALESCE(snapshot->'members'->((snapshot->>'host')::int)->>'nickname','房主'),
+	rows, err := s.store.Pool.Query(ctx, `SELECT code,COALESCE(NULLIF(snapshot->>'mode',''),'identity5'),jsonb_array_length(snapshot->'members'),COALESCE(snapshot->'members'->((snapshot->>'host')::int)->>'nickname','房主'),
         (SELECT count(*) FROM jsonb_array_elements(snapshot->'members') m WHERE m<>'null'::jsonb AND NOT COALESCE((m->>'departed')::boolean,false)),
         snapshot->>'status',password_hash<>'' FROM game_rooms WHERE NOT closed AND is_public ORDER BY updated_at DESC LIMIT $1`, s.maxRooms)
 	if err != nil {
@@ -27,7 +29,7 @@ func (s *Service) List(ctx context.Context) ([]Listing, error) {
 	items := []Listing{}
 	for rows.Next() {
 		var item Listing
-		if err = rows.Scan(&item.Code, &item.Host, &item.Members, &item.Status, &item.HasPassword); err != nil {
+		if err = rows.Scan(&item.Code, &item.Mode, &item.Capacity, &item.Host, &item.Members, &item.Status, &item.HasPassword); err != nil {
 			return nil, err
 		}
 		items = append(items, item)

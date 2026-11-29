@@ -15,7 +15,7 @@ npm ci
 npm run dev
 ```
 
-主站默认在 `http://localhost:5180/`。单机使用浏览器中的 Go/Wasm。账号大厅和管理端需另行启动 Go API 与 PostgreSQL。局域网邀请桌、账号房和旧角色包的兼容范围见[运行说明](docs/Go合并版.md)。
+主站默认在 `http://localhost:5180/`。单机使用浏览器中的 Go/Wasm。账号大厅和管理端需另行启动 Go API 与 PostgreSQL。五人、2v2、斗地主账号房及旧角色包的兼容范围见[运行说明](docs/Go合并版.md)。
 
 ```bash
 npm run build

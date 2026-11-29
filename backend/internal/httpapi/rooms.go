@@ -111,6 +111,7 @@ func (a *API) createRoom(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		ID       string `json:"commandId"`
 		Private  bool   `json:"private"`
+		Mode     string `json:"mode"`
 		Ruleset  string `json:"ruleset"`
 		Password string `json:"password"`
 	}
@@ -128,7 +129,7 @@ func (a *API) createRoom(w http.ResponseWriter, r *http.Request) {
 	if !a.socialAllowed(w, r, "room-create:"+identity(r).user.ID, 10) {
 		return
 	}
-	v, err := a.Rooms.Create(r.Context(), identity(r).user, body.ID, online.CreateOptions{Private: body.Private, Password: body.Password, SalonRules: body.Ruleset == "salon"})
+	v, err := a.Rooms.Create(r.Context(), identity(r).user, body.ID, online.CreateOptions{Mode: body.Mode, Private: body.Private, Password: body.Password, SalonRules: body.Ruleset == "salon"})
 	if err != nil {
 		a.roomFailure(w, err)
 		return

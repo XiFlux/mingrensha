@@ -2,17 +2,24 @@ package game
 
 import (
 	"encoding/json"
-	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/localgame/current"
+	"slices"
 	"time"
 )
 
 const SalonEngine = "salon-v4"
+const draftTime = 30 * time.Second
 
 // A published expansion room pins its content revision. Standard rooms use the same
 // roster and skill definitions as the portable game. Existing snapshots carry their own engine ID.
-func NewSalonRoom(id, code, catalogID string, _ content.Document, host Member, now time.Time) (*Room, error) {
+func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time) (*Room, error) {
+	capacity := current.Capacity(mode)
+	if mode != "identity5" && mode != "team4" && mode != "landlord3" {
+		return nil, invalid("不支持的联机模式")
+	}
 	r := newLobby(id, code, catalogID, host, now)
+	r.Members = r.Members[:capacity]
+	r.Mode = mode
 	defs, e := current.Call("CHARACTERS", nil)
 	if e != nil {
 		return nil, e
@@ -53,12 +60,19 @@ func (r *Room) startSalon(now time.Time) error {
 	for i, p := range r.Members {
 		chars = append(chars, p.CharID)
 		roles = append(roles, p.Role)
-		seats = append(seats, i)
+		if !p.Bot {
+			seats = append(seats, i)
+		}
 	}
-	m, e := current.NewMatch("identity5", random(1<<30), chars, roles, seats)
+	seed := random(1 << 30)
+	if r.Draft != nil {
+		seed = r.Draft.Seed
+	}
+	m, e := current.NewMatch(r.mode(), seed, chars, roles, seats)
 	if e != nil {
 		return e
 	}
+	r.Draft, r.Deadline = nil, 0
 	r.Salon = m
 	r.Status = "playing"
 	r.syncSalon(now)
@@ -66,6 +80,7 @@ func (r *Room) startSalon(now time.Time) error {
 }
 func (r *Room) syncSalon(now time.Time) {
 	m := r.Salon
+	r.settleSurrender()
 	r.Turn = m.Turn()
 	r.Round = m.Round()
 	for i, p := range r.Members {
@@ -114,10 +129,116 @@ func (r *Room) tickSalon(now time.Time) bool {
 		}
 		left[i] = p.Departed
 	}
+	if changed && r.orderedDraft() {
+		r.electHost()
+		if r.Status == "closed" {
+			return true
+		}
+	}
 	did, e := r.Salon.Advance(now.UnixMilli() >= r.Deadline, left)
-	if e == nil && did {
+	if e == nil && (did || changed) {
 		r.syncSalon(now)
 		return true
 	}
 	return changed
+}
+
+// Persist the shuffled pool and seat order so a reconnect sees the same choices.
+type SalonDraft struct {
+	Seed  int   `json:"seed"`
+	Order []int `json:"order"`
+	Plan  any   `json:"plan"`
+}
+type SalonDraftView struct {
+	Seat       int      `json:"seat"`
+	Candidates []string `json:"candidates"`
+}
+
+func (r *Room) mode() string {
+	if r.Mode == "" {
+		return "identity5"
+	}
+	return r.Mode
+}
+
+func (r *Room) orderedDraft() bool {
+	return r.Engine == SalonEngine && (r.Mode == "team4" || r.Mode == "landlord3")
+}
+
+func (r *Room) beginDraft(now time.Time) {
+	seed := 1 + random(1<<30)
+	_, order, plan := current.Draft(r.Mode, seed)
+	r.Draft = &SalonDraft{seed, order, plan}
+	r.Preparation, r.MatchID = "choosing", RandomID()
+	r.note("全桌已准备，按座次选角")
+	r.nextHumanPick(now)
+}
+
+func (r *Room) draftingSeat() int {
+	for _, seat := range r.Draft.Order {
+		if !r.Members[seat].Confirmed {
+			return seat
+		}
+	}
+	return -1
+}
+func (r *Room) draftOptions(seat int) []string {
+	picks := make(map[int]string)
+	for i, p := range r.Members {
+		if p.Confirmed {
+			picks[i] = p.CharID
+		}
+	}
+	return current.Options(r.Mode, r.Draft.Seed, seat, picks, r.Draft.Plan)
+}
+func (r *Room) draftView(self int) *SalonDraftView {
+	seat := r.draftingSeat()
+	view := &SalonDraftView{Seat: seat, Candidates: []string{}}
+	if self >= 0 && self == seat {
+		view.Candidates = r.draftOptions(seat)
+	}
+	return view
+}
+
+func (r *Room) pickSalon(actor int, c Command, now time.Time) error {
+	if r.Draft == nil || c.Kind != "choose" || r.draftingSeat() != actor || now.UnixMilli() >= r.Deadline {
+		return invalid("当前不能选择角色")
+	}
+	if !slices.Contains(r.draftOptions(actor), c.CharID) {
+		return invalid("请选择自己的候选角色")
+	}
+	return r.finishPick(actor, c.CharID, now)
+}
+
+func (r *Room) finishPick(seat int, id string, now time.Time) error {
+	p := r.Members[seat]
+	p.CharID, p.Confirmed = id, true
+	if r.nextHumanPick(now) {
+		return nil
+	}
+	return r.startSalon(now)
+}
+
+// Bot picks are resolved in order before the next private human choice.
+func (r *Room) nextHumanPick(now time.Time) bool {
+	for {
+		seat := r.draftingSeat()
+		if seat < 0 {
+			return false
+		}
+		p := r.Members[seat]
+		if !p.Bot {
+			r.Deadline = now.Add(draftTime).UnixMilli()
+			return true
+		}
+		p.CharID, p.Confirmed = r.draftOptions(seat)[0], true
+	}
+}
+
+func (r *Room) expireDraft(now time.Time) bool {
+	seat := r.draftingSeat()
+	if seat < 0 {
+		return false
+	}
+	return r.finishPick(seat, r.draftOptions(seat)[0], now) == nil
 }

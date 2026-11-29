@@ -8,7 +8,7 @@
 
 正式牌桌从 `backend/internal/localgame/current/` 定位动作、技能和 AI。新增可联网操作时，核对 `actions.json` 的字段、`match.go` 中的动作校验和 `online_view.go` 的决策者及可见范围。同步核对 `src/salon/game/` 中的动作类型及 `src/salon/native.ts` 的桥接方法，重新构建 Wasm 做回归。
 
-五人正式账号房从 `backend/internal/game/salon.go` 和 `backend/internal/online/` 核对命令、持久化与恢复。邀请桌在 `backend/internal/salonroom/` 处理席位、准备、选将和断线接管。两条联网路径都调用正式规则包，仍需分别验证传输、校验和个人视图。历史账号房与扩展角色包改动按存档引擎查 `backend/internal/game/` 中的对应实现。
+正式账号房从 `backend/internal/game/salon.go` 和 `backend/internal/online/` 核对命令、持久化与恢复。2v2 和斗地主的有序选将、电脑补位及投降表决也进入 `game.Room` 快照。分别验证各模式容量、选将隐私、事务回执和重连。历史账号房与扩展角色包改动按存档引擎查 `backend/internal/game/` 中的对应实现。
 
 回归关注：目标合法性、距离、卡牌所在区域、阶段或次数限制、响应与濒死链、死亡后流程、随机种子及胜负结算。按本次问题补充用例，无需每次重跑所有浏览器脚本。已有冻结 TS 基准在 `backend/internal/localgame/testdata/`；不为让测试变绿直接覆写预期，规则有意调整时说明影响。
 
@@ -24,7 +24,7 @@
 
 ## 界面与动画
 
-从 `src/salon/App.tsx` 找到实际入口、组件和样式。正式牌桌共用 `src/salon/ui/GameScreen.tsx`，邀请桌和账号房的外围交互分别在 `src/salon/online/` 和 `src/ui/OnlineScreen.tsx`。合法目标及可用性从引擎查询，不能仅用按钮禁用替代服务端校验。
+从 `src/salon/App.tsx` 找到实际入口、组件和样式。正式牌桌共用 `src/salon/ui/GameScreen.tsx`，账号房流程在 `src/ui/OnlineScreen.tsx`，桌面连接入口在 `src/salon/online/`。合法目标及可用性从引擎查询，不能仅用按钮禁用替代服务端校验。
 
 选牌或选目标造成旧动画重播时，先查桥接状态引用复用、effect 依赖和事件标识，参见 `docs/v0.1.5.10更新说明.md`；不要删除正常的新伤害演出以隐藏问题。牌区与转移需求读 `docs/战斗牌区选择与转移动效方案.md`，保持匿名手牌、单选确认、取消与减少动态效果路径。
 

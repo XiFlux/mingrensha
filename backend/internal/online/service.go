@@ -160,7 +160,7 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, r *game.Room) error {
 	}
 	if r.Status != "closed" {
 		for i, p := range r.Members {
-			if p != nil && !p.Departed {
+			if p != nil && !p.Bot && !p.Departed {
 				if _, err = tx.Exec(ctx, "INSERT INTO game_room_members(user_id,room_id,seat) VALUES($1,$2,$3)", p.UserID, r.ID, i); err != nil {
 					return err
 				}
@@ -214,6 +214,7 @@ func (s *Service) Current(ctx context.Context, user string) (string, error) {
 }
 
 type CreateOptions struct {
+	Mode       string
 	SalonRules bool
 	Private    bool
 	Password   string
@@ -223,6 +224,12 @@ func (s *Service) Create(ctx context.Context, u store.User, id string, options .
 	var opt CreateOptions
 	if len(options) > 0 {
 		opt = options[0]
+	}
+	if opt.Mode == "" {
+		opt.Mode = "identity5"
+	}
+	if opt.Mode != "identity5" && (!opt.SalonRules || opt.Mode != "team4" && opt.Mode != "landlord3") {
+		return game.View{}, fmt.Errorf("%w: 不支持的联机模式", game.ErrRule)
 	}
 	passwordHash := ""
 	if opt.Password != "" {
@@ -305,11 +312,13 @@ func (s *Service) Create(ctx context.Context, u store.User, id string, options .
 		if code == "" {
 			return nil, ErrLimit
 		}
-		newRoom := game.NewRulesRoom
+		host := game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname}
+		var r *game.Room
 		if opt.SalonRules {
-			newRoom = game.NewSalonRoom
+			r, e = game.NewSalonRoom(id, code, catalogID, opt.Mode, host, time.Now())
+		} else {
+			r, e = game.NewRulesRoom(id, code, catalogID, doc, host, time.Now())
 		}
-		r, e := newRoom(id, code, catalogID, doc, game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname}, time.Now())
 		if e != nil {
 			return nil, e
 		}
@@ -356,6 +365,30 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 	applied := int64(0)
 	duplicate := false
 	r, err := s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {
+		// Room codes can be reused. A lost departure acknowledgement belongs to
+		// its original room, even when this account has since joined another.
+		if c.Kind == "leave" || c.Kind == "escape" {
+			var old string
+			var capacity int
+			closed := game.Room{Code: code, Status: "closed"}
+			err := tx.QueryRow(ctx, `SELECT c.payload_hash, c.applied_version, r.version,
+					r.snapshot->>'engine', COALESCE(r.snapshot->>'mode','identity5'),
+					COALESCE(r.snapshot->>'matchId',''), jsonb_array_length(r.snapshot->'members')
+				FROM game_rooms r JOIN game_commands c ON c.room_id=r.id
+				WHERE r.closed AND r.code=$1 AND c.actor=$2 AND c.command_id=$3
+				ORDER BY r.updated_at DESC LIMIT 1`, code, u.ID, c.ID).Scan(&old, &applied, &closed.Version, &closed.Engine, &closed.Mode, &closed.MatchID, &capacity)
+			if err == nil {
+				if old != hash {
+					return nil, game.ErrRule
+				}
+				duplicate = true
+				closed.Members = make([]*game.Member, capacity)
+				return &closed, nil
+			}
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+		}
 		r, e := s.load(ctx, tx, code)
 		if e != nil {
 			return nil, e
@@ -424,7 +457,9 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 	if err != nil {
 		return Ack{}, err
 	}
-	s.broadcast(r)
+	if !duplicate {
+		s.broadcast(r)
+	}
 	return Ack{r.View(u.ID, time.Now()), applied, duplicate}, nil
 }
 
@@ -546,7 +581,7 @@ func (s *Service) tick(parent context.Context, restart bool) {
 			if restart {
 				r.Prepare()
 				for _, p := range r.Members {
-					if p != nil && !p.Departed {
+					if p != nil && !p.Bot && !p.Departed {
 						p.OfflineAt = time.Now().UnixMilli()
 					}
 				}
@@ -554,7 +589,7 @@ func (s *Service) tick(parent context.Context, restart bool) {
 			} else {
 				changed = r.Tick(time.Now())
 				for _, p := range r.Members {
-					if p != nil && p.OfflineAt == 0 && s.subs[p.UserID] == nil {
+					if p != nil && !p.Bot && p.OfflineAt == 0 && s.subs[p.UserID] == nil {
 						p.OfflineAt = time.Now().UnixMilli()
 						changed = true
 					}
