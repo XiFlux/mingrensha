@@ -1,0 +1,55 @@
+# 验证与交付
+
+所有命令从仓库根目录执行，标明 `backend/` 的除外。以 `package.json` 和脚本当前前置条件为准；此处用于选择覆盖面，不要求每个 PR 执行所有命令。
+
+## 准备与构建
+
+```bash
+npm ci
+npm run content:build
+npm run build:local-engine
+npm run build
+```
+
+`npm run build` 自带角色内容与引擎构建前置步骤；上面两个独立构建命令也可用于只运行专项检查时准备产物。Go 版本要求见 `backend/go.mod`，支持 `GO_BIN` 指定构建工具；不要仅照抄历史测试机版本。
+
+管理端改动运行 `npm run build:admin`。纯文档变更核对路径、命令、链接和语义即可。构建可能更新受跟踪生成文件，结束后检查差异，保留与本次来源修改一致的生成结果。
+
+## 本地规则与内容
+
+| 任务 | 可选的对应检查 |
+| --- | --- |
+| 基础规则 | `npm run check:rules` |
+| 模式 | `npm run check:modes` |
+| 技能 | `check:skills`、`check:song`、`check:wangjw`、`check:shinji`、`check:luxun`、`check:wangyq`、`check:lanping`，以 `npm run 名称` 执行 |
+| 目标牌区 | `npm run check:card-zones` |
+| 角色包 | 先 `npm run content:build`，再 `npm run content:check`、`npm run check:character-content` |
+| 桥接状态和演出 | `npm run check:local-effects`，必要时运行 `node scripts/local-engine-browser-check.mjs` |
+
+`scripts/run-local-check.mjs` 实际加载生成的 Wasm 再运行 TypeScript 断言，不是备用 TS 引擎。检查前必须保证本地 Wasm 是本次代码构建所得。
+
+Go 本地引擎改动可在 `backend/` 中执行 `go test ./internal/localgame`；改变与旧引擎一致性时关注 `TestTypeScriptParity`、`TestTypeScriptLongChains`。后端改动在 `backend/` 运行 `go test ./...` 和 `go vet ./...`，并增加能覆盖本次行为的测试。
+
+## 浏览器和联机
+
+先运行 `npm run dev`。本地引擎浏览器检查使用 Playwright 与 Edge（`msedge`），默认访问回环地址 5180，支持 `LOCAL_BROWSER_URL`；没有浏览器环境时报告未执行。
+
+- `npm run check:local-effects` 验证旧受伤、光束、日志不随选择重播，并验证新伤害仍正常出现。
+- `npm run check:card-zone-ui`、`npm run check:modes-ui` 等用于各自界面需求，执行前读取脚本确认环境。
+- `npm run check:online` 需要独立测试 API、数据库及 `ONLINE_UI_URL`，会注册五位玩家并操作真实房间，要求回环站点。
+- `npm run check:online-skills` 需要独立五人检查产生的 `ONLINE_SKILLS_PROFILE`；其中含测试账号资料，不能提交或展示凭据。
+- 后台浏览器检查的参数见 `backend/README.md` 和对应脚本，不猜测默认管理员或读取生产凭据。
+
+报告中区分自动检查、手动验证、模拟视口和真实设备；本地模拟不能证明真人平衡或 Linux 服务器部署成功。
+
+## 数据库与部署
+
+集成测试显式设置专用 `TEST_DATABASE_URL`，由测试创建隔离 schema。缺少配置的 SKIP 仅表示未执行，不能当作数据库通过。备份恢复测试还可能需要 `PG_DUMP_BIN`、`PG_RESTORE_BIN`，按测试前置条件配置。
+
+结构和部署变更应记录旧数据升级、健康检查、启动停止和回滚的实际环境与结果。不能用交叉编译成功替代宝塔 Linux 真机验收；不要为运行测试操作正式数据。
+
+## PR 交付
+
+使用 `.github/pull_request_template.md`，描述具体触发条件、结果、范围、适用命令与结果、截图和兼容性风险。AI 辅助时补充已读取的项目技能及适用参考、关键约束如何落实、未验证项；不需要提交模型推理过程或完整对话。
+
+提交前检查 `git diff --check` 和完整工作区差异，确认没有真实凭据、玩家数据、无关工具和缓存；新文件也要检查。更改架构、规则依据、协议、生成链路或测试入口时，同步更新本技能受影响段落。不要将此次新写文档声称为已启用的 CI 或分支保护。
