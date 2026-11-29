@@ -61,8 +61,8 @@ try{
      if(ch==='songml'){await page.getByRole('button',{name:'挽尊',exact:true}).click();}
      if(ch==='zhangxl'){await page.getByRole('button',{name:'帮主',exact:true}).click();}
      if(ch==='shinji'){await page.getByRole('button',{name:'活墨',exact:true}).click();}
-     if(ch==='wangyq'&&v.hand.length){await page.getByLabel('出牌操作',{exact:true}).selectOption('place');await page.locator(`[data-card="${v.hand[0].id}"]`).click();await page.getByLabel(`目标 ${v.members[(actor+1)%5].nickname}`,{exact:true}).check();await page.getByRole('button',{name:'置奸',exact:true}).click();}
-     if(ch==='daili'&&v.hand.length){await page.getByLabel('出牌操作',{exact:true}).selectOption('anliu');await page.locator(`[data-card="${v.hand[0].id}"]`).click();await page.getByLabel(`目标 ${v.members[(actor+1)%5].nickname}`,{exact:true}).check();await page.getByRole('button',{name:'出牌',exact:true}).click();}
+     if(ch==='wangyq'&&v.hand.length){await page.getByLabel('出牌操作',{exact:true}).selectOption('place');await page.locator(`[data-card="${v.hand[0].id}"]`).click();await page.getByRole('button',{name:/^选择目标 /}).first().click();await page.getByRole('button',{name:'置奸',exact:true}).click();}
+     if(ch==='daili'&&v.hand.length){await page.getByLabel('出牌操作',{exact:true}).selectOption('anliu');await page.locator(`[data-card="${v.hand[0].id}"]`).click();await page.getByRole('button',{name:/^选择目标 /}).first().click();await page.getByRole('button',{name:'出牌',exact:true}).click();}
      used.add(ch);await resolve();
     }
     v=await view(actor);if(v.status!=='playing')break;
