@@ -24,7 +24,7 @@ import {OnlineBattleLog} from './OnlineBattleLog';
 import {FullscreenButton} from './GameDisplay';
 import {onlineLogText,onlineResultName,onlinePhaseText} from './onlineText';
 import type { Action } from '../salon/game/reducer.contract';
-import { allowsSalonDraft, confirmsSalonCommand, editSalonDraft, isDraftAction, projectSalonDraft, sameRoomSeat, sameRoomVersion, type SalonDraft } from './salonSelection';
+import { allowsSalonDraft, compatiblePrediction, confirmsSalonCommand, editSalonDraft, equipmentForPlay, isDraftAction, projectSalonDraft, rebaseSalonDraft, reconcileSeatRange, sameRoomSeat, sameRoomVersion, selectionForCommand, type EquipmentPreview, type SalonDraft } from './salonSelection';
 import '../styles/online.css';
 const SalonTable=lazy(()=>import('../salon/ui/GameScreen').then(m=>({default:m.GameScreen})));
 const POS: SeatPos[] = ['self', 'right', 'topRight', 'topLeft', 'left'];
@@ -57,19 +57,30 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     const commandBase = useRef<RoomView | null>(null);
     const [draft, setDraft] = useState<SalonDraft | null>(null), draftRef = useRef<SalonDraft | null>(null);
     const [pendingPlayCardId, setPendingPlayCardId] = useState<string>();
+    const [pendingLabel, setPendingLabel] = useState('');
+    const [equipment, setEquipment] = useState<EquipmentPreview | null>(null);
+    const predictedEquipment = useRef<EquipmentPreview | null>(null);
+    const submittedDraft = useRef<SalonDraft | null>(null);
     function changeDraft(next: SalonDraft | null) {
         draftRef.current = next;
         setDraft(next);
     }
+    function clearPrelude() {
+        setPendingPlayCardId(undefined);
+        setPendingLabel('');
+        predictedEquipment.current = null;
+        setEquipment(null);
+    }
     function clearPresentation() {
         changeDraft(null);
-        setPendingPlayCardId(undefined);
+        clearPrelude();
     }
     function invalidateRequests() {
         taskSerial.current++;
         running.current = false;
         pending.current = null;
         commandBase.current = null;
+        submittedDraft.current = null;
         setBusy(false);
         clearPresentation();
     }
@@ -92,20 +103,65 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         history.replaceState(null, '', roomPath(mode));
         setMessage(kind === 'escape' ? '已离席，电脑将接手。' : '已离开房间。');
     }
+    function rebaseSelection(next: RoomView, explain = true) {
+        const old = draftRef.current;
+        if (!old) return;
+        const fresh = rebaseSalonDraft(old, next);
+        if (old === submittedDraft.current) submittedDraft.current = fresh;
+        changeDraft(fresh);
+        if (!explain || !compatiblePrediction(old.base)) return;
+        if (fresh && old.targets.length > fresh.targets.length) setMessage('目标已超出可选范围，请重新选择目标。');
+        else if (fresh?.discardIds && old.discardIds && fresh.discardIds.length < old.discardIds.length)
+            setMessage('可弃的手牌已变化，已保留仍有效的选择。');
+        else if (!fresh && old.base.salonClock?.id !== next.salonClock?.id)
+            setMessage('上一步的操作时间已结束，请按当前牌桌继续。');
+        else if (!fresh && old.cardId) setMessage('这张牌已不可选择，请重新选牌。');
+    }
+    function finishSalonCommand(confirmed: RoomView, appliedVersion?: number) {
+        const preview = predictedEquipment.current;
+        if (preview && appliedVersion === confirmed.version && confirmed.version >= (latest.current?.version ?? 0) &&
+            confirmed.salon && confirmed.predictionFacts &&
+            confirmed.prediction?.equipment && compatiblePrediction(confirmed)) {
+            const cardId = confirmed.salon.players[confirmed.self]?.equips[preview.slot]?.id;
+            if (cardId !== preview.cardId) notify('装备槽已更新，以当前牌桌上的装备为准。',{key:'equipment-correction'});
+            else if (preview.attackRange !== confirmed.predictionFacts.attackRange)
+                notify('攻击范围已更新为 ' + confirmed.predictionFacts.attackRange + '。',{key:'equipment-correction'});
+        }
+        const nextDraft = draftRef.current !== submittedDraft.current ? draftRef.current : null;
+        invalidateRequests();
+        if (nextDraft) changeDraft(nextDraft);
+    }
     const accept = (received: RoomView) => {
         // Older servers can send a null log in their final view.
         let next = received.log == null ? {...received, log: []} : received;
         const previous = latest.current;
-        if (previous?.code === next.code && next.version < previous.version) return;
         const cmd = pending.current;
+        const base = commandBase.current;
+        // A late response may confirm an old command even after a newer snapshot.
+        const receipt = next.receipt;
+        const matches = !!cmd && !!base && sameRoomSeat(base, next) && receipt?.matchId === cmd.matchId &&
+            receipt.commandId === cmd.commandId && receipt.appliedVersion > cmd.expectedVersion && receipt.appliedVersion <= next.version;
+        if (cmd?.kind === 'action' && matches) finishSalonCommand(next, receipt!.appliedVersion);
+        if (previous?.code === next.code && next.version < previous.version) return;
+        if (!previous || !sameRoomVersion(previous,next)) next = reconcileSeatRange(next);
         if (previous?.code === next.code && cmd?.matchId === next.matchId && next.version > cmd.expectedVersion &&
             (cmd.kind === 'leave' || cmd.kind === 'escape') && (next.self < 0 || next.status === 'closed')) {
             finishDeparture(cmd.kind);
             return;
         }
-        if ((previous && !sameRoomSeat(previous, next)) ||
-            (cmd && commandBase.current && confirmsSalonCommand(commandBase.current, next, cmd))) invalidateRequests();
-        else if (previous && previous.version !== next.version) clearPresentation();
+        if (previous && !sameRoomSeat(previous, next)) invalidateRequests();
+        else if (!matches && cmd && base && !compatiblePrediction(base) && confirmsSalonCommand(base, next, cmd)) invalidateRequests();
+        else if (previous && previous.version !== next.version) {
+            // A superseded decision cannot apply at its old expectedVersion. Release the new
+            // decision's controls without treating the superseded command as successful.
+            if (!matches && cmd?.kind === 'action' && base && compatiblePrediction(base) &&
+                next.version > cmd.expectedVersion && base.salonClock?.id !== next.salonClock?.id) {
+                invalidateRequests();
+            } else {
+                if (!matches && !pending.current) clearPrelude();
+                rebaseSelection(next, !pending.current);
+            }
+        }
         else if (previous?.salon && next.salon) {
             // SSE and POST can deliver the same version. Keep one table/effect snapshot.
             next = { ...next, salon: previous.salon };
@@ -157,7 +213,8 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
                 if (hadConnection.current) skipEvents.current=true;
                 streamReady.current = false;
                 setConnected(false);
-                clearPresentation();
+                if (latest.current && compatiblePrediction(latest.current)) clearPrelude();
+                else clearPresentation();
             }
             if (reason) {
                 if (reason === 'gone') {
@@ -204,16 +261,22 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     }
     catch (e) {
         if (taskSerial.current !== serial) return false;
-        setMessage(e instanceof Error ? e.message : '操作失败',true);
+        const recalibrate = e instanceof AccountError && (e.code === 'ROOM_STALE' || e.code === 'INVALID_MOVE') &&
+            latest.current && compatiblePrediction(latest.current);
+        setMessage(recalibrate && e.code === 'ROOM_STALE' ? '牌桌状态已更新，正在核对你的选择。' :
+            e instanceof Error ? e.message : '操作失败', !recalibrate);
         if (e instanceof AccountError && e.status === 401) {
             releaseSeat();
             setSession(null);
             setAuth(true);
         }
-        if (e instanceof AccountError && e.code === 'ROOM_STALE' && latest.current) {
+        if ((recalibrate || e instanceof AccountError && e.code === 'ROOM_STALE') && latest.current) {
             try {
                 const current = await roomView(latest.current.code);
-                if (taskSerial.current === serial) accept(current);
+                if (taskSerial.current === serial) {
+                    if (recalibrate && latest.current && sameRoomVersion(current,latest.current)) rebaseSelection(latest.current);
+                    accept(current);
+                }
             }
             catch { /* show original error */ }
         }
@@ -245,14 +308,19 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
             }
             pending.current = null;
             commandBase.current = null;
-            clearPresentation();
+            if (cmd.kind === 'action') {
+                finishSalonCommand(ack.view, ack.appliedVersion);
+                if (latest.current && ack.view.version < latest.current.version) rebaseSelection(latest.current);
+            } else clearPresentation();
             accept(ack.view);
         } catch (error) {
             if (pending.current !== cmd) return;
             if (error instanceof AccountError && error.status >= 400 && error.status < 500 && error.status !== 429 && error.status !== 408) {
                 pending.current = null;
                 commandBase.current = null;
-                clearPresentation();
+                submittedDraft.current = null;
+                if (cmd.kind === 'action' && compatiblePrediction(source)) clearPrelude();
+                else clearPresentation();
             }
             throw error;
         } finally { window.clearTimeout(timer); }
@@ -298,17 +366,39 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     const dispatchSalon = async (action: Action) => {
         const current = latest.current;
         if (!session || !view || !current?.salon || !sameRoomVersion(view, current) || !streamReady.current ||
-            running.current || pending.current || current.salonActor !== current.self) return;
+            current.salonActor !== current.self) return;
         const local = allowsSalonDraft(current);
         const selection = local && draftRef.current && sameRoomVersion(draftRef.current.base, current) ? draftRef.current : null;
-        if (local && isDraftAction(action)) {
+        if (running.current || pending.current) {
+            if (!canDraftNext || pending.current?.action?.type !== 'PLAY' || !isDraftAction(current, action, selection)) return;
+            // A new draft starts with a different card. Never edit the intent already on the wire.
+            if (action.type === 'SELECT_CARD' ? action.cardId === pendingPlayCardId : selection === submittedDraft.current) return;
+            changeDraft(editSalonDraft(current, selection === submittedDraft.current ? null : selection, action));
+            return;
+        }
+        if (local && isDraftAction(current, action, selection)) {
             changeDraft(editSalonDraft(current, selection, action));
             return;
         }
-        if (action.type === 'PLAY') setPendingPlayCardId(selection?.cardId || current.salon.selectedCardId || undefined);
-        await run(() => command('action', { action, ...(selection ? {
-            selection: { cardId: selection.cardId, targets: selection.targets },
-        } : {}) }));
+        const capable = compatiblePrediction(current);
+        const id = action.type === 'PLAY' ? selection?.cardId || current.salon.selectedCardId :
+            capable && (action.type === 'RESPOND' || action.type === 'WUXIE' && action.use) ? action.cardId : null;
+        if (id) setPendingPlayCardId(id);
+        if (capable && action.type === 'CONFIRM_DISCARD') setPendingLabel('正在确认弃牌…');
+        if (capable && action.type === 'END_TURN') setPendingLabel('正在结束回合…');
+        submittedDraft.current = selection;
+        const sending = run(() => command('action', { action, ...selectionForCommand(current, selection, action) }));
+        const sent = pending.current;
+        if (id && action.type === 'PLAY' && current.prediction?.equipment && capable) {
+            // Start transmission and allow the card's first frame before doing the optional Wasm preview.
+            requestAnimationFrame(() => window.setTimeout(() => {
+                if (!sent || pending.current !== sent || !latest.current || !sameRoomVersion(latest.current, current)) return;
+                const predicted = equipmentForPlay(current, id);
+                predictedEquipment.current = predicted;
+                setEquipment(predicted);
+            }, 0));
+        }
+        await sending;
     };
     const issue = (kind:RoomCommand['kind'],extra?:Partial<RoomCommand>)=>void run(()=>command(kind,extra));
     const invite = ()=>void run(async()=>{
@@ -317,6 +407,8 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         setMessage('邀请链接已复制');
     });
     const retryCommand = pending.current;
+    const canDraftNext = !!view && connected && view.localSelection === true && view.salon?.phase === 'play' &&
+        !!pendingPlayCardId && pending.current?.action?.type === 'PLAY' && compatiblePrediction(view);
     const retry=retryCommand&&!busy&&<button className="btn btn-secondary online-retry" onClick={()=>void run(()=>send(retryCommand))}>重试原操作</button>;
     const authDialog=auth && <AccountDialog session={session} onSession={s => {
         if(!s||s.user.id!==session?.user.id) {
@@ -345,7 +437,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
                 reduced={displayReduced} setReducedPref={propsReduced} onMenu={leaveSalon} onRestart={()=>issue('rematch')}
                 online={{
                     state:salonState, connected, canAct:connected && !busy && !pending.current && view.salonActor===view.self,
-                    pendingPlayCardId,
+                    pendingPlayCardId, pendingLabel, predictedRange:equipment?.attackRange, confirmedRange:view.predictionFacts?.attackRange, canDraftNext,
                     clock:salonClock, host:view.host, rematch:!!teamMode, onEscape:()=>setConfirm('escape'),
                     surrender:activeVote, onSurrender:teamMode&&activeVote?()=>setConfirm('surrender'):undefined,
                     members:view.members.map(tableMember),

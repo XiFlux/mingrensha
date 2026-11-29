@@ -132,6 +132,7 @@
 }
 /* 极低高度先让主体滚动，操作栏仍作为独立一行常驻。 */
 @media (max-height: 620px) and (min-width: 701px) {
+  .app .pick-screen .pick-panel { min-height: 0; height: 100%; }
   .pick-screen { padding: 12px 18px; }
   .pick-screen .pick-panel { gap: 8px; padding: 12px 18px; }
   .pick-step { display: none; }

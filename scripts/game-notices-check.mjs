@@ -22,6 +22,11 @@ try{
  await error.waitFor({state:'hidden',timeout:6000});assert.equal(await page.locator('.online-message').count(),0);
  record('room errors use auto-expiring text; repeating the same error renews its timer without duplicate windows');
  await page.goto(root+'/?mode=song',{waitUntil:'domcontentloaded'});
+ const currentHint=page.locator('.dock .hint');
+ await currentHint.waitFor({state:'visible'});
+ assert.ok((await currentHint.innerText()).trim().length>0,'On the current table the decision instructions remain in the dock');
+ record('current table displays the active decision instructions in its action dock');
+ await page.goto(root+'/scripts/fixtures/legacy.html?mode=song',{waitUntil:'domcontentloaded'});
  await page.locator('.stage').waitFor();const hint=page.locator('[data-notice-key="hint"]');await hint.waitFor();
  assert.equal(await page.locator('.actions>.hint,.log-last,.card-reason').count(),0);
  await hint.waitFor({state:'hidden',timeout:9000});await page.getByRole('button',{name:'操作提示',exact:true}).click();await hint.waitFor();
@@ -31,7 +36,9 @@ try{
  record('local game instructions expire, can be replayed or dismissed, and leave no persistent hint strip or last-log strip');
  await page.getByRole('button',{name:/^战报/}).click();await page.locator('.log-list>li').first().waitFor();await page.getByRole('button',{name:'收起战报',exact:true}).click();
  record('complete battle history remains available after toast expiry');
- await page.setViewportSize({width:390,height:844});await page.getByRole('button',{name:'操作提示',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'关闭横屏提示',exact:true}).click();
+ await page.getByRole('button',{name:'操作提示',exact:true}).click();
  const box=await hint.boundingBox();assert.ok(box&&box.x>=0&&box.x+box.width<=391);await page.screenshot({path:out+'/mobile-hint.png',animations:'disabled'});
  await page.emulateMedia({reducedMotion:'reduce'});assert.equal(await hint.evaluate(el=>getComputedStyle(el).animationName),'none');
  record('toast fits a narrow viewport and respects reduced motion');

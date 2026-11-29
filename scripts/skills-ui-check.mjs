@@ -7,7 +7,7 @@ const out = 'output/playwright/skills';
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge' });
 const report = [];
-const base = 'http://127.0.0.1:5180/';
+const base = 'http://127.0.0.1:5180/scripts/fixtures/legacy.html';
 const visible = async l => l.isVisible().catch(() => false);
 const uiLayout = page => page.evaluate(() => {
   const rects = [...document.querySelectorAll('.seat-slot')].map(el => ({ pid: el.dataset.pid, r: el.getBoundingClientRect() }));
@@ -46,11 +46,13 @@ try {
     await page.getByRole('button', { name: '出牌', exact: true }).click();
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${out}/${width}x${height}-3-resolved.png` });
-    const beforeDraw = await page.locator('.seat-hand').evaluateAll(els => els.reduce((sum, el) => sum + Number(el.textContent), 0));
+    const handCounts = page.locator('.hand-chip b');
+    assert.equal(await handCounts.count(), 6);
+    const beforeDraw = await handCounts.evaluateAll(els => els.reduce((sum, el) => sum + Number(el.textContent), 0));
     await page.locator('.hand-card', { has: page.locator('.kind-wuzhong') }).first().press('Enter');
     await page.getByRole('button', { name: '出牌', exact: true }).click();
     await page.waitForTimeout(1600);
-    const afterDraw = await page.locator('.seat-hand').evaluateAll(els => els.reduce((sum, el) => sum + Number(el.textContent), 0));
+    const afterDraw = await handCounts.evaluateAll(els => els.reduce((sum, el) => sum + Number(el.textContent), 0));
     assert.equal(afterDraw - beforeDraw, 7); // 使用一张牌，四名目标各摸两张
     await page.getByRole('button', { name: '毁堤 · 限定', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: '毁堤 · 已用', exact: true }).isDisabled(), true);

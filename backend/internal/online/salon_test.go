@@ -158,6 +158,26 @@ func testRestartDuringMulligan(t *testing.T, mode string, capacity int) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	expected := game.CommandReceipt{MatchID: redraw.MatchID, CommandID: redraw.ID, AppliedVersion: ack.AppliedVersion}
+	if ack.View.Receipt == nil || *ack.View.Receipt != expected || ack.View.Prediction == nil || ack.View.PredictionFacts == nil {
+		t.Fatal("missing personal HTTP receipt or prediction facts")
+	}
+	for i, sub := range subs {
+		found := false
+		for len(sub.Views) > 0 {
+			event := <-sub.Views
+			if event.Version != ack.AppliedVersion {
+				continue
+			}
+			found = true
+			if i == actor && (event.Receipt == nil || *event.Receipt != expected) || i != actor && event.Receipt != nil {
+				t.Fatal("incorrect command receipt on seat", i)
+			}
+		}
+		if !found {
+			t.Fatal("missing committed SSE projection", i)
+		}
+	}
 	type projection struct {
 		Players  []struct{ Hand []struct{ ID string } }
 		Mulligan struct{ Used int }
@@ -201,6 +221,10 @@ func testRestartDuringMulligan(t *testing.T, mode string, capacity int) {
 	_, err = s.Execute(ctx, users[actor], code, game.Command{ID: game.RandomID(), Kind: "action", MatchID: restored.MatchID, Version: restored.Version, Action: json.RawMessage(`{"type":"MULLIGAN_KEEP"}`)})
 	if err != nil {
 		t.Fatal("cannot continue restored decision", err)
+	}
+	late, err := s.Execute(ctx, users[actor], code, redraw)
+	if err != nil || !late.Duplicate || late.View.Version <= expected.AppliedVersion || late.View.Receipt == nil || *late.View.Receipt != expected {
+		t.Fatal("a delayed duplicate must retain the original receipt and the latest snapshot", err)
 	}
 	if mode == "team4" {
 		t.Run("team vote, host succession and rematch", func(t *testing.T) {

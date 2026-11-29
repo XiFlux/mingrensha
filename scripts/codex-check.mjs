@@ -22,7 +22,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto('http://localhost:5180/?mode=codex');
+    await page.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=codex');
     await page.getByRole('heading', { name: '名人图鉴', exact: true }).waitFor();
     await page.evaluate(() => document.fonts.ready);
     await page.locator('.codex-card img').last().waitFor();
@@ -104,7 +104,7 @@ try {
     await page.close();
   }
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  await page.goto('http://localhost:5180/?mode=demo6');
+  await page.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=demo6');
   await page.locator('.hand-card').first().waitFor();
   await page.locator('.hand-card').first().click();
   const selectedId = await page.locator('.hand-card.selected').getAttribute('data-card');
@@ -120,7 +120,7 @@ try {
   assert.deepEqual(await page.locator('.slot-self .health-rail').evaluate(el=>({html:el.outerHTML,width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})),healthBefore);
   const trialChecks=[];
   for(const name of ['蒋介石','宋美龄','戴笠']){
-    await page.goto('http://localhost:5180/?mode=codex');
+    await page.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=codex');
     await page.getByRole('button',{name:`查看${name}`,exact:true}).click();
     await page.getByRole('button',{name:`${name}技能试演`,exact:true}).click();
     await page.locator('.hand-card').first().waitFor();
@@ -131,12 +131,16 @@ try {
   }
   // 新材质请求失败时仍保持不透明承托，文字与控件不依赖图片加载。
   await page.route('**/assets/ui/codex/*.webp',route=>route.abort());
-  await page.goto('http://localhost:5180/?mode=codex');
+  await page.goto('http://localhost:5180/scripts/fixtures/legacy.html?mode=codex');
   await page.getByRole('heading',{name:'名人图鉴',exact:true}).waitFor();
   const fallback=await page.evaluate(()=>({paper:getComputedStyle(document.querySelector('.codex-dossier-inner')).backgroundColor,leather:getComputedStyle(document.querySelector('.codex-collection')).backgroundColor,screen:getComputedStyle(document.querySelector('.codex-screen')).backgroundColor}));
   assert.deepEqual(fallback,{paper:'rgb(232, 220, 197)',leather:'rgb(21, 56, 46)',screen:'rgb(21, 33, 27)'});
   await page.screenshot({path:`${redesign}/1280x720-材质加载失败回退.png`});
   await page.unroute('**/assets/ui/codex/*.webp');
+  await page.goto('http://localhost:5180/?mode=codex');
+  await page.getByRole('button',{name:'查看宋美龄',exact:true}).click();
+  await page.getByRole('article',{name:'宋美龄人物档案'}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'查看宋美龄',exact:true}).getAttribute('aria-pressed'),'true');
   await page.close();
   const assetBytes=['study-backdrop-v1','leather-grain-v1','ivory-paper-v1'].map(name=>({name,bytes:statSync(`public/assets/ui/codex/${name}.webp`).size}));
   const result={report,gameReturnPreservesSelection:true,battleHealthUnchanged:true,materialFailureFallback:fallback,trialChecks,assetBytes};

@@ -8,7 +8,7 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: 'msedge' });
 const sizes = [[1920, 1080], [1366, 768], [1280, 720], [1068, 871]];
 const report = [];
-const base = 'http://127.0.0.1:5180/';
+const base = 'http://127.0.0.1:5180/scripts/fixtures/legacy.html';
 const settle = async page => {
   await page.evaluate(() => document.fonts.ready);
   await page.locator('.hp-sun-slot').first().waitFor();

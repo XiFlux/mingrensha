@@ -110,6 +110,11 @@ export default function App() {
   };
   const toMenu = () => {
     if (screen.name==='classicRoom' && bridge) { bridge.postMessage('home'); return; }
+    if (screen.name==='profile' || screen.name==='friends') {
+      setEnteredHall(true);
+      navigate(location.pathname, {name:'menu'});
+      return;
+    }
     history.replaceState(null,'',location.pathname);setEnteredHall(true); setScreen({ name: 'menu' });
   };
   const startMatch = (config: GameConfig) => setScreen({name:'game', config:{...config, openingMulligan:true}, key:Date.now()});

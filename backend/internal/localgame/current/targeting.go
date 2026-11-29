@@ -29,9 +29,21 @@ func distance(args ...V) V {
 
 /** 攻击范围：武器射程，无武器为 1 */
 func attackRange(args ...V) V {
-	var vs V = argument(args, 0)
-	var pid V = argument(args, 1)
-	var w V = field(field(field(field(vs, "players"), pid), "equips"), "weapon")
+	state, seat := argument(args, 0), argument(args, 1)
+	fact := field(state, "viewerAttackRange")
+	if field(state, "viewerId") == seat && field(fact, "seat") == seat {
+		if r, ok := field(fact, "range").(float64); ok && r >= 1 && float64(idx(r)) == r {
+			return r
+		}
+	}
+	return equipmentRange(state, seat)
+}
+
+func equipmentRange(state, seat V) V {
+	return weaponRange(field(field(field(field(state, "players"), seat), "equips"), "weapon"))
+}
+
+func weaponRange(w V) V {
 	return choose(w, func() V {
 		return coalesce(field(field(field(vCARD_DEFS, field(w, "kind")), "equip"), "range"), func() V { return float64(1) })
 	}, func() V { return float64(1) })

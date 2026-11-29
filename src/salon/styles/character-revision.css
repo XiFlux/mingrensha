@@ -99,3 +99,30 @@
 .skill-choice-options{position:absolute;bottom:calc(100% + 8px);left:0;z-index:10;display:flex;gap:8px;padding:8px;width:max-content;max-width:240px;background:#12251bf5;border:1px solid #b59860;box-shadow:0 5px 15px #0007;}
 .skill-choice-options .btn{width:auto;min-width:60px;}
 .skill-dock:has(.skill-choice-options){z-index:90;}
+
+/* Leave an exposed strip on each fanned hand card on a landscape phone.
+   Desktop skill-column reservations can otherwise exceed the entire hand width. */
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 950px) {
+  .stage {
+    --gutter: 6px;
+    --seat-w: clamp(52px, 9vw, 78px);
+    --self-w: clamp(68px, 11vw, 94px);
+    --seat-h: calc(var(--seat-w) * 1.36);
+    --self-h: calc(var(--self-w) * 1.3);
+    --card-w: clamp(48px, 13vh, 64px);
+    --health-w: 16px;
+    --health-gap: 2px;
+  }
+  .stage .dock { left: calc(var(--self-w) + 26px); right: 58px; bottom: 4px; }
+  .stage:has(.skill-dock:not(.is-dead) :is(.skill-action,.skill-fallback,.skill-dock-passive span)) .dock>.hand,
+  .stage:has(.skill-dock:not(.is-dead) :is(.skill-fallback:nth-child(3),.skill-action:nth-child(3))) .dock>.hand {
+    margin-left: 0; width: 100%;
+  }
+  .stage .skill-dock { left: 6px; bottom: calc(var(--self-h) + 14px); width: 64px; }
+  .stage .skill-dock:has(.skill-fallback:nth-child(3),.skill-action:nth-child(3)) { width: 100px; }
+  .stage .seat .seat-name { max-width:100%; font-size:12px; white-space:nowrap; }
+  .stage .hand { height: calc(var(--card-w) * 1.4 + 18px); }
+  .stage .dock>.actions { margin-bottom: 2px; gap: 2px; pointer-events: none; }
+  .stage .actions :is(button, a, input, select, label, [role=dialog]) { pointer-events: auto; }
+  .stage .actions .btn { min-width: 0; height: 32px; min-height: 32px; padding: 2px 8px; font-size: 12px; }
+}

@@ -39,16 +39,16 @@ try{
   report.push({kind,seconds:3,samples});await p.clock.resume();
  }
  // 游戏真实入口：毁堤锁定使用次数；逢共选择后直接落位，不再翻牌。
- await p.setViewportSize({width:1366,height:768});await p.goto('http://127.0.0.1:5180/?mode=jiang',{waitUntil:'domcontentloaded'});
+ await p.setViewportSize({width:1366,height:768});await p.goto('http://127.0.0.1:5180/scripts/fixtures/legacy.html?mode=jiang',{waitUntil:'domcontentloaded'});
  const huidi=p.getByRole('button',{name:'毁堤 · 限定',exact:true});await huidi.waitFor();await p.waitForTimeout(1500);await huidi.click();
  await p.locator('.cutin-huidi').waitFor();assert.ok(await p.locator('.stage').evaluate(el=>el.inert));
  await p.waitForTimeout(1050);await p.screenshot({path:`${out}/game-huidi.png`});
  await p.locator('.skill-cutin').waitFor({state:'detached'});assert.ok(await p.getByRole('button',{name:'毁堤 · 已用',exact:true}).isDisabled());assert.equal(await p.locator('.stage').evaluate(el=>el.inert),false);
- await p.goto('http://127.0.0.1:5180/?mode=lanping&lpturns=2',{waitUntil:'domcontentloaded'});await p.locator('.cutin-fenggong').waitFor();
+ await p.goto('http://127.0.0.1:5180/scripts/fixtures/legacy.html?mode=lanping&lpturns=2',{waitUntil:'domcontentloaded'});await p.locator('.cutin-fenggong').waitFor();
  await p.waitForTimeout(1050);await p.screenshot({path:`${out}/game-fenggong.png`});
  await p.locator('.skill-cutin').waitFor({state:'detached'});await p.locator('.fenggong-option').nth(1).click();await p.locator('.fenggong-option').nth(2).click();await p.getByRole('button',{name:/确认觉醒/}).click();
  await p.waitForTimeout(120);assert.equal(await p.locator('.slot-self .seat-name').innerText(),'江青');assert.equal(await p.locator('.is-awakening').count(),0);
- await p.emulateMedia({reducedMotion:'reduce'});await p.goto('http://127.0.0.1:5180/?mode=lanping&lpturns=2',{waitUntil:'domcontentloaded'});await p.locator('.fenggong-panel').waitFor();assert.equal(await p.locator('.skill-cutin').count(),0);
+ await p.emulateMedia({reducedMotion:'reduce'});await p.goto('http://127.0.0.1:5180/scripts/fixtures/legacy.html?mode=lanping&lpturns=2',{waitUntil:'domcontentloaded'});await p.locator('.fenggong-panel').waitFor();assert.equal(await p.locator('.skill-cutin').count(),0);
  // 四种桌面尺寸，两段演出主体均在画面内。
  await p.emulateMedia({reducedMotion:'no-preference'});
  for(const [width,height] of [[1920,1080],[1366,768],[1280,720],[1068,871]]){
@@ -59,5 +59,12 @@ try{
    await p.screenshot({path:`${out}/${kind}-${width}x${height}.png`});report.push({case:'viewport',width,height,kind});
   }
  }
+ await p.setViewportSize({width:1366,height:768});
+ await p.goto('http://127.0.0.1:5180/?mode=jiang');
+ const salonHuidi=p.getByRole('button',{name:'毁堤',exact:true});
+ await salonHuidi.click();await p.locator('.cutin-huidi').waitFor();
+ await p.locator('.cutin-huidi').waitFor({state:'detached'});
+ assert.ok(await salonHuidi.isDisabled());
+ report.push({case:'salon-huidi-once-per-match'});
  assert.deepEqual(errors,[]);writeFileSync('output/checks/skill-fx-ui-report.json',JSON.stringify({report,errors},null,2));console.log(JSON.stringify({passed:true,errors,render,checks:report.length}));
 }finally{await browser.close();}

@@ -16,7 +16,7 @@ const count = async selector => page.locator(selector).count();
 const ready = async (mode = 'reduce') => {
   // Forty deterministic cards include both dismantle/steal and leave equipment in the deck.
   await page.emulateMedia({ reducedMotion: mode });
-  await page.goto(`http://localhost:5180/?mode=daili&handdemo=40&equipdemo=1${mode === 'no-preference' ? '&fxslow=4' : ''}`);
+  await page.goto(`http://localhost:5180/scripts/fixtures/legacy.html?mode=daili&handdemo=40&equipdemo=1${mode === 'no-preference' ? '&fxslow=4' : ''}`);
   await page.locator('.slot-self .hand-chip').waitFor();
   await page.waitForTimeout(160);
 };
@@ -185,6 +185,23 @@ try {
   await page.waitForTimeout(150);assert.equal(await count('.card-transfer-flight'),0);
   assert.equal(await count('.hand-card[data-arriving="true"]'),0);
   report.push({case:'interruption',rapidEvents:true,removedCardCleanup:true,reducedDuringFlight:true});
+  // The current salon adds a counterspell window before the card-zone picker.
+  await page.setViewportSize({width:1366,height:768});
+  await page.goto('http://localhost:5180/?mode=daili&handdemo=40&equipdemo=1');
+  await page.locator('.hand-card').filter({hasText:'顺手牵羊'}).first().press('Enter');
+  await page.locator('[data-pid="1"] .seat-target').click();
+  await page.getByRole('button',{name:'出牌',exact:true}).click();
+  await page.getByRole('button',{name:'不响应',exact:true}).click();
+  await page.getByText(/用【无懈可击】恢复效果/).first().waitFor();
+  await page.locator('.hand-card.usable').filter({hasText:'无懈可击'}).first().press('Enter');
+  await page.getByRole('button',{name:'响应',exact:true}).click();
+  const salonPicker=page.getByRole('dialog');
+  await salonPicker.locator('[data-picker-slot="hand-0"]').click();
+  const handSize=await count('.hand-card');
+  await salonPicker.getByRole('button',{name:'确认获得'}).click();
+  await salonPicker.waitFor({state:'detached'});
+  assert.equal(await count('.hand-card'),handSize+1);
+  report.push({case:'salon-counter-counterspell-then-steal'});
   assert.deepEqual(errors,[]);
   writeFileSync('output/checks/card-zone-ui-report.json',JSON.stringify({passed:report,errors},null,2));
   console.log(JSON.stringify({passed:report.length,errors,screenshots:out},null,2));

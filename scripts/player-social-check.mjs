@@ -1,5 +1,6 @@
 // Use an isolated local database; this test registers players and changes their friendships.
 import { chromium } from 'playwright';
+import { enterHall } from './game-ui-helpers.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -34,9 +35,9 @@ try {
   assert.notEqual(alice.uid, bob.uid);
   record('registration assigns distinct eight-digit public UIDs, including duplicate nicknames');
   await a.goto(root, { waitUntil: 'networkidle' });
-  const friends = a.getByRole('navigation', { name: '资料与练习' }).getByRole('button', { name: '好友', exact: true });
-  const learn = a.getByRole('button', { name: '学习玩法', exact: true });
-  assert.ok((await friends.boundingBox()).x < (await learn.boundingBox()).x);
+  await enterHall(a);
+  const friends = a.getByRole('group', { name: '大厅工具' }).getByRole('button', { name: '好友', exact: true });
+  assert.ok(await friends.isVisible());
   await a.screenshot({ path: `${output}/hall-desktop.png`, fullPage: true });
   await a.getByRole('button', { name: '登录 / 注册', exact: true }).click(); await login(a, alice);
   await a.getByRole('button', { name: `账号：${nickname}`, exact: true }).click(); await a.getByRole('button', { name: '玩家主页', exact: true }).click();
@@ -45,7 +46,7 @@ try {
   await a.getByRole('button', { name: '复制邀请链接', exact: true }).click(); const invite = await a.evaluate(() => navigator.clipboard.readText()); assert.equal(invite, `${root}/?player=${alice.uid}`);
   await a.getByRole('button', { name: '分享名片', exact: true }).click(); await a.getByRole('status').filter({ hasText: '名片链接已复制' }).waitFor(); assert.equal(await a.evaluate(() => navigator.clipboard.readText()), invite);
   await a.screenshot({ path: `${output}/profile-desktop.png`, fullPage: true });
-  record('Friends precedes Learn; player homepage copies UID and shares an invitation card link');
+  record('Friends is available from the hall toolbar; player homepage copies UID and shares an invitation card link');
 
   await a.getByRole('navigation', { name: '玩家导航' }).getByRole('button', { name: '好友', exact: true }).click();
   await a.getByRole('navigation', { name: '好友分类' }).getByRole('button', { name: '添加好友', exact: true }).click();
@@ -87,7 +88,10 @@ try {
   await guest.getByRole('button', { name: '返回大厅', exact: true }).click(); await guest.goBack(); await guest.getByRole('article', { name: '玩家名片' }).waitFor();
   record('public cards expose only UID/nickname/join date; mobile pages fit and browser Back restores the card');
 
-  await a.setViewportSize({ width: 1440, height: 1000 }); await a.goto(`${root}/?mode=demo6`, { waitUntil: 'networkidle' });
+  await a.setViewportSize({ width: 1440, height: 1000 }); await a.goto(`${root}/?mode=demo6`, { waitUntil: 'domcontentloaded' });
+  await a.locator('.stage').waitFor();
+  await a.getByRole('button',{name:'保留手牌',exact:true}).click();
+  await a.locator('.opening-hand-scrim').waitFor({state:'detached'});
   await a.getByRole('button', { name: '设置', exact: true }).click();
   const settings = a.getByRole('dialog', { name: '设置', exact: true }), restart = settings.getByRole('button', { name: '重新开局', exact: true });
   const geometry = await restart.evaluate(el => { const range = document.createRange(); range.selectNodeContents(el); return { lines: range.getClientRects().length, whiteSpace: getComputedStyle(el).whiteSpace, top: el.getBoundingClientRect().top, actionsTop: el.parentElement.getBoundingClientRect().top }; });

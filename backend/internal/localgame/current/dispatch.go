@@ -285,6 +285,14 @@ func dispatch(name string, args []V) V {
 		return invokeExport(distance, args)
 	case "attackRange":
 		return invokeExport(attackRange, args)
+	case "predictionRevision":
+		return PredictionRevision
+	case "previewEquipment":
+		return invokeExport(previewEquipment, args)
+	case "previewDiscard":
+		return invokeExport(previewDiscard, args)
+	case "canDraftResponse":
+		return invokeExport(canDraftResponse, args)
 	case "bingjianReady":
 		return invokeExport(bingjianReady, args)
 	case "bingjianSha":

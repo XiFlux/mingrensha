@@ -371,6 +371,8 @@ export type BoardCue = BoardEffect & {id: number};
 export interface CardMove { id: number; requestId?: number; reason: 'draw' | 'flood' | 'gain' | 'discard' | 'equip' | 'building' | 'use'; from: { pid?: number; area: 'deck' | TakeArea | 'building' }; to: { pid?: number; area: 'hand' | 'discard' | 'table' | 'building' | keyof Equips }; card: Card }
 
 export interface GameState {
+  /** Seat projection only. New authority replaces it on every room version. */
+  viewerAttackRange?: {seat:number;range:number};
   /** 依次等待确认起手牌的真人座位，以及当前座位已刷次数。 */
   mulligan?: {queue: number[]; used: number; anliu?: Record<number, Card[]>};
   /** Public action evidence used by bots; contains no hidden identities or card faces. */

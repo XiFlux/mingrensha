@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { enterHall } from './game-ui-helpers.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -32,6 +33,8 @@ try {
   player.on('pageerror', error => errors.push(error.message));
   const username = `ui_${randomBytes(6).toString('hex')}`, password = randomBytes(18).toString('hex');
   await player.goto(root);
+  // A fresh production browser downloads the versioned art pack before the hall mounts.
+  await enterHall(player, {timeout:180_000});
   await player.getByRole('button', { name: '登录 / 注册', exact: true }).click();
   await player.getByRole('button', { name: '还没有账号？注册' }).click();
   const playerDialog=player.getByRole('dialog');
@@ -91,6 +94,7 @@ try {
   const game = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   game.on('pageerror', error => errors.push(error.message));
   await game.goto(root);
+  await enterHall(game, {timeout:180_000});
   await game.locator('.mode-hall').waitFor();
   await game.screenshot({ path: `${out}/original-menu-baseline.png`, fullPage: true });
   checks.push('existing game home remains accessible');

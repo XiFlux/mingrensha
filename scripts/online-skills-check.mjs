@@ -3,8 +3,9 @@ import {chromium} from 'playwright';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
-if(!process.env.ONLINE_SKILLS_PROFILE)throw new Error('Set ONLINE_SKILLS_PROFILE from the isolated five-player check');
-const profile=JSON.parse(readFileSync(process.env.ONLINE_SKILLS_PROFILE,'utf8').replace(/^\uFEFF/,'')),root=profile.root;
+const profile=process.env.ONLINE_SKILLS_PROFILE?JSON.parse(readFileSync(process.env.ONLINE_SKILLS_PROFILE,'utf8').replace(/^\uFEFF/,'')):null;
+const root=process.env.ONLINE_UI_URL??profile?.root;
+if(!root)throw new Error('Set ONLINE_UI_URL to an isolated five-player fixture');
 if(!['localhost','127.0.0.1'].includes(new URL(root).hostname))throw new Error('Isolated loopback only');
 const browser=await chromium.launch({channel:'msedge',headless:true}),out='output/playwright/online-skills',checks=[],errors=[];mkdirSync(out,{recursive:true});
 async function json(r,want=200){assert.equal(r.status(),want,await r.text());await new Promise(resolve=>setTimeout(resolve,350));return r.json();}
@@ -14,13 +15,13 @@ try{
   try{
    for(let i=0;i<5;i++){
     const c=await browser.newContext({viewport:{width:1440,height:960}});contexts.push(c);
-    let user=profile.users[i];
-    if(game===1){const suffix=randomBytes(5).toString('hex');user={username:`skill_${i}_${suffix}`,password:randomBytes(20).toString('hex')};await json(await c.request.post(root+'/api/v1/auth/register',{data:{...user,nickname:`技能牌友${i+1}`}}),201);}
+    const suffix=randomBytes(5).toString('hex'),user={username:`skill_${i}_${suffix}`,password:randomBytes(20).toString('hex')};
+    await json(await c.request.post(root+'/api/v1/auth/register',{data:{...user,nickname:`技能牌友${i+1}`}}),201);
     sessions.push(await json(await c.request.post(root+'/api/v1/auth/login',{data:{username:user.username,password:user.password}})));
     const page=await c.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(e.message));pages.push(page);
    }
    const current=await json(await contexts[0].request.get(root+'/api/v1/rooms/current'));
-   let room=current.code?await json(await contexts[0].request.get(`${root}/api/v1/rooms/${current.code}`)):await json(await contexts[0].request.post(root+'/api/v1/rooms',{headers:{'X-CSRF-Token':sessions[0].csrfToken},data:{commandId:randomUUID(),private:true,password:''}}));
+   let room=current.code?await json(await contexts[0].request.get(`${root}/api/v1/rooms/${current.code}`)):await json(await contexts[0].request.post(root+'/api/v1/rooms',{headers:{'X-CSRF-Token':sessions[0].csrfToken},data:{commandId:randomUUID(),private:true,password:'',ruleset:'packages'}}));
    assert.equal(room.status,'waiting');assert.equal(room.members.length,1);
    // The API returns the personal view directly for creation.
    const code=room.code;

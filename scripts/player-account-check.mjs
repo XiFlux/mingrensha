@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import { enterHall } from './game-ui-helpers.mjs';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,9 +22,10 @@ const account = name => page.getByRole('button', { name: `账号：${name}`, exa
 const dialog = () => page.getByRole('dialog');
 try {
   await page.goto(root, { waitUntil: 'networkidle' });
+  await enterHall(page);
   const entryBox = await entry().boundingBox(), settingsBox = await page.getByRole('button', { name: '设置', exact: true }).boundingBox();
   assert.ok(entryBox && settingsBox && entryBox.x + entryBox.width <= settingsBox.x);
-  assert.equal(await page.locator('.hall-tools>button').count(), 3);
+  assert.ok(await page.getByRole('group', {name:'大厅工具'}).getByRole('button', {name:'登录 / 注册'}).isVisible());
   await page.screenshot({ path: `${output}/home-desktop.png`, fullPage: true });
   record('login/register entry sits directly left of settings in the original hall');
 
@@ -76,7 +78,7 @@ try {
   assert.ok(!(await page.evaluate(() => document.cookie)).includes('mrs_session'));
   const storage = await page.evaluate(() => JSON.stringify(localStorage));
   assert.ok(!storage.includes(password) && !storage.includes(sessionCookie.value));
-  await page.reload({ waitUntil: 'networkidle' }); await account(nickname).waitFor();
+  await page.reload({ waitUntil: 'networkidle' }); await enterHall(page); await account(nickname).waitFor();
   await account(nickname).click(); await page.getByRole('dialog', { name: '我的账号' }).waitFor();
   assert.equal(await dialog().getByRole('link', { name: '管理后台' }).count(), 0);
   assert.equal(await dialog().getByText(username, { exact: true }).count(), 1);
@@ -109,11 +111,13 @@ try {
 
   await page.route('**/api/**', route => route.abort());
   await page.reload({ waitUntil: 'networkidle' });
+  await enterHall(page);
   await page.getByRole('button', { name: '进入选角' }).click(); await page.locator('.pick-screen').waitFor();
   await page.unroute('**/api/**');
   record('local game still enters character selection with the account service offline');
 
   await page.setViewportSize({ width: 1440, height: 1000 }); await page.goto(root, { waitUntil: 'networkidle' });
+  await enterHall(page);
   await entry().click();
   await dialog().getByLabel('用户名', { exact: true }).fill(admin.username); await dialog().getByLabel('密码', { exact: true }).fill(admin.password);
   await dialog().getByRole('button', { name: '登录', exact: true }).click();
