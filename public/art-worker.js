@@ -1,4 +1,5 @@
 // Only packaged media is handled here. The HTML pins a manifest for each page.
+importScripts('/art-sources-v1.js');
 const manifestPath = /^\/_art\/manifests\/([a-f0-9]{64})\.json$/;
 const hexHash = /^[a-f0-9]{64}$/;
 const inMemory = new Map();
@@ -52,16 +53,18 @@ async function sha256(bytes) {
 
 // Limit time without incoming bytes, including the wait for response headers.
 // A slow connection that is making progress can finish a large video.
-async function download(path, limit, report = () => {}) {
+async function download(path, limit, {report = () => {}, idleMs = 45000, deadlineMs} = {}) {
   const controller = new AbortController();
   let timer;
   const watchdog = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => controller.abort(), 45000);
+    timer = setTimeout(() => controller.abort(), idleMs);
   };
+  const deadline = deadlineMs && setTimeout(() => controller.abort(), deadlineMs);
   watchdog();
   try {
-    const response = await fetch(path, {signal: controller.signal, redirect: 'error', credentials: 'omit', cache: 'no-store'});
+    const response = await fetch(path, {signal: controller.signal, mode: 'cors', credentials: 'omit',
+      referrerPolicy: 'no-referrer', cache: 'no-store'});
     if (!response.ok || !response.body) throw new Error('下载失败（HTTP ' + response.status + '），请重试');
     const reader = response.body.getReader();
     const chunks = [];
@@ -84,13 +87,32 @@ async function download(path, limit, report = () => {}) {
     return result;
   } finally {
     clearTimeout(timer);
+    clearTimeout(deadline);
     controller.abort();
   }
 }
 
-async function downloadManifest(version) {
-  const bytes = await download('/_art/manifests/' + version + '.json', 8 * 1024 * 1024);
+async function verifiedManifest(url, version, options) {
+  const bytes = await download(url, 8 * 1024 * 1024, options);
   if (await sha256(bytes) !== version) throw new Error('资源清单校验失败，请刷新页面重试');
+  return bytes;
+}
+
+async function scanMirrors(version, port) {
+  const candidates = artSources(version);
+  port.postMessage({type: 'scan', count: candidates.length});
+  const probes = await Promise.allSettled(candidates.map(async source => {
+    const start = performance.now();
+    const bytes = await verifiedManifest(source.base + 'manifest.json', version, {deadlineMs: 5000});
+    return {source, bytes, elapsed: performance.now() - start};
+  }));
+  const valid = probes.filter(result => result.status === 'fulfilled').map(result => result.value);
+  valid.sort((a, b) => a.elapsed - b.elapsed);
+  if (!valid.length) throw new Error('所有 GitHub 下载线路均未取得有效的本版资源清单，请检查网络后重试');
+  return {bytes: valid[0].bytes, sources: valid.map(result => result.source)};
+}
+
+function parseManifest(bytes) {
   const manifest = JSON.parse(new TextDecoder().decode(bytes));
   if (manifest.schema !== 1 || !Array.isArray(manifest.files) || atob(manifest.key).length !== 32) {
     throw new Error('资源清单格式不兼容，请刷新页面重试');
@@ -118,7 +140,40 @@ function objectId(manifest, entry) {
   return manifest.key + '/' + entry.hash;
 }
 
-async function installObjects(manifest, port) {
+async function loadObject(entry, key, sources, progress, notify, port) {
+  // Progress counts each byte position once, including when a partial transfer switches mirrors.
+  let furthest = 0;
+  let lastError;
+  for (const source of [...sources]) {
+    let received = 0;
+    try {
+      const packed = await download(source.base + 'blobs/' + entry.hash + '.bin', entry.bytes + 28, {
+        idleMs: source.name ? 12000 : 45000,
+        report(size) {
+          received += size;
+          if (received > furthest) {
+            progress.loaded += received - furthest;
+            furthest = received;
+            notify(false);
+          }
+        },
+      });
+      if (packed.length !== entry.bytes + 28 || await sha256(await decrypt(key, packed)) !== entry.hash) {
+        throw new Error('资源内容校验失败');
+      }
+      return packed;
+    } catch (error) {
+      lastError = error;
+      if (sources.length > 1 && sources[0] === source) {
+        sources.push(sources.shift());
+        port.postMessage({type: 'source', name: sources[0].name});
+      }
+    }
+  }
+  throw lastError;
+}
+
+async function installObjects(manifest, port, getMirrors) {
   const stored = new Set(await allKeys('objects'));
   const missing = manifest.files.filter(entry => {
     const id = objectId(manifest, entry);
@@ -138,19 +193,16 @@ async function installObjects(manifest, port) {
     }
   }
   notify(true);
+  if (!missing.length) return;
+  const sources = getMirrors ? (await getMirrors()).sources : [{base: '/_art/', name: ''}];
+  if (getMirrors) port.postMessage({type: 'source', name: sources[0].name});
   let next = 0;
   let failure;
   async function lane() {
     while (!failure && next < missing.length) {
       const entry = missing[next++];
       try {
-        const packed = await download('/_art/blobs/' + entry.hash + '.bin', entry.bytes + 28, size => {
-          progress.loaded += size;
-          notify(false);
-        });
-        if (packed.length !== entry.bytes + 28 || await sha256(await decrypt(key, packed)) !== entry.hash) {
-          throw new Error('资源内容校验失败');
-        }
+        const packed = await loadObject(entry, key, sources, progress, notify, port);
         await write(['objects'], tx => tx.objectStore('objects').put(packed, objectId(manifest, entry)));
         progress.completed++;
         notify(true);
@@ -190,11 +242,15 @@ async function prune(currentVersion) {
   });
 }
 
-async function prepare(clientId, version, port) {
+async function prepare(clientId, version, port, github) {
+  let scan;
+  const getMirrors = github ? () => (scan ??= scanMirrors(version, port)) : null;
   let manifest = await read('manifests', version);
   let pending = await read('state', 'pending');
   if (!manifest) {
-    manifest = await downloadManifest(version);
+    const bytes = getMirrors ? (await getMirrors()).bytes :
+      await verifiedManifest('/_art/manifests/' + version + '.json', version);
+    manifest = parseManifest(bytes);
     // A visit to the existing release must preserve the verified part of an interrupted update.
     pending = version;
     await write(['manifests', 'state'], tx => {
@@ -202,7 +258,7 @@ async function prepare(clientId, version, port) {
       tx.objectStore('state').put(version, 'pending');
     });
   }
-  await installObjects(manifest, port);
+  await installObjects(manifest, port, getMirrors);
   // A previously bound page can continue reading the old version until this commits.
   await write(['pages', 'state'], tx => {
     tx.objectStore('pages').put(version, clientId);
@@ -223,7 +279,7 @@ self.addEventListener('message', event => {
   const waiting = setInterval(() => port.postMessage({type: 'pending'}), 30000);
   const run = () => {
     clearInterval(waiting);
-    return prepare(event.source.id, version, port);
+    return prepare(event.source.id, version, port, event.data.delivery === 'github-v1');
   };
   queue = queue.then(() => self.navigator.locks ? self.navigator.locks.request('mingrensha-art-install', run) : run())
     .catch(error => {

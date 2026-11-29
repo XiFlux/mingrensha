@@ -3,6 +3,7 @@ import { createCipheriv, createHash, randomBytes } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -66,6 +67,8 @@ const updatedPath = manifestPath(updatedBytes);
 overrides.set(updatedPath, updatedBytes);
 
 const requests = [];
+const mirrorLog = [];
+const privateHeadersSent = new Set();
 const pageErrors = [];
 const report = {};
 let current = originalPath;
@@ -78,6 +81,60 @@ const mime = {
   '.js': 'application/javascript', '.json': 'application/json', '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json', '.woff': 'font/woff', '.woff2': 'font/woff2',
 };
+// Even the valid mirrors run on different origins. Edge applies CORS and follows
+// redirects exactly as it does when the remote serves GitHub-hosted resources.
+const mirrorNames = ['slow', 'html', 'no-cors', 'bad-digest', 'fast'];
+const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
+  for (const header of ['cookie', 'authorization', 'referer']) {
+    if (req.headers[header]) privateHeadersSent.add(header);
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  if (name !== 'no-cors') res.setHeader('Access-Control-Allow-Origin', '*');
+  const url = new URL(req.url, 'http://localhost');
+  const pathname = url.pathname;
+  const match = /^\/art-([a-f0-9]{64})\/(manifest\.json|blobs\/[a-f0-9]{64}\.bin)$/.exec(pathname);
+  if (!match) return res.writeHead(404).end();
+  const [, version, file] = match;
+  const manifestURL = '/_art/manifests/' + version + '.json';
+  if (manifestURL !== originalPath && manifestURL !== updatedPath) return res.writeHead(404).end();
+  try {
+    if (file === 'manifest.json') {
+      mirrorLog.push({name, event: 'probe'});
+      let bytes = manifestURL === originalPath ? manifestBytes : updatedBytes;
+      if (name === 'html') bytes = Buffer.from('<html>mirror landing page</html>');
+      if (name === 'bad-digest') bytes = Buffer.concat([bytes, Buffer.from('\n')]);
+      res.setHeader('Content-Type', name === 'html' ? 'text/html' : 'application/json');
+      // Slow sends headers immediately. Only timing the body distinguishes it from fast.
+      if (name === 'slow') {
+        res.write(bytes.subarray(0, 8));
+        await delay(600);
+        bytes = bytes.subarray(8);
+      } else if (name === 'fast') {
+        await delay(35);
+      }
+      mirrorLog.push({name, event: 'probe-finished'});
+      return res.end(bytes);
+    }
+    const resource = '/_art/' + file;
+    if (name === 'fast' && resource === blobPath(objects[0]) && !url.searchParams.has('body')) {
+      return res.writeHead(302, {Location: pathname + '?body=1'}).end();
+    }
+    mirrorLog.push({name, event: 'blob', resource});
+    if (resource === heldBlob) await lastObjectGate;
+    if (name === 'fast' && resource === blobPath(replacement.hash)) return res.writeHead(404).end();
+    let bytes = overrides.get(resource) ?? await readFile(path.join(dist, resource));
+    if (resource === blobPath(addition.hash) && (corrupt || name === 'fast')) {
+      // Return a normal 200 of the expected length with a bad authentication tag.
+      bytes = Buffer.from(bytes);
+      bytes[bytes.length - 1] ^= 1;
+    }
+    res.setHeader('Content-Type', 'application/octet-stream');
+    return res.end(bytes);
+  } catch {
+    return res.writeHead(500).end();
+  }
+}));
+
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const pathname = new URL(req.url, 'http://localhost').pathname;
@@ -92,6 +149,15 @@ const server = createServer(async (req, res) => {
       res.writeHead(404);
       return res.end('Plaintext is unavailable');
     }
+    if (pathname === '/art-sources-v1.js') {
+      const sources = mirrors.map((mirror, i) => ({
+        name: mirrorNames[i], base: 'http://127.0.0.1:' + mirror.address().port + '/art-',
+      }));
+      res.setHeader('Content-Type', 'application/javascript');
+      return res.end('function artSources(version) { return ' + JSON.stringify(sources) +
+        '.map(source => ({ name: source.name, base: source.base + version + "/" })); }');
+    }
+    if (pathname.startsWith('/_art/blobs/')) return res.writeHead(404).end();
     let bytes;
     if (pathname === '/' || pathname === '/admin/') {
       res.setHeader('Content-Type', 'text/html');
@@ -102,8 +168,6 @@ const server = createServer(async (req, res) => {
       bytes = overrides.get(pathname) ?? await readFile(file);
       res.setHeader('Content-Type', mime[path.extname(file)] ?? 'application/octet-stream');
     }
-    if (pathname === heldBlob) await lastObjectGate;
-    if (pathname === blobPath(addition.hash) && corrupt) bytes = bytes.subarray(0, bytes.length - 1);
     res.end(bytes);
   } catch {
     res.writeHead(404);
@@ -111,8 +175,8 @@ const server = createServer(async (req, res) => {
   }
 });
 
-function blobsSince(offset) {
-  return requests.slice(offset).filter(item => item.startsWith('/_art/blobs/')).sort();
+function blobRequestsSince(offset) {
+  return mirrorLog.slice(offset).filter(record => record.event === 'blob');
 }
 
 async function digestAt(page, url) {
@@ -155,17 +219,22 @@ async function gameReady(page) {
   await page.locator('.stage .seat').first().waitFor({timeout: 90000});
 }
 try {
-  await new Promise((resolve, reject) => server.once('error', reject).listen(0, '127.0.0.1', resolve));
+  await Promise.all([server, ...mirrors].map(host => new Promise((resolve, reject) =>
+    host.once('error', reject).listen(0, '127.0.0.1', resolve))));
   const base = 'http://127.0.0.1:' + server.address().port;
   const gameURL = base + '/?mode=demo6';
   context = await launch();
+  // Browser cookies apply to the host across these ports. The media fetch must omit them.
+  await context.addCookies([{name: 'art-test-cookie', value: 'test', url: base}]);
   const first = await context.newPage();
   await first.goto(gameURL, {waitUntil: 'domcontentloaded'});
+  await first.locator('#art-status').filter({hasText: /测速/}).waitFor();
   await first.waitForFunction(() => {
     const bar = document.querySelector('#art-progress');
     return bar && bar.value > 0 && bar.value < bar.max;
   });
   await first.getByRole('progressbar').waitFor();
+  assert.match(await first.locator('#art-status').innerText(), /fast/);
   await first.screenshot({path: path.join(output, 'first-download.png'), animations: 'disabled'});
   // Observe the second install request before releasing the first tab's last file.
   // This makes the overlap deterministic even on fast loopback connections.
@@ -182,15 +251,22 @@ try {
   await concurrent.waitForFunction(() => window.artPrepareSent);
   releaseLast();
   await Promise.all([gameReady(first), gameReady(concurrent)]);
-  assert.deepEqual(blobsSince(0), objects.map(blobPath).sort(), 'Two simultaneous cold opens share every download');
+  const firstBlob = mirrorLog.findIndex(record => record.event === 'blob');
+  const probes = mirrorLog.slice(0, firstBlob).filter(record => record.event === 'probe-finished');
+  assert.deepEqual(probes.map(record => record.name).sort(), [...mirrorNames].sort(), 'Finish all probes before downloading media');
+  const coldDownloads = blobRequestsSince(0);
+  assert.ok(coldDownloads.every(record => record.name === 'fast'), 'Fastest valid mirror serves every cold-start object');
+  assert.deepEqual(coldDownloads.map(record => record.resource).sort(), objects.map(blobPath).sort(),
+    'Two simultaneous cold opens share every download');
   await checkPlayback(first);
   report.firstInstall = {simultaneousTabs: 2, paths: manifest.files.length, blobs: objects.length,
     downloadBytes: manifest.files.filter((f,i,a) => a.findIndex(other => other.hash === f.hash) === i)
       .reduce((total, file) => total + file.bytes + 28, 0)};
+  report.mirrorSelection = {probed: probes.map(record => record.name), chosen: 'fast'};
   await context.close();
   context = undefined;
 
-  const warmStart = requests.length;
+  const warmStart = mirrorLog.length;
   context = await launch();
   const previous = await context.newPage();
   await previous.goto(gameURL, {waitUntil: 'domcontentloaded'});
@@ -206,36 +282,41 @@ try {
   await admin.getByRole('heading', {name: '登录管理室'}).waitFor();
   assert.equal(await digestAt(admin, changed.path.replace('/assets/', '/admin/media/')), changed.hash);
   await admin.close();
-  assert.deepEqual(blobsSince(warmStart), [], 'Restart and admin share persisted artwork');
+  assert.deepEqual(mirrorLog.slice(warmStart), [], 'Restart and admin require neither mirror probes nor artwork downloads');
   report.repeatVisit = {blobs: 0, browserRestart: true, imageDecoded: true, videoRange: 206, apiResponses: counters};
 
-  const upgradeStart = requests.length;
+  const upgradeStart = mirrorLog.length;
   current = updatedPath;
   const next = await context.newPage();
   await next.goto(gameURL, {waitUntil: 'domcontentloaded'});
   const retry = next.getByRole('button', {name: /重试|重新/});
   await retry.waitFor();
   assert.equal(await next.locator('.stage .seat').count(), 0);
-  assert.deepEqual(blobsSince(upgradeStart), [blobPath(replacement.hash), blobPath(addition.hash)].sort(),
-    'Upgrade transfers only changed and added files');
+  const upgradeRequests = blobRequestsSince(upgradeStart);
+  assert.deepEqual([...new Set(upgradeRequests.map(record => record.resource))].sort(),
+    [blobPath(replacement.hash), blobPath(addition.hash)].sort(), 'Only new and changed hashes are requested');
+  assert.deepEqual(upgradeRequests.filter(record => record.resource === blobPath(replacement.hash)).map(record => record.name),
+    ['fast', 'slow'], 'Missing object on the fastest mirror is fetched from the next valid mirror');
   assert.equal(await digestAt(previous, changed.path), changed.hash, 'Failed upgrade preserves the open match');
   await next.screenshot({path: path.join(output, 'interrupted-update.png'), animations: 'disabled'});
 
-  const oldStart = requests.length;
+  const oldStart = mirrorLog.length;
   current = originalPath;
   const oldTab = await context.newPage();
   await oldTab.goto(gameURL, {waitUntil: 'domcontentloaded'});
   await gameReady(oldTab);
   assert.equal(await digestAt(oldTab, changed.path), changed.hash);
-  assert.deepEqual(blobsSince(oldStart), [], 'Opening the old release reuses the installed files');
+  assert.deepEqual(mirrorLog.slice(oldStart), [], 'Opening the old release reuses the installed files');
   await oldTab.close();
 
-  const retryStart = requests.length;
+  const retryStart = mirrorLog.length;
   current = updatedPath;
   corrupt = false;
   await retry.click();
   await gameReady(next);
-  assert.deepEqual(blobsSince(retryStart), [blobPath(addition.hash)], 'Retry only fetches the failed object');
+  assert.deepEqual(blobRequestsSince(retryStart).map(record => [record.name, record.resource]),
+    [['fast', blobPath(addition.hash)], ['slow', blobPath(addition.hash)]],
+    'Retry selects fresh mirrors, skips the already verified file and recovers from a corrupt primary');
   assert.equal(await digestAt(next, changed.path), replacement.hash);
   assert.equal(await digestAt(next, addition.path), addition.hash);
   assert.equal(await next.evaluate(async url => (await fetch(url)).status, removed.path), 404);
@@ -244,6 +325,20 @@ try {
   await checkPlayback(next);
   report.upgrade = {newOrChanged: 2, retried: 1, removed: 1, oldMatchPreserved: true,
     oldReleaseOpenedBetweenRetries: true};
+  // A new HTML version can reach the site before its GitHub tag is available.
+  const unavailableStart = mirrorLog.length;
+  current = manifestPath(Buffer.from('unpublished release'));
+  const unavailable = await context.newPage();
+  await unavailable.goto(gameURL, {waitUntil: 'domcontentloaded'});
+  await unavailable.getByRole('button', {name: /重试|重新/}).waitFor();
+  assert.match(await unavailable.locator('#art-detail').innerText(), /GitHub/);
+  assert.deepEqual(blobRequestsSince(unavailableStart), [], 'No media download starts without a verified remote release');
+  assert.equal(await digestAt(next, changed.path), replacement.hash);
+  await unavailable.close();
+  assert.equal(requests.some(url => url.startsWith('/_art/blobs/')), false, 'Game origin never serves encrypted media for the new page');
+  assert.ok(blobRequestsSince(0).every(record => ['fast', 'slow'].includes(record.name)),
+    'Unverified, non-CORS and HTML mirrors are never used for media');
+  assert.deepEqual([...privateHeadersSent], [], 'Remote mirrors receive no game-site credentials or referrer');
   assert.deepEqual(requests.filter(url => /^\/(?:assets|admin\/media)\//.test(url)), [], 'No plaintext media requests reached the server');
   assert.deepEqual(pageErrors, []);
   report.plaintextRequests = 0;
@@ -252,8 +347,10 @@ try {
 } finally {
   releaseLast();
   await context?.close();
-  server.closeAllConnections();
-  await new Promise(resolve => server.close(resolve));
+  await Promise.all([server, ...mirrors].filter(host => host.listening).map(host => {
+    host.closeAllConnections();
+    return new Promise(resolve => host.close(resolve));
+  }));
   const actualProfile = await realpath(profile);
   assert.equal(path.dirname(actualProfile), tempRoot);
   assert.ok(path.basename(actualProfile).startsWith('mrs-art-check-'));
