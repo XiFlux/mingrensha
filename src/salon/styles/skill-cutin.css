@@ -1,0 +1,279 @@
+/* 技能演出（3 秒）：上下阴影带 + 中央横幅 + 倾斜立绘卡 + 技能名
+   时间轴：0–600ms 入场 · 620–2170ms 扫过 · 2520–3000ms 退场 */
+
+.skill-cutin {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+  overflow: hidden;
+  --band-top: 27%;
+  --band-h: 42%;
+  --band-color: #153d33;
+  --band-color-2: #0e2b24;
+  animation: cutin-out 3000ms linear both;
+}
+@keyframes cutin-out {
+  0%, 84% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* 整体压暗 */
+.cutin-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(6, 9, 8, 0.38);
+  animation: cutin-dim 3000ms ease-out both;
+}
+@keyframes cutin-dim {
+  0% { opacity: 0; }
+  12%, 100% { opacity: 1; }
+}
+.cutin-huidi .cutin-dim {
+  background: radial-gradient(ellipse at 50% 48%, rgba(4, 12, 14, 0.5), rgba(2, 6, 8, 0.82));
+}
+
+/* 上下阴影带 */
+.cutin-shade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(var(--band-top) + 1px);
+  background: #050605;
+  animation: shade-in-top 3000ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cutin-shade.top {
+  top: 0;
+  background: linear-gradient(180deg, rgba(5, 6, 5, 0.55), #050605 70%);
+}
+.cutin-shade.bottom {
+  bottom: 0;
+  height: calc(100% - var(--band-top) - var(--band-h) + 1px);
+  background: linear-gradient(0deg, rgba(5, 6, 5, 0.55), #050605 70%);
+  animation-name: shade-in-bottom;
+}
+@keyframes shade-in-top {
+  0% { transform: translateY(-100%); }
+  13%, 100% { transform: none; }
+}
+@keyframes shade-in-bottom {
+  0% { transform: translateY(100%); }
+  13%, 100% { transform: none; }
+}
+
+/* 中央横幅 */
+.cutin-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--band-top);
+  height: var(--band-h);
+  background:
+    repeating-linear-gradient(115deg, rgba(232, 220, 197, 0.035) 0 2px, transparent 2px 9px),
+    radial-gradient(ellipse 60% 120% at 38% 50%, rgba(181, 152, 96, 0.22), transparent 70%),
+    linear-gradient(180deg, var(--band-color-2), var(--band-color) 30%, var(--band-color) 70%, var(--band-color-2));
+  box-shadow: 0 0 40px rgba(0, 0, 0, 0.7);
+  transform-origin: 50% 50%;
+  animation: band-in 3000ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.cutin-huidi .cutin-band {
+  --band-color: #13312f;
+  --band-color-2: #0a1c1c;
+}
+@keyframes band-in {
+  0% { transform: scaleY(0); }
+  12%, 100% { transform: scaleY(1); }
+}
+.cutin-band-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 6px;
+  border-top: 2px solid #b59860;
+  border-bottom: 1px solid rgba(181, 152, 96, 0.55);
+  animation: band-line 3000ms ease-out both;
+}
+.cutin-band-line.top { top: 7px; transform-origin: 0 50%; }
+.cutin-band-line.bottom { bottom: 7px; transform-origin: 100% 50%; }
+@keyframes band-line {
+  0%, 6% { transform: scaleX(0); }
+  22%, 100% { transform: scaleX(1); }
+}
+/* Art Deco 扇形纹，只在横幅右端 */
+.cutin-band-deco {
+  position: absolute;
+  right: -4%;
+  top: 50%;
+  width: 46vh;
+  height: 46vh;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(181, 152, 96, 0.13) 0 4deg, transparent 4deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 28%, #000 29%, #000 70%, transparent 71%);
+  mask: radial-gradient(circle, transparent 28%, #000 29%, #000 70%, transparent 71%);
+  opacity: 0.8;
+}
+
+/* 倾斜立绘卡 */
+.cutin-card {
+  position: absolute;
+  left: 22%;
+  top: 50%;
+  width: min(23vw, 46vh);
+  aspect-ratio: 3 / 4;
+  padding: 7px;
+  background: linear-gradient(150deg, #cdb37a, #8e7442 45%, #b59860 70%, #6f5a33);
+  box-shadow:
+    0 0 0 1px #2a1d14,
+    0 24px 50px rgba(0, 0, 0, 0.75);
+  transform: translate(-50%, -50%) rotate(-19deg);
+  animation: card-in 3000ms cubic-bezier(0.18, 0.9, 0.25, 1.08) both;
+}
+@keyframes card-in {
+  0%, 4% { transform: translate(-150%, -46%) rotate(-34deg); opacity: 0; }
+  20% { transform: translate(-50%, -50%) rotate(-17deg); opacity: 1; }
+  24% { transform: translate(-50%, -50%) rotate(-19.5deg); }
+  84% { transform: translate(-48%, -50%) rotate(-19deg); opacity: 1; }
+  100% { transform: translate(-40%, -50%) rotate(-19deg); opacity: 0; }
+}
+.cutin-card-art {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #1a1410;
+  box-shadow: inset 0 0 0 1px rgba(20, 12, 8, 0.8);
+}
+.cutin-card-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cutin-card-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 62%, rgba(10, 7, 5, 0.75));
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.45);
+}
+.cutin-card-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 2px solid #e8dcc5;
+  opacity: 0.75;
+}
+.cutin-card-corner.tl { left: 13px; top: 13px; border-right: 0; border-bottom: 0; }
+.cutin-card-corner.br { right: 13px; bottom: 13px; border-left: 0; border-top: 0; }
+.cutin-card-name {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: grid;
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 900;
+  font-size: clamp(20px, 2.6vh, 30px);
+  letter-spacing: 0.3em;
+  color: #e8dcc5;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+  white-space: nowrap;
+}
+.cutin-card-name > span { grid-area: 1 / 1; padding-left: 0.3em; }
+
+/* 技能名 */
+.cutin-title {
+  position: absolute;
+  left: 39%;
+  top: calc(var(--band-top) + var(--band-h) / 2);
+  transform: translateY(-52%);
+  display: grid;
+  justify-items: start;
+  gap: 0.6vh;
+}
+.cutin-tag {
+  font-family: 'Noto Sans SC', sans-serif;
+  font-weight: 700;
+  font-size: clamp(14px, 1.9vh, 20px);
+  letter-spacing: 0.4em;
+  padding: 3px 10px 3px 14px;
+  color: #e8dcc5;
+  background: #963d36;
+  box-shadow: 0 0 0 1px #b59860, 0 3px 8px rgba(0, 0, 0, 0.5);
+  animation: tag-in 3000ms ease-out both;
+}
+@keyframes tag-in {
+  0%, 14% { opacity: 0; transform: translateX(-16px); }
+  24%, 100% { opacity: 1; transform: none; }
+}
+.cutin-name {
+  display: flex;
+  font-family: 'Noto Serif SC', serif;
+  font-weight: 900;
+  font-size: clamp(88px, 17vh, 200px);
+  line-height: 1.05;
+  letter-spacing: 0.08em;
+  color: #e8dcc5;
+  text-shadow:
+    0 2px 0 #8e7442,
+    0 4px 0 #34231c,
+    0 14px 28px rgba(0, 0, 0, 0.75);
+}
+.cutin-name span {
+  display: inline-block;
+  animation: char-in 3000ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+  animation-delay: calc(var(--i) * 70ms);
+}
+@keyframes char-in {
+  0%, 10% { opacity: 0; transform: translateX(60px) scale(1.5); filter: blur(4px); }
+  22% { opacity: 1; transform: none; filter: none; }
+  100% { opacity: 1; transform: translateX(-10px); }
+}
+.cutin-sub {
+  font-family: 'Noto Sans SC', sans-serif;
+  font-weight: 500;
+  font-size: clamp(15px, 2.1vh, 22px);
+  letter-spacing: 0.18em;
+  color: #e8dcc5;
+  padding-top: 0.6vh;
+  border-top: 1px solid rgba(181, 152, 96, 0.7);
+  animation: tag-in 3000ms ease-out both;
+  animation-delay: 120ms;
+}
+
+/* 实际 LibTV 透明素材；位置与遮罩、冲击共用同一前沿。 */
+.skill-cutin { --sweep-front: -25vw; --water-cover: 0%; --exit-push:0px; }
+.cutin-card { z-index: 12; }
+.cutin-title { z-index: 13; }
+.cutin-fenggong .art-after,
+.cutin-fenggong .name-before,
+.cutin-fenggong .name-after { animation: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.cutin-fenggong .art-after,
+.cutin-fenggong .name-after { -webkit-mask-image: linear-gradient(transparent,transparent); mask-image: linear-gradient(transparent,transparent); }
+.cutin-fx-actor { position:absolute; z-index:30; inset:0 auto 0 0; width:125vw; height:100vh; pointer-events:none; transform:translateX(calc(var(--sweep-front) - 93.75vw)); }
+.cutin-fx-actor > img,.cutin-fx-actor > video { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+.cutin-fx-actor.fx-petals { width:100vw; transform:translateX(calc(var(--sweep-front) - 90vw + var(--exit-push))); }
+.cutin-fx-actor.fx-wave { -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 87%,transparent); mask-image:linear-gradient(90deg,transparent,#000 8%,#000 87%,transparent); animation:wave-media-fade 3000ms linear both; }
+@keyframes wave-media-fade { 0%,67% { opacity:1; } 80%,100% { opacity:0; } }
+.cutin-water-wake { position:absolute; z-index:20; inset:0; -webkit-mask-image:linear-gradient(90deg,#000 calc(var(--water-cover) - 10%),transparent calc(var(--water-cover) + 8%)); mask-image:linear-gradient(90deg,#000 calc(var(--water-cover) - 10%),transparent calc(var(--water-cover) + 8%)); background:linear-gradient(180deg,#071c2090,#06171cc9); }
+.cutin-huidi .cutin-card { animation:card-in 3000ms cubic-bezier(.18,.9,.25,1.08) both; }
+.app.reduced .skill-cutin { display:none; }
+@media (max-width:1100px) { .cutin-card { left:23%; width:min(27vw,45vh); } .cutin-title { left:43%; } .cutin-name { font-size:clamp(64px,15vh,160px); } .cutin-sub { letter-spacing:.06em; font-size:clamp(13px,1.9vh,20px); } }
+
+.cutin-scene-art {position:absolute;inset:0 0 0 26%;background-size:cover;background-position:50% 43%;opacity:.46;
+  mask-image:linear-gradient(90deg,transparent,#0009 25%,#000 69%);filter:saturate(.82);}
+.cutin-xiongbo .cutin-band {--band-color:#27272b;--band-color-2:#091018;}
+.cutin-xiongbo .cutin-title {z-index:3;}
+.cutin-ink-bloom {position:absolute;top:var(--band-top);height:var(--band-h);left:28%;right:0;overflow:hidden;pointer-events:none;}
+.cutin-ink-bloom i {position:absolute;top:var(--top);left:var(--left);width:var(--size);height:var(--size);border-radius:42% 58% 51% 49%/56% 39% 61% 44%;
+  background:radial-gradient(ellipse at 32% 25%,#bdc4b056 0 1%,#74878050 3%,#17252bcc 12%,#050913ed 65%,#15222bb8);
+  box-shadow:inset 0 0 7px #929f8033;animation: ink-develop 2200ms calc(150ms + var(--i)*38ms) cubic-bezier(.2,.45,.3,1) both;}
+@keyframes ink-develop {0%{transform:translateY(6vh) scale(.08);opacity:0;}25%{opacity:.95;}67%{transform:translateY(-2vh) scale(1.12);opacity:1;}100%{transform:translateY(-4vh) scale(1.37);opacity:0;}}
+.cutin-chaocuo-success .cutin-band {--band-color:#604032;--band-color-2:#30231c;}
+.cutin-chaocuo-fail .cutin-band {--band-color:#3b4140;--band-color-2:#20282a;}
+.cutin-verdict {position:absolute;right:12%;top:40%;padding:8px;border:4px double #cf7661;color:#df8871;border-radius:4px;font:900 clamp(32px,6vw,96px)/1.1 var(--serif);text-shadow:1px 0 #4e2723;opacity:0;animation: mission-stamp 3000ms ease-out both;}
+.cutin-chaocuo-fail .cutin-verdict {color:#c6bba3;border-color:#b6ab94;}
+.cutin-chaocuo-fail .cutin-verdict::after {content:'';position:absolute;left:-8%;top:50%;width:116%;height:4px;background:#b36855;transform:rotate(-16deg);box-shadow:0 2px #653b32;}
+@keyframes mission-stamp {0%,32%{opacity:0;transform:rotate(-13deg) scale(1.8);}40%{opacity:1;transform:rotate(-7deg) scale(.93);}45%,82%{opacity:.9;transform:rotate(-7deg) scale(1);}100%{opacity:0;transform:rotate(-7deg) scale(1);}}

@@ -1,0 +1,458 @@
+/* ============================================================
+   选角：三名候选人 + 选中后出现的档案
+   ============================================================ */
+.pick-screen.v2 {
+  position: fixed;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  background: #070606;
+}
+.pick-keyart {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(8, 7, 6, 0.72), transparent 18%),
+    linear-gradient(90deg, #080706 0%, rgba(8, 7, 6, 0.9) 30%, rgba(8, 7, 6, 0.32) 66%, rgba(8, 7, 6, 0.62) 100%),
+    linear-gradient(0deg, rgba(8, 7, 6, 0.92) 0%, transparent 38%),
+    url('/assets/ui/pick-cover-v2.jpg') 72% 48% / cover no-repeat,
+    radial-gradient(ellipse at 70% 45%, #251812 0%, #070606 70%);
+  filter: saturate(0.82) contrast(1.03);
+  pointer-events: none;
+}
+.pick-screen.v2 .pick-panel {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pick-screen.v2 .pick-topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 4vw 18px;
+  border-bottom: 1px solid rgba(239, 230, 210, 0.1);
+}
+.pick-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(239, 230, 210, 0.45);
+  font: 11px var(--sans);
+  letter-spacing: 0.16em;
+  cursor: pointer;
+}
+.pick-back:hover { color: var(--ivory); }
+.pick-screen.v2 .pick-head { display: block; text-align: center; }
+.pick-screen.v2 .pick-mode { display: block; color: var(--brass); font: 10px var(--sans); letter-spacing: 0.32em; }
+.pick-screen.v2 .pick-head h2 {
+  margin: 7px 0 0;
+  color: var(--ivory);
+  font: 600 26px/1.3 var(--serif);
+  letter-spacing: 0.24em;
+}
+.pick-screen.v2 .pick-step {
+  justify-self: end;
+  color: rgba(239, 230, 210, 0.3);
+  font: 10px var(--sans);
+  letter-spacing: 0.2em;
+}
+
+.pick-screen.v2 .pick-info {
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  padding: 16px 4vw;
+  border-bottom: 1px solid rgba(239, 230, 210, 0.08);
+}
+.pick-screen.v2 .pick-role,
+.pick-screen.v2 .pick-commander {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.pick-screen.v2 .pick-role .role-seal.big .role-seal-medal { --medal: 52px; }
+.pick-screen.v2 .pick-role .role-seal-name { font-size: 20px; }
+.pick-screen.v2 .pick-role-summary { display: flex; flex-direction: column; gap: 2px; }
+.pick-screen.v2 .pick-label { color: rgba(239, 230, 210, 0.36); font: 10px var(--sans); letter-spacing: 0.16em; }
+.pick-screen.v2 .pick-classic { color: rgba(239, 230, 210, 0.3); font: 10px var(--sans); letter-spacing: 0; }
+.pick-role-name { color: var(--ivory); font: 600 22px var(--serif); letter-spacing: 0.18em; }
+.pick-screen.v2 .pick-role p { margin: 1px 0 0; color: rgba(239, 230, 210, 0.46); font: 12px/1.7 var(--sans); }
+.pick-screen.v2 .pick-commander {
+  margin-left: auto;
+  padding-left: 32px;
+  border-left: 1px solid rgba(239, 230, 210, 0.1);
+}
+.pick-screen.v2 .pick-commander-portrait { width: 44px; }
+.pick-screen.v2 .pick-commander .pick-portrait-image { object-position: 50% 16%; }
+.pick-screen.v2 .pick-commander strong { margin: 3px 0 4px; color: var(--ivory); font: 600 19px var(--serif); letter-spacing: 0.12em; }
+.pick-screen.v2 .pick-health.compact .pick-health-label { display: none; }
+.pick-screen.v2 .pick-health.compact .pick-health-stamp { width: 15px; height: 15px; }
+
+.pick-screen.v2 .pick-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 368px);
+  gap: 44px;
+  min-height: 0;
+  padding: 30px 4vw 20px;
+}
+.cand-field { display: flex; flex-direction: column; gap: 16px; min-height: 0; min-width: 0; }
+.cand-label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(239, 230, 210, 0.1);
+  color: rgba(239, 230, 210, 0.34);
+  font: 10px var(--sans);
+  letter-spacing: 0.24em;
+}
+.cand-label i { font-style: normal; color: rgba(239, 230, 210, 0.2); letter-spacing: 0.1em; }
+.cand-label i::before { content: '· '; }
+.pick-screen.v2 .cand-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(18px, 2.6vw, 38px);
+  min-height: 0;
+  padding: 0;
+  container-type: normal;
+}
+.pick-screen.v2 .cand {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 310px, calc(46vh * 0.75));
+  aspect-ratio: 3 / 4;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(239, 230, 210, 0.16);
+  border-radius: 0;
+  background: #100c09;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  transition: border-color 200ms, transform 240ms var(--ease), box-shadow 240ms;
+}
+.pick-screen.v2 .cand > .pick-portrait-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(0.9) brightness(0.9);
+  transition: transform 500ms var(--ease), filter 300ms;
+}
+.pick-screen.v2 .cand:hover { transform: translateY(-4px); border-color: rgba(239, 230, 210, 0.38); }
+.pick-screen.v2 .cand:hover > .pick-portrait-image { transform: scale(1.025); filter: saturate(1) brightness(0.96); }
+.pick-screen.v2 .cand.selected {
+  outline: 1px solid var(--brass);
+  outline-offset: 8px;
+  border-color: var(--brass);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+}
+.pick-screen.v2 .cand.selected > .pick-portrait-image { filter: saturate(1.02) brightness(1); }
+.pick-screen.v2 .cand-plate {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 9px;
+  padding: 74px 16px 22px;
+  background: linear-gradient(transparent, rgba(8, 6, 5, 0.72) 34%, rgba(8, 6, 5, 0.97) 78%);
+}
+.pick-screen.v2 .cand-name { color: var(--ivory); font: 600 31px/1.3 var(--serif); letter-spacing: 0.16em; }
+.pick-screen.v2 .cand-skills { display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; }
+.pick-screen.v2 .cand-skills b {
+  padding: 2px 7px;
+  border: 1px solid rgba(239, 230, 210, 0.16);
+  background: transparent;
+  color: rgba(239, 230, 210, 0.66);
+  font: 500 10px var(--sans);
+  letter-spacing: 0.04em;
+}
+.pick-screen.v2 .cand-skills b em { margin-left: 5px; color: rgba(239, 230, 210, 0.3); font: 9px var(--sans); }
+.pick-screen.v2 .cand-selected-mark {
+  top: 14px;
+  left: 14px;
+  padding: 4px 8px;
+  background: var(--v2-red);
+  color: #f7ebd7;
+  font: 10px var(--sans);
+  letter-spacing: 0.14em;
+}
+
+.pick-screen.v2 .cand-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid rgba(239, 230, 210, 0.14);
+  background: rgba(10, 8, 7, 0.72);
+  backdrop-filter: blur(16px);
+}
+.pick-screen.v2 .cand-detail-head { padding: 24px 26px 18px; border-bottom: 1px solid rgba(239, 230, 210, 0.1); }
+.pick-screen.v2 .cand-detail-head h3 { margin: 8px 0 0; color: var(--ivory); font: 600 27px var(--serif); letter-spacing: 0.14em; }
+.pick-screen.v2 .cand-detail-head h3 small { margin-left: 12px; color: rgba(239, 230, 210, 0.34); font: 10px var(--sans); letter-spacing: 0.1em; }
+.pick-screen.v2 .cand-detail-shell::before { background: linear-gradient(rgba(10, 8, 7, 0.98), rgba(10, 8, 7, 0)); }
+.pick-screen.v2 .cand-detail-shell::after { background: linear-gradient(rgba(10, 8, 7, 0), rgba(10, 8, 7, 0.98)); }
+.pick-screen.v2 .cand-detail-scroll { padding: 24px 26px 30px; scrollbar-color: rgba(239, 230, 210, 0.22) transparent; }
+.pick-screen.v2 .cand-detail ul { gap: 26px; }
+.pick-screen.v2 .cand-detail li h4 { margin-bottom: 8px; color: var(--ivory); font: 600 17px var(--serif); letter-spacing: 0.1em; }
+.pick-screen.v2 .cand-detail li em {
+  margin-left: 9px;
+  padding: 1px 5px;
+  border: 1px solid rgba(239, 230, 210, 0.14);
+  color: rgba(239, 230, 210, 0.34);
+  font: 9px var(--sans);
+}
+.pick-screen.v2 .cand-detail li p,
+.pick-screen.v2 .cand-detail-blank { color: rgba(239, 230, 210, 0.56); font: 13px/2 var(--sans); }
+.pick-screen.v2 .cand-derived { border-top-color: rgba(239, 230, 210, 0.1); }
+.pick-screen.v2 .cand-derived summary { color: rgba(239, 230, 210, 0.4); font: 12px var(--serif); }
+.pick-screen.v2 .cand-derived summary span { color: rgba(239, 230, 210, 0.28); }
+.pick-screen.v2 .cand-derived li { border-left-color: rgba(176, 141, 87, 0.5); }
+/* 未选人时不摆一个大空盒；提示放在候选标题旁，右栏留给画面 */
+.pick-screen.v2 .cand-detail.is-empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  border: 0;
+  white-space: nowrap;
+}
+.pick-screen.v2 .cand-detail.is-empty .cand-detail-head { display: none; }
+.pick-screen.v2 .cand-detail.is-empty .cand-detail-shell { flex: none; }
+.pick-screen.v2 .cand-detail-empty { min-height: 150px; gap: 12px; padding: 30px 10px; }
+.pick-screen.v2 .cand-detail.is-empty .cand-detail-empty small { display: none; }
+.pick-screen.v2 .cand-detail-empty > span { color: rgba(239, 230, 210, 0.2); font: 20px var(--serif); letter-spacing: 0.3em; }
+.pick-screen.v2 .cand-detail-empty p { max-width: 14em; color: rgba(239, 230, 210, 0.5); font: 13px/1.9 var(--sans); }
+.pick-screen.v2 .cand-detail-empty small { color: rgba(239, 230, 210, 0.24); font: 10px/1.8 var(--sans); }
+
+.pick-screen.v2 .pick-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 4vw 22px;
+  border-top: 1px solid rgba(239, 230, 210, 0.1);
+  background: linear-gradient(0deg, rgba(8, 6, 5, 0.7), transparent);
+}
+.pick-screen.v2 .pick-selection { gap: 14px; }
+.pick-screen.v2 .pick-selection > span { color: rgba(239, 230, 210, 0.3); font: 10px var(--sans); letter-spacing: 0.16em; }
+.pick-screen.v2 .pick-selection strong { color: var(--ivory); font: 600 19px var(--serif); letter-spacing: 0.14em; }
+.pick-screen.v2 .pick-selection small { color: rgba(239, 230, 210, 0.26); font: 10px var(--sans); }
+.pick-screen.v2 .pick-actions { gap: 14px; }
+.pick-screen.v2 .pick-actions .btn {
+  min-height: 48px;
+  padding: 0 24px;
+  border: 1px solid rgba(239, 230, 210, 0.22);
+  border-radius: 0;
+  background: transparent;
+  color: rgba(239, 230, 210, 0.6);
+  font: 12px var(--sans);
+  letter-spacing: 0.14em;
+}
+.pick-screen.v2 .pick-actions .btn::before { display: none; }
+.pick-screen.v2 .pick-actions .btn-primary {
+  min-width: 150px;
+  border-color: var(--ivory);
+  background: var(--ivory);
+  color: #17110c;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+.pick-screen.v2 .pick-actions .btn-primary:disabled { border-color: rgba(239, 230, 210, 0.12); background: rgba(239, 230, 210, 0.08); color: rgba(239, 230, 210, 0.22); }
+.pick-screen.v2 button:focus-visible { outline: 1px solid var(--ivory); outline-offset: 4px; }
+
+@media (max-width: 1250px) {
+  .pick-screen.v2 .pick-workspace { grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; }
+  .pick-screen.v2 .cand { width: min(100%, 280px); }
+  .pick-screen.v2 .pick-head h2 { font-size: 23px; }
+}
+@media (max-width: 1050px) {
+  .pick-screen.v2 { overflow: auto; }
+  .pick-screen.v2 .pick-panel { height: auto; min-height: 100vh; grid-template-rows: auto auto auto auto; }
+  .pick-screen.v2 .pick-workspace { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-top: 22px; }
+  .pick-screen.v2 .cand-row { gap: 24px; }
+  .pick-screen.v2 .cand-detail { max-height: 300px; }
+  .pick-screen.v2 .cand-detail-empty { min-height: 120px; }
+}
+/* ============================================================
+   图鉴与联机：沿用同一套黑漆 / 象牙 / 旧金，不再单独发明绿色
+   ============================================================ */
+.codex-screen { background: #0b0806; }
+.codex-screen::before { background: #171310 url('/assets/ui/codex/study-backdrop-v1.webp') center / cover no-repeat; }
+.codex-screen::after {
+  background:
+    linear-gradient(180deg, rgba(5, 4, 3, 0.5), rgba(5, 4, 3, 0.05) 26%, rgba(5, 4, 3, 0.42)),
+    linear-gradient(90deg, rgba(5, 4, 3, 0.2), transparent 48%, rgba(5, 4, 3, 0.16));
+}
+.codex-collection {
+  background: linear-gradient(rgba(12, 9, 7, 0.78), rgba(12, 9, 7, 0.86)), #17110d url('/assets/ui/codex/leather-grain-v1.webp') left top / 384px 384px repeat;
+  border-color: rgba(239, 230, 210, 0.14);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+.codex-dossier {
+  background: #1a1210 url('/assets/ui/codex/leather-grain-v1.webp') left top / 384px 384px repeat;
+  border-color: rgba(239, 230, 210, 0.2);
+}
+.codex-screen .btn {
+  border: 1px solid rgba(239, 230, 210, 0.18);
+  border-radius: 0;
+  background: rgba(18, 13, 10, 0.7);
+  color: rgba(239, 230, 210, 0.66);
+}
+.codex-screen .btn:hover { background: rgba(40, 28, 21, 0.9); color: var(--ivory); }
+.codex-collection-head small { color: rgba(239, 230, 210, 0.36); }
+.codex-filters button { color: rgba(239, 230, 210, 0.46); }
+.codex-filters button[aria-pressed='true'] { color: var(--ivory); border-color: rgba(176, 141, 87, 0.6); background: rgba(176, 141, 87, 0.14); }
+.codex-collection-foot { color: rgba(176, 141, 87, 0.75); }
+
+/* 八人实验局选将：沿用新选角的黑漆与旧金，而不是另起一套绿 */
+.eight-pick.screen {
+  background:
+    linear-gradient(90deg, rgba(8, 7, 6, 0.92), rgba(8, 7, 6, 0.48) 62%, rgba(8, 7, 6, 0.78)),
+    url('/assets/ui/pick-cover-v2.jpg') 68% 46% / cover no-repeat,
+    #080706;
+}
+.eight-pick .pick-panel {
+  background: rgba(10, 8, 7, 0.82);
+  border: 1px solid rgba(239, 230, 210, 0.14);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(16px);
+}
+.eight-draft-seat { background: rgba(10, 8, 7, 0.55); border-color: rgba(239, 230, 210, 0.12); }
+.eight-draft-seat.current { border-color: rgba(176, 141, 87, 0.8); background: rgba(70, 49, 32, 0.5); }
+.eight-pick .cand { border: 1px solid rgba(239, 230, 210, 0.16); }
+.eight-pick .cand.selected { outline: 1px solid var(--brass); outline-offset: 4px; }
+.eight-pick .cand-name { letter-spacing: 0.12em; }
+.eight-pick .mode-pick-note { color: rgba(239, 230, 210, 0.66); }
+
+.online-screen {
+  background:
+    linear-gradient(180deg, rgba(8, 7, 6, 0.55), rgba(8, 7, 6, 0.68)),
+    linear-gradient(90deg, rgba(8, 7, 6, 0.86) 0%, rgba(8, 7, 6, 0.35) 60%, rgba(8, 7, 6, 0.7) 100%),
+    url('/assets/ui/pick-cover-v2.jpg') 68% 46% / cover no-repeat,
+    radial-gradient(ellipse at 65% 40%, #241711 0%, #080706 70%);
+}
+.online-panel {
+  border: 1px solid rgba(239, 230, 210, 0.14);
+  background: rgba(11, 8, 7, 0.84);
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(18px);
+}
+.online-screen .online-columns section { border: 1px solid rgba(239, 230, 210, 0.1); background: rgba(239, 230, 210, 0.025); }
+.online-screen input,
+.online-screen select {
+  border: 1px solid rgba(239, 230, 210, 0.18);
+  border-radius: 0;
+  background: rgba(0, 0, 0, 0.38);
+  color: var(--ivory);
+}
+.online-screen input::placeholder { color: rgba(239, 230, 210, 0.26); }
+.online-screen .btn {
+  border: 1px solid rgba(239, 230, 210, 0.2);
+  border-radius: 0;
+  background: transparent;
+  color: rgba(239, 230, 210, 0.62);
+  box-shadow: none;
+}
+.online-screen .btn::before { display: none; }
+.online-screen .btn:hover:not(:disabled) { background: rgba(239, 230, 210, 0.06); color: var(--ivory); filter: none; }
+.online-screen .btn-primary { border-color: var(--ivory); background: var(--ivory); color: #17110c; }
+.online-screen .btn-primary:hover:not(:disabled) { background: #fff8e8; color: #17110c; }
+.online-screen .btn:disabled { opacity: 0.35; }
+.online-eyebrow { color: rgba(176, 141, 87, 0.85); }
+.online-intro, .online-footnote { color: rgba(239, 230, 210, 0.42); }
+.online-columns h2 { color: var(--ivory); }
+
+/* ============================================================
+   牌桌：收掉按钮相框与顶栏色块，让牌面成为唯一主角
+   ============================================================ */
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.5);
+}
+.app .tb-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(239, 230, 210, 0.14);
+  border-radius: 0;
+  background: rgba(10, 8, 7, 0.5);
+  color: rgba(239, 230, 210, 0.5);
+  box-shadow: none;
+  font: 11px var(--sans);
+  letter-spacing: 0.1em;
+}
+.app .tb-btn::before { display: none; }
+.app .tb-btn:hover { border-color: rgba(239, 230, 210, 0.4); color: var(--ivory); filter: none; }
+.app .tb-phase {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(239, 230, 210, 0.4);
+  font: 11px var(--sans);
+  letter-spacing: 0.2em;
+}
+.app .tb-phase .dot { width: 3px; height: 3px; background: rgba(176, 141, 87, 0.75); }
+.app .tb-turn { color: rgba(239, 230, 210, 0.6); font-weight: 500; }
+.app .aim .aim-glow { stroke-width: 14; opacity: 0.32; }
+.app .aim .aim-band { stroke-width: 5; opacity: 0.5; }
+.app .aim .aim-core { stroke-width: 1.4; }
+
+@media (max-width: 760px) {
+  .pick-screen.v2 .pick-topbar { grid-template-columns: auto 1fr; gap: 10px; padding: 14px 18px; }
+  .pick-screen.v2 .pick-head { text-align: left; }
+  .pick-screen.v2 .pick-head h2 { font-size: 20px; letter-spacing: 0.12em; }
+  .pick-screen.v2 .pick-step { display: none; }
+  .pick-screen.v2 .pick-info { flex-direction: column; align-items: flex-start; gap: 12px; padding: 14px 18px; }
+  .pick-screen.v2 .pick-role p { font-size: 12px; }
+  .pick-screen.v2 .pick-commander { margin-left: 0; padding-left: 0; border-left: 0; }
+  .pick-screen.v2 .pick-workspace { padding: 18px 18px 14px; }
+  .pick-screen.v2 .cand-row {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+    gap: 18px;
+    padding: 4px 8px 18px;
+    scrollbar-width: none;
+  }
+  .pick-screen.v2 .cand { flex: 0 0 230px; width: 230px; }
+  .pick-screen.v2 .cand-name { font-size: 25px; }
+  .pick-screen.v2 .cand-plate { padding: 54px 12px 16px; }
+  .pick-screen.v2 .cand-detail { max-height: 260px; }
+  .pick-screen.v2 .pick-footer { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px 18px 20px; }
+  .pick-screen.v2 .pick-actions { justify-content: space-between; }
+  .pick-screen.v2 .pick-actions .btn { flex: 1; }
+  .pick-screen.v2 .pick-actions .btn-primary { flex: 1.4; }
+}

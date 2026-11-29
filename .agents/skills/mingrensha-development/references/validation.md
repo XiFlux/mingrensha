@@ -19,16 +19,18 @@ npm run build
 
 | 任务 | 可选的对应检查 |
 | --- | --- |
-| 基础规则 | `npm run check:rules` |
-| 模式 | `npm run check:modes` |
-| 技能 | `check:skills`、`check:song`、`check:wangjw`、`check:shinji`、`check:luxun`、`check:wangyq`、`check:lanping`，以 `npm run 名称` 执行 |
+| 正式牌桌规则、技能、UI 查询与可见范围 | `npm run check:salon`。单项示例为 `node scripts/run-local-check.mjs scripts/salon/state-query-check.ts` 或同目录的 `caiyp-check.ts` |
+| 正式模式长局和 AI 模拟 | 依范围选 `scripts/salon/modes-check.ts` 等长测入口，使用同一 Wasm 检查脚本单独运行。排除清单见 `scripts/check-salon.mjs` |
+| 历史本地基础规则 | `npm run check:rules` |
+| 历史本地模式 | `npm run check:modes` |
+| 历史本地技能 | `check:skills`、`check:song`、`check:wangjw`、`check:shinji`、`check:luxun`、`check:wangyq`、`check:lanping`，以 `npm run 名称` 执行 |
 | 目标牌区 | `npm run check:card-zones` |
 | 角色包 | 先 `npm run content:build`，再 `npm run content:check`、`npm run check:character-content` |
 | 桥接状态和演出 | `npm run check:local-effects`，必要时运行 `node scripts/local-engine-browser-check.mjs` |
 
 `scripts/run-local-check.mjs` 实际加载生成的 Wasm 再运行 TypeScript 断言，不是备用 TS 引擎。检查前必须保证本地 Wasm 是本次代码构建所得。
 
-Go 本地引擎改动可在 `backend/` 中执行 `go test ./internal/localgame`；改变与旧引擎一致性时关注 `TestTypeScriptParity`、`TestTypeScriptLongChains`。后端改动在 `backend/` 运行 `go test ./...` 和 `go vet ./...`，并增加能覆盖本次行为的测试。
+Go 正式规则和邀请桌可在 `backend/` 中执行 `go test ./internal/localgame/current ./internal/salonroom`。历史本地规则执行 `go test ./internal/localgame`，改变与旧引擎一致性时关注 `TestTypeScriptParity`、`TestTypeScriptLongChains`。后端改动在 `backend/` 运行 `go test ./...` 和 `go vet ./...`，并增加能覆盖本次行为的测试。
 
 ## 浏览器和联机
 
@@ -36,7 +38,9 @@ Go 本地引擎改动可在 `backend/` 中执行 `go test ./internal/localgame`�
 
 - `npm run check:local-effects` 验证旧受伤、光束、日志不随选择重播，并验证新伤害仍正常出现。
 - `npm run check:card-zone-ui`、`npm run check:modes-ui` 等用于各自界面需求，执行前读取脚本确认环境。
-- `npm run check:online` 需要独立测试 API、数据库及 `ONLINE_UI_URL`，会注册五位玩家并操作真实房间，要求回环站点。
+- 五人正式账号房从 `?view=online` 创建，覆盖五名玩家准备、确认选角、处理私密决策、断线刷新与历史角色包选项。配置专用数据库后，`go test ./internal/online -run TestSalonRoomRestartDuringMulligan` 验证刷牌决策跨服务重启和重复命令回执。
+- 邀请桌从 `?mode=online` 进入。用两个独立浏览器会话测试邀请链接、准备和选角，进入牌桌后核对各自手牌与可操作席位。Go 的 `TestGuestDraftAndPrivateRedraw` 也是该路径的回归用例。
+- `npm run check:online` 需要独立测试 API、数据库及 `ONLINE_UI_URL`，会注册五位玩家，对旧首页和账号房控件也有断言。运行前核对其选择器与目标入口，报告实际覆盖的页面和规则。
 - `npm run check:online-skills` 需要独立五人检查产生的 `ONLINE_SKILLS_PROFILE`；其中含测试账号资料，不能提交或展示凭据。
 - 后台浏览器检查的参数见 `backend/README.md` 和对应脚本，不猜测默认管理员或读取生产凭据。
 
@@ -45,6 +49,8 @@ Go 本地引擎改动可在 `backend/` 中执行 `go test ./internal/localgame`�
 ## 数据库与部署
 
 集成测试显式设置专用 `TEST_DATABASE_URL`，由测试创建隔离 schema。缺少配置的 SKIP 仅表示未执行，不能当作数据库通过。备份恢复测试还可能需要 `PG_DUMP_BIN`、`PG_RESTORE_BIN`，按测试前置条件配置。
+
+Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.ps1`。解压后检查离线启动和本机开桌两条路径。Linux 部署包从已提交的干净工作区执行 `npm run build:release`，记录生成的版本和校验和。
 
 结构和部署变更应记录旧数据升级、健康检查、启动停止和回滚的实际环境与结果。不能用交叉编译成功替代宝塔 Linux 真机验收；不要为运行测试操作正式数据。
 

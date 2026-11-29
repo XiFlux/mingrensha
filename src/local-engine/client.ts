@@ -33,12 +33,18 @@ export function prepareLocalEngine():Promise<void>{
 }
 
 export function callLocalEngine<T>(method:string,args:unknown[]=[],catalog?:unknown,catalogKey?:number):T{
- if(failed)throw failed;
- if(!host.__mrsLocalEngineCall)throw new Error('本地引擎尚未加载。');
  const catalogJSON=catalog===undefined?'':catalogKey===undefined?JSON.stringify(catalog):String(catalogKey);
  const changed=catalogJSON!==installedCatalog;
- const result=JSON.parse(host.__mrsLocalEngineCall(JSON.stringify({protocol:1,method,args,...(changed&&catalog!==undefined?{catalog}:{})}))) as {value:T;error?:string};
- if(result.error)throw new Error(result.error);
+ const envelope=JSON.stringify({protocol:1,method,args,...(changed&&catalog!==undefined?{catalog}:{})});
+ const result=callLocalJSON<T>(envelope);
  if(changed)installedCatalog=catalogJSON;
- return result.value;
+ return result;
+}
+
+export function callLocalJSON<T>(envelope:string):T{
+ if(failed)throw failed;
+ if(!host.__mrsLocalEngineCall)throw new Error('本地引擎尚未加载。');
+ const response=JSON.parse(host.__mrsLocalEngineCall(envelope)) as {value:T;error?:string};
+ if(response.error)throw new Error(response.error);
+ return response.value;
 }

@@ -1,0 +1,101 @@
+/* 独立数值护甲；与生命、防具和角色技能保留各自位置。 */
+.seat-side .armor-points{position:relative;flex:0 0 32px;display:grid;place-items:center;width:100%;min-height:32px;border:0;background:transparent;color:#fff0cb;font:700 15px var(--sans);font-variant-numeric:tabular-nums;}
+.armor-points .armor-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 2px #0009);}.armor-points b{position:relative;z-index:1;padding-bottom:3px;text-shadow:0 1px 2px #000,0 0 3px #000;}.armor-points.empty{color:#c1beb3;}.armor-points.empty .armor-art{filter:grayscale(1) brightness(.65);opacity:.85;}
+.portrait[data-character=tokugawa_gashuin] img{object-position:50% 28%;}.portrait[data-character=tokugawa_gashuin]~.seat-name{letter-spacing:0;font-size:16px;}.seat-big .portrait[data-character=tokugawa_gashuin]~.seat-name{font-size:20px;}
+.revision-skill-scrim{position:fixed;z-index:850;inset:0;display:grid;place-items:center;padding:20px;background:#0009;}.revision-skill-panel{width:min(880px,100%);max-height:calc(100vh - 40px);overflow:auto;padding:26px 30px;background:linear-gradient(#183b30eb,#0c231cef),url('/assets/ui/codex/leather-grain-v1.webp');border:1px solid #b59860;box-shadow:0 18px 65px #000b;color:#eadfc7;scrollbar-width:thin;scrollbar-color:#b59860 #0e231a;}.revision-skill-panel h2{font:900 28px var(--serif);margin:6px 0 12px;}.revision-skill-panel p{font:14px/1.8 var(--sans);margin:5px 0;color:#d3c8b0;}.revision-kicker{font:12px var(--serif);letter-spacing:.1em;color:#d7ba83;}.revision-skill-panel footer{display:flex;justify-content:flex-end;gap:14px;border-top:1px solid #b598604a;padding-top:18px;margin-top:20px;}.revision-skill-panel button:focus-visible{outline:2px solid #fff0c9;outline-offset:4px;}
+.huang-selection-count{font:700 16px var(--serif);color:#efdbac;margin:14px 0;}.huang-materials{display:flex;gap:12px;flex-wrap:wrap;padding:6px;}.huang-material{position:relative;width:100px;aspect-ratio:63/88;padding:0;background:transparent;border:0;cursor:pointer;flex-shrink:0;}.huang-material[aria-pressed=true]{outline:3px solid #e3c281;outline-offset:3px;transform:translateY(-3px);}.huang-material .card-face{position:absolute;inset:0;}.revision-ink-card{height:100%;width:100%;background:radial-gradient(#050706 20%,#172219 54%,#cebea0 55%);border:4px solid #cec1a2;border-radius:4px;display:flex;align-items:center;justify-content:center;flex-direction:column;color:#eadcc2;gap:7px;}.revision-ink-card b{font:900 36px var(--serif);}.revision-ink-card small{font-size:10px;}.huang-declaration{margin-top:18px;padding:12px 16px;border:1px solid #b5986055;background:#081a1280;}.huang-declaration label{font-size:14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;}.huang-declaration select{min-height:44px;min-width:180px;font:14px var(--sans);background:#e8dcc5;color:#34231c;border:1px solid #b59860;padding:5px 12px;}.revision-effect-preview{margin-top:16px;padding:12px 15px;background:#263329;border-left:2px solid #b59860;}.revision-effect-preview strong{font:700 16px var(--serif);color:#ead5a6;}
+.yuxue-amount{display:flex;gap:16px;align-items:baseline;margin:18px 0;color:#cfba8b;}.yuxue-amount strong{font:900 23px var(--serif);color:#e8d4a4;}.yuxue-amount span{font-size:12px;}.yuxue-targets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}.yuxue-targets button{display:grid;grid-template-columns:48px 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;min-height:78px;padding:8px 12px;border:1px solid #b5986077;background:#0a1b14;color:#ecdfc3;cursor:pointer;}.yuxue-targets button img{grid-row:1/3;width:48px;height:60px;object-fit:cover;}.yuxue-targets button b{font:700 16px var(--serif);}.yuxue-targets button small{font:11px var(--sans);color:#bdb397;}.yuxue-targets button[aria-pressed=true]{outline:2px solid #e7c989;outline-offset:1px;background:#2d4838;}.revision-skill-panel .yuxue-consequence{margin-top:16px;color:#efd7a7;}
+.luxun-types{padding:8px 10px;background:#08181190;border:1px solid #b5986050;font:12px/1.6 var(--sans);}.luxun-types p{display:grid;grid-template-columns:40px 1fr 1fr;gap:9px;margin:0 0 5px;white-space:nowrap;color:#b9b19c;}.luxun-types p:first-child{font-size:11px;color:#bfa674;border-bottom:1px solid #b5986030;padding-bottom:4px;}.luxun-types b{font-weight:500;color:#dfd1b2;}.luxun-types .done{color:#e2bd79;}
+@media(max-height:800px){.revision-skill-panel{padding:18px 24px;}.revision-skill-panel h2{font-size:23px;margin:5px 0 8px;}.huang-material{width:82px;}.revision-skill-panel footer{margin-top:14px;padding-top:13px;}.yuxue-targets button{min-height:70px;}.luxun-types{padding:6px;}.luxun-types p{font-size:10px;grid-template-columns:32px 1fr 1fr;gap:5px;}}
+@media(max-width:1100px){.yuxue-targets{grid-template-columns:repeat(2,minmax(0,1fr));}}
+.dock .hint{max-width:min(760px,58vw);white-space:normal;overflow-wrap:anywhere;}.hint .hint-sub{white-space:nowrap;}
+.eq-cell.is-arriving{color:transparent;text-shadow:none;}
+.song-donate-card .card-ink-hidden small{position:absolute;left:4px;right:4px;bottom:9px;white-space:nowrap;font:11px var(--sans);letter-spacing:0;text-align:center;color:#34231c;background:#e8dcc5e8;}
+.ink-type-controls{max-width:min(760px,62vw);padding:10px 16px;background:#09231eea;border:1px solid #b5986070;box-shadow:0 4px 14px #0005;}
+.btn-row:has(.ink-type-controls){flex-wrap:wrap;justify-content:center;max-width:min(760px,62vw);row-gap:9px;}.btn-row>.ink-type-controls{flex-basis:100%;width:100%;}
+.ink-type-heading{text-align:center;font:700 16px var(--serif);color:#ead5a7;}
+.ink-type-options{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:10px;}.ink-type-options .btn{min-height:44px;padding:10px 20px;font-size:14px;}
+.snowking-separate{margin-top:12px;border-top:1px solid #b5986040;padding-top:9px;}.snowking-separate summary{cursor:pointer;color:#d1c8b0;font:14px var(--serif);}.snowking-separate summary small{font:11px var(--sans);color:#a49f8c;margin-left:16px;}.snowking-separate>div{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px;}
+@media(max-height:800px){.ink-type-controls{padding:7px 12px;}.ink-type-heading{font-size:14px;}.ink-type-options{margin-top:7px;gap:7px;}.ink-type-options .btn{padding:9px 15px;}}
+
+/* 筹建：公开库存与私有扇形牌分离，查看不等于发动。 */
+.building-chip{position:absolute;bottom:60px;left:5px;z-index:6;display:flex;align-items:baseline;gap:5px;padding:4px 7px;background:#0b2924f0;border:1px solid #aa8d54;color:#ead9b4;font:600 12px var(--serif);pointer-events:none;box-shadow:0 2px 6px #0008;}.building-chip b{font:700 17px var(--sans);}.building-chip small{font:10px var(--sans);color:#bfb39b;}.building-chip.is-ready{background:#46351d;color:#ffe0a0;border-color:#d4b772;}.seat-big .building-chip{bottom:65px;}.building-empty{color:#ccbf9c;text-align:center;font:600 20px var(--serif);position:absolute;inset:25px 0 auto;margin:0;line-height:1.9;}.building-empty small{font:13px var(--sans);color:#948e78;}
+.xu-zone-toolbar{display:flex;align-items:center;justify-content:center;gap:13px;padding:7px 12px;background:#0a201be8;border:1px solid #9a855858;max-width:min(760px,64vw);}.xu-zone-toolbar .btn{min-height:44px;height:44px;min-width:100px;padding:0 16px;font-size:14px;}.xu-zone-count{display:flex;flex-direction:column;gap:4px;min-width:210px;color:#e6cf9e;}.xu-zone-count b{font:700 16px var(--serif);}.xu-zone-count small{font:12px var(--sans);color:#c5b99b;}.xu-zone-toolbar .is-on{outline:2px solid #d5b36e;outline-offset:1px;}
+.xu-skill-panel{width:min(900px,100%);}.xu-skill-panel h3{font:600 14px var(--serif);color:#cfb879;margin:14px 0 9px;}.xu-choice-cards{display:flex;flex-wrap:wrap;gap:13px;padding:5px;}.xu-choice-card{position:relative;flex-shrink:0;width:96px;aspect-ratio:63/88;border:0;padding:0;background:#e8dcc5;box-shadow:0 4px 9px #0006;border-radius:5px;cursor:pointer;}.xu-choice-card[aria-pressed=true]{outline:3px solid #e8c789;outline-offset:3px;transform:translateY(-2px);}.xu-choice-card .card-ink-hidden small{font:11px var(--sans);color:#34231c;position:absolute;bottom:9px;left:4px;right:4px;text-align:center;background:#e8dcc5e6;}.xu-ink-risk{border-left:2px solid #ba6551;padding:10px 13px;background:#4d211f66;color:#f0bfa0!important;margin-top:12px!important;}.xu-reward-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:22px;}.xu-reward-option{display:flex;flex-direction:column;gap:12px;align-items:flex-start;min-height:182px;text-align:left;background:#0b211b;border:1px solid #8c784c;color:#ecdcb5;padding:17px;cursor:pointer;}.xu-reward-option>span{display:grid;place-items:center;width:28px;height:28px;border:1px solid #b59860;color:#bfa674;font:700 16px var(--serif);}.xu-reward-option b{font:700 18px var(--serif);}.xu-reward-option small{font:12px/1.7 var(--sans);color:#c8bfa6;}.xu-reward-option[aria-pressed=true]{outline:2px solid #e2c17e;outline-offset:2px;background:#284134;}.skill-card-limit-bonus{font:12px/1.6 var(--sans);color:#d7bc82;}
+
+/* 供楼展板：金色纸纹微透，宽高随选牌内容收紧。 */
+.xu-supply-panel{position:relative;isolation:isolate;width:max-content;min-width:min(330px,calc(100vw - 40px));max-width:min(900px,calc(100vw - 40px));background:none;border:1px solid #c4a15d;color:#342719;box-shadow:0 18px 65px #0009,inset 0 0 0 3px #a6813b55;}
+.xu-supply-panel::before{content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(125deg,#ebc76a66,#b4812540),url('/assets/ui/codex/ivory-paper-v1.webp') center/640px;opacity:.91;}
+.xu-supply-panel h2{color:#483318;margin:0 0 12px;}
+.xu-supply-panel h3{color:#5b421f;}
+.xu-supply-panel p{color:#655033;}
+.xu-supply-panel footer{border-color:#85632955;margin-top:16px;padding-top:14px;}
+.xu-supply-panel .xu-choice-card[aria-pressed=true]{outline-color:#225440;box-shadow:0 4px 10px #0005;}
+.xu-supply-panel button:focus-visible{outline-color:#225440;}
+@media(max-height:800px){.xu-zone-toolbar{padding:5px 9px;gap:10px;}.xu-zone-count b{font-size:14px;}.xu-zone-count small{font-size:11px;}.xu-choice-card{width:82px;}.xu-reward-options{margin-top:15px;}.xu-reward-option{padding:13px;min-height:165px;gap:9px;}.xu-reward-option b{font-size:16px;}.building-chip{bottom:53px;}.seat-big .building-chip{bottom:62px;}}
+.hand-limit-info{display:flex;flex-direction:column;gap:4px;padding:9px 12px;margin:10px 0;border-left:2px solid #b5986077;background:#091d1770;color:#d9caaa;font:12px/1.6 var(--sans);}.hand-limit-info>b{font:600 15px var(--serif);color:#e8d3a6;}.hand-limit-info small{font:11px/1.6 var(--sans);color:#bcb399;}.hand-limit-info.is-compact{flex:1;max-width:270px;margin:0;padding:4px 9px;font-size:11px;}.hand-limit-info.is-compact>b{font-size:13px;}.xu-zone-count{max-width:300px;}.xu-zone-count small{white-space:normal;line-height:1.5;}.xu-participants{color:#d5be8b!important;}.status-chip.chip-choujian-debt{background:#493823e8;color:#e8d0a5;border-color:#987b4a;}.xu-recovery-preview{border-left:2px solid #6c9f84;padding:7px 12px;background:#193e2a66;}.skill-card .hand-limit-info{margin:8px 0;}.xu-skill-panel .hand-limit-info{margin:10px 0 7px;}
+@media(max-height:800px){.xu-skill-panel .hand-limit-info{padding:6px 10px;}.xu-skill-panel .xu-recovery-preview{font-size:12px;line-height:1.5;}.xu-zone-toolbar{max-width:min(780px,66vw);}.hand-limit-info.is-compact{max-width:250px;font-size:10px;}}
+
+/* 技能固定在本人将牌与手牌之间，操作区仅保留牌的操作。 */
+.skill-dock{position:absolute;left:calc(var(--gutter) + var(--self-w) + var(--health-w) + var(--health-gap) + 3px);bottom:var(--gutter);width:120px;max-height:none;z-index:var(--z-dock);display:flex;flex-direction:column;gap:7px;overflow:visible;}
+.skill-dock:not(:has(.skill-action,.skill-fallback,.skill-dock-passive span)),.skill-dock.is-dead{display:none;}
+.skill-dock-actions,.skill-dock-fallbacks{display:flex;flex-direction:column;gap:7px;}
+.skill-dock-actions:empty,.skill-dock-fallbacks:not(:has(.skill-fallback)){display:none;}
+.skill-dock .btn{margin:0;width:100%;min-width:0;min-height:44px;height:auto;padding:12px 10px;font-size:14px;line-height:1.3;letter-spacing:.06em;white-space:normal;}
+.skill-dock .btn.is-on{outline:1px solid #e2c17e;outline-offset:-3px;}
+.skill-dock .btn:focus-visible{outline-offset:-4px;}
+.skill-dock-passive{display:flex;flex-direction:column;align-items:center;gap:5px;}
+.skill-dock-passive:empty{display:none;}
+.skill-dock-passive span{width:100%;padding:5px 0;color:#e7d2a7;text-align:left;font:600 15px/1.4 var(--serif);background:none;text-shadow:0 1px 3px #000;}
+.stage:has(.skill-dock:not(.is-dead) :is(.skill-action,.skill-fallback,.skill-dock-passive span)) .dock>.hand{margin-left:160px;width:calc(100% - 160px);}
+.building-chip{align-items:center;gap:4px;padding:2px 6px 2px 3px;background:#13251ddd;}
+.building-chip img{width:30px;height:30px;object-fit:contain;filter:drop-shadow(0 1px 2px #0007);}
+.building-chip b{font:700 15px var(--sans);font-variant-numeric:tabular-nums;}
+@media(max-width:1100px){.skill-dock{width:108px;left:calc(var(--gutter) + var(--self-w) + var(--health-w) + var(--health-gap) + 3px);}.skill-dock .btn{font-size:13px;padding:12px 6px;}.stage:has(.skill-dock:not(.is-dead) :is(.skill-action,.skill-fallback,.skill-dock-passive span)) .dock>.hand{margin-left:140px;width:calc(100% - 140px);}}
+.skill-dock:has(.skill-action[data-skill="choujian"]) .skill-fallback[data-skill="choujian"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="bingjian"]) .skill-fallback[data-skill="bingjian"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="juntong"]) .skill-fallback[data-skill="juntong"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="jinfu"]) .skill-fallback[data-skill="jinfu"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="xiongbo"]) .skill-fallback[data-skill="xiongbo"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="du_bangzhu"]) .skill-fallback[data-skill="du_bangzhu"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="huang_bangzhu"]) .skill-fallback[data-skill="huang_bangzhu"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="shulu"]) .skill-fallback[data-skill="shulu"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="huomo"]) .skill-fallback[data-skill="huomo"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="bangzhu"]) .skill-fallback[data-skill="bangzhu"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="zhijian"]) .skill-fallback[data-skill="zhijian"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="chujian"]) .skill-fallback[data-skill="chujian"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="huidi"]) .skill-fallback[data-skill="huidi"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="wanzun"]) .skill-fallback[data-skill="wanzun"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="guilu"]) .skill-fallback[data-skill="guilu"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="weian"]) .skill-fallback[data-skill="weian"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="xuewang"]) .skill-fallback[data-skill="xuewang"]{display:none;}
+.skill-dock:has(.skill-action[data-skill="qibi"]) .skill-fallback[data-skill="qibi"]{display:none;}
+
+/* 体力与护甲共用完整的直角侧条，盾牌紧随体力显示。 */
+.seat .seat-side{top:0;bottom:0;gap:4px;justify-content:flex-start;align-items:center;padding:7px 0;background:linear-gradient(90deg,#0005,transparent 35%),linear-gradient(180deg,#1c2c24,#0d1712);border:1px solid #b59860b8;border-left-color:#0a0604;border-radius:0;box-shadow:0 5px 15px #0005;}
+.seat .seat-side .health-rail{position:static;flex:0 0 auto;width:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;gap:4px;}
+.seat .seat-side .health-rail .hp-count{order:0;font-size:12px;line-height:1.25;}
+.seat .seat-side .armor-points{flex:0 0 30px;width:100%;min-height:30px;}
+.seat.is-turn .seat-side{border-color:#d2b16f;}
+.seat.is-targeted .seat-side,.seat.is-aimed .seat-side{border-color:#f0b4ab;}
+.seat.is-turn .seat-side .health-rail,.seat.is-targeted .seat-side .health-rail,.seat.is-aimed .seat-side .health-rail{border:0;box-shadow:none;}
+
+/* 技能较多时两列排列，不产生任何方向的滚动条。 */
+.skill-dock{display:grid;grid-template-columns:minmax(0,1fr);}
+.skill-dock-actions,.skill-dock-fallbacks{display:contents;}
+.skill-dock .skill-action{min-width:0;}
+.skill-dock:has(.skill-fallback:nth-child(3),.skill-action:nth-child(3)){width:200px;grid-template-columns:repeat(2,minmax(0,1fr));}
+.skill-dock-passive{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;gap:5px 12px;}
+.skill-dock-passive span{width:auto;border:0;background:none;box-shadow:none;}
+.stage:has(.skill-dock:not(.is-dead) :is(.skill-fallback:nth-child(3),.skill-action:nth-child(3))) .dock>.hand{margin-left:230px;width:calc(100% - 230px);}
+.seat .seat-side .health-rail .hp-count{display:flex;flex-direction:column;align-items:center;gap:0;line-height:1.1;font-size:14px;}
+.skill-dock .btn::before{inset:0;}
+
+/* 技能入口仅保留短名称，按两字铭牌宽度收紧。 */
+.skill-dock{width:76px;}
+.skill-dock:has(.skill-fallback:nth-child(3),.skill-action:nth-child(3)){width:160px;}
+.skill-dock .btn{padding:10px 8px;}
+.skill-choice{position:relative;}
+.skill-choice-options{position:absolute;bottom:calc(100% + 8px);left:0;z-index:10;display:flex;gap:8px;padding:8px;width:max-content;max-width:240px;background:#12251bf5;border:1px solid #b59860;box-shadow:0 5px 15px #0007;}
+.skill-choice-options .btn{width:auto;min-width:60px;}
+.skill-dock:has(.skill-choice-options){z-index:90;}

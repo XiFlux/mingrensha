@@ -3,9 +3,11 @@ package game
 
 import (
 	"crypto/rand"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math/big"
+	"mingrensha/backend/internal/localgame/current"
 	"time"
 
 	"mingrensha/backend/internal/content"
@@ -80,6 +82,8 @@ type Prompt struct {
 	Deadline  int64  `json:"deadline"`
 }
 type Room struct {
+	Salon           *current.Match      `json:"salon,omitempty"`
+	SalonWindow     string              `json:"salonWindow,omitempty"`
 	ID              string              `json:"id"`
 	Code            string              `json:"code"`
 	Engine          string              `json:"engine"`
@@ -108,20 +112,21 @@ type Room struct {
 	Rules           *RulesState         `json:"rules,omitempty"`
 }
 type Command struct {
-	ID       string   `json:"commandId"`
-	Version  int64    `json:"expectedVersion"`
-	MatchID  string   `json:"matchId"`
-	Kind     string   `json:"kind"`
-	CharID   string   `json:"charId,omitempty"`
-	CardID   string   `json:"cardId,omitempty"`
-	Target   int      `json:"target,omitempty"`
-	PromptID string   `json:"promptId,omitempty"`
-	Skill    string   `json:"skill,omitempty"`
-	Choice   string   `json:"choice,omitempty"`
-	CardIDs  []string `json:"cardIds,omitempty"`
-	Targets  []int    `json:"targets,omitempty"`
-	Order    []string `json:"order,omitempty"`
-	Number   int      `json:"number,omitempty"`
+	Action   json.RawMessage `json:"action,omitempty"`
+	ID       string          `json:"commandId"`
+	Version  int64           `json:"expectedVersion"`
+	MatchID  string          `json:"matchId"`
+	Kind     string          `json:"kind"`
+	CharID   string          `json:"charId,omitempty"`
+	CardID   string          `json:"cardId,omitempty"`
+	Target   int             `json:"target,omitempty"`
+	PromptID string          `json:"promptId,omitempty"`
+	Skill    string          `json:"skill,omitempty"`
+	Choice   string          `json:"choice,omitempty"`
+	CardIDs  []string        `json:"cardIds,omitempty"`
+	Targets  []int           `json:"targets,omitempty"`
+	Order    []string        `json:"order,omitempty"`
+	Number   int             `json:"number,omitempty"`
 }
 
 // PublicMember deliberately has no internal account ID or other players' cards.
@@ -144,7 +149,19 @@ type PublicMember struct {
 	ActiveSkills   []content.Skill `json:"activeSkills"`
 	CurrentForm    *CurrentForm    `json:"currentForm,omitempty"`
 }
+type SalonClock struct {
+	ID         int64  `json:"id"`
+	Actor      int    `json:"actor"`
+	Kind       string `json:"kind"`
+	Shared     bool   `json:"shared"`
+	StartedAt  int64  `json:"startedAt"`
+	DurationMs int64  `json:"durationMs"`
+}
+
 type View struct {
+	SalonClock   *SalonClock                      `json:"salonClock,omitempty"`
+	Salon        any                              `json:"salon,omitempty"`
+	SalonActor   *int                             `json:"salonActor,omitempty"`
 	Code         string                           `json:"code"`
 	Engine       string                           `json:"engine"`
 	CatalogID    string                           `json:"catalogId"`
@@ -213,8 +230,20 @@ func (r *Room) note(s string) {
 		r.Log = r.Log[len(r.Log)-40:]
 	}
 }
-func New(id, code, catalogID string, doc content.Document, host Member, now time.Time) (*Room, error) {
+func newLobby(id, code, catalogID string, host Member, now time.Time) *Room {
 	r := &Room{ID: id, Code: code, Engine: Engine, CatalogID: catalogID, Status: "waiting", Version: 1, Members: make([]*Member, 5), Turn: -1, Log: []string{}, CardFaces: map[string]CardFace{}}
+	host.Seat = 0
+	host.OfflineAt = now.UnixMilli()
+	host.Alive = true
+	r.Preparation = "gathering"
+	r.PreparationFlow = 2
+	r.Members[0] = &host
+	r.note(host.Nickname + " 创建了房间")
+	return r
+}
+
+func New(id, code, catalogID string, doc content.Document, host Member, now time.Time) (*Room, error) {
+	r := newLobby(id, code, catalogID, host, now)
 	for _, ch := range doc.Characters {
 		if err := content.ValidateCharacter(ch); err != nil {
 			return nil, invalid(err.Error())
@@ -246,13 +275,6 @@ func New(id, code, catalogID string, doc content.Document, host Member, now time
 	if len(r.Characters) < 5 || len(r.Template) < 40 || !enabled["sha"] || !enabled["shan"] || !enabled["tao"] {
 		return nil, invalid("已发布目录缺少基础联网局需要的角色或牌堆")
 	}
-	host.Seat = 0
-	host.OfflineAt = now.UnixMilli()
-	host.Alive = true
-	r.Preparation = "gathering"
-	r.PreparationFlow = 2
-	r.Members[0] = &host
-	r.note(host.Nickname + " 创建了房间")
 	return r, nil
 }
 func (r *Room) View(user string, now time.Time) View {
@@ -275,6 +297,14 @@ func (r *Room) View(user string, now time.Time) View {
 	}
 	if self >= 0 {
 		v.Hand = append(v.Hand, r.Members[self].Hand...)
+	}
+	if r.Salon != nil && self >= 0 {
+		v.Salon = r.Salon.PlayerView(self)
+		v.SalonClock = r.salonClock()
+		owner := r.Salon.Owner()
+		if owner >= 0 {
+			v.SalonActor = &owner
+		}
 	}
 	r.projectRules(&v, self)
 	return v
@@ -360,6 +390,19 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 			return nil
 		}
 		return invalid("请先选择角色并准备")
+	}
+	if r.Engine == SalonEngine && r.Status == "playing" {
+		if c.Kind != "action" || r.Salon == nil {
+			return invalid("对局操作无效")
+		}
+		if now.UnixMilli() >= r.Deadline {
+			return invalid("操作时限已到")
+		}
+		if err := r.Salon.Act(actor, c.Action); err != nil {
+			return invalid(err.Error())
+		}
+		r.syncSalon(now)
+		return nil
 	}
 	if r.Status != "playing" || !p.Alive {
 		return invalid("当前无法操作")
@@ -482,6 +525,9 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 	return invalid("不支持的操作")
 }
 func (r *Room) start(now time.Time) error {
+	if r.Engine == SalonEngine {
+		return r.startSalon(now)
+	}
 	if IsRulesEngine(r.Engine) {
 		return r.startRules(now)
 	}
@@ -577,8 +623,7 @@ func (r *Room) MaybeStart(now time.Time) bool {
 			return false
 		}
 	}
-	_ = r.start(now)
-	return true
+	return r.start(now) == nil
 }
 func (r *Room) cardIndex(seat int, id string) int {
 	for i, c := range r.Members[seat].Hand {
@@ -832,6 +877,9 @@ func (r *Room) Tick(now time.Time) bool {
 	}
 	if r.Status != "playing" {
 		return false
+	}
+	if r.Salon != nil {
+		return r.tickSalon(now)
 	}
 	if IsRulesEngine(r.Engine) {
 		return r.tickRules(now)

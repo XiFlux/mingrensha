@@ -1,0 +1,11 @@
+import type * as API from './eightMetrics.contract';
+import { nativeRule } from '../native';
+export type { Stamp } from './eightMetrics.contract';
+export type { OpeningRow } from './eightMetrics.contract';
+export type { EightMetrics } from './eightMetrics.contract';
+export const initEightMetrics = nativeRule<typeof API.initEightMetrics>("initEightMetrics");
+export const recordEightPlayer = nativeRule<typeof API.recordEightPlayer>("recordEightPlayer");
+export const recordEightRemoved = nativeRule<typeof API.recordEightRemoved>("recordEightRemoved");
+export const recordEightUse = nativeRule<typeof API.recordEightUse>("recordEightUse");
+export const observeEight = nativeRule<typeof API.observeEight>("observeEight");
+export const responseProgress = nativeRule<typeof API.responseProgress>("responseProgress");

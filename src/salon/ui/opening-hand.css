@@ -1,0 +1,126 @@
+.stage.is-mulligan :is(.dock, .log, .tb-phase) { visibility: hidden; }
+
+.opening-hand-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: min(4vw, 32px);
+  background: radial-gradient(ellipse at center, #07141162, #070f0c9e);
+}
+.opening-hand-panel {
+  position: relative;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: min(510px, 100%);
+  max-width: min(1020px, 100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: clamp(14px, 3vh, 30px) clamp(12px, 2.9vw, 42px);
+  color: #f3e5cb;
+  background:
+    radial-gradient(ellipse at 50% 40%, #37544688, transparent 72%),
+    repeating-linear-gradient(112deg, #b2bd9906, #b2bd9906 1px, transparent 1px, transparent 4px),
+    linear-gradient(145deg, #23362c, #132920 56%, #15281f);
+  border: 1px solid #b29561;
+  box-shadow: inset 0 0 0 4px #17231c, inset 0 0 0 5px #96805a80, 0 14px 42px #050805a3;
+}
+.opening-hand-panel::before, .opening-hand-panel::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 5px;
+  background:
+    linear-gradient(90deg, #dbc28b 22px, transparent 22px) top left / 25px 2px,
+    linear-gradient(#dbc28b 22px, transparent 22px) top left / 2px 25px,
+    linear-gradient(270deg, #dbc28b 22px, transparent 22px) bottom right / 25px 2px,
+    linear-gradient(0deg, #dbc28b 22px, transparent 22px) bottom right / 2px 25px;
+  background-repeat: no-repeat;
+}
+.opening-hand-panel::after { transform: scaleX(-1); }
+.opening-hand-panel h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  outline: 0;
+  font: 600 clamp(23px, 3.7vh, 38px)/1.28 var(--serif);
+  color: #f3e1b2;
+}
+.opening-hand-panel h2::before, .opening-hand-panel h2::after {
+  content: '';
+  width: clamp(30px, 6vw, 80px);
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #b59860);
+  clip-path: polygon(0 44%, 88% 36%, 94% 0, 100% 50%, 94% 100%, 88% 64%, 0 56%);
+}
+.opening-hand-panel h2::after { transform: rotate(180deg); }
+.opening-hand-scroll {
+  overflow: auto;
+  min-width: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #8d7951 transparent;
+}
+.opening-hand-cards {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 1vw, 14px);
+  margin: 0 auto;
+  width: max-content;
+  padding: clamp(16px, 3.3vh, 32px) 6px clamp(17px, 3.7vh, 36px);
+  list-style: none;
+}
+.opening-hand-cards li {
+  position: relative;
+  width: clamp(65px, min(14vw, 21vh), 147px);
+  aspect-ratio: 63 / 88;
+}
+.opening-hand-scrim:not(.reduced) .opening-hand-cards li {
+  animation: opening-deal 230ms cubic-bezier(.2,.7,.25,1) var(--deal-delay) backwards;
+}
+@keyframes opening-deal {
+  from { opacity: 0; transform: perspective(560px) translate(7px, 7px) rotateY(-18deg); }
+  to { opacity: 1; transform: none; }
+}
+.opening-hand-actions, .opening-hand-wait {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.8vw, 22px);
+}
+.opening-hand-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  min-width: 0;
+  height: clamp(40px, 6vh, 54px);
+  padding: 0 clamp(10px, 2vw, 28px);
+  font: 700 clamp(15px, 1.6vw, 19px)/1 var(--serif);
+  letter-spacing: .04em;
+}
+.opening-hand-actions .btn:focus-visible { outline: 2px solid #ffdfa4; outline-offset: 3px; }
+.opening-hand-actions .btn[aria-disabled=true] { opacity: .58; cursor: default; }
+.opening-hand-count {
+  padding-left: 8px;
+  border-left: 1px solid #b79e6f80;
+  font: 600 .81em/1.1 var(--serif);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+}
+.opening-hand-wait { min-height: 40px; margin: 0; color: #ddca9c; font: 500 17px var(--serif); }
+.opening-hand-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .opening-hand-scrim:not(.reduced) .opening-hand-cards li { animation: none; }
+}

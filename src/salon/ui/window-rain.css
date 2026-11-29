@@ -1,0 +1,44 @@
+.window-rain {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  pointer-events: none;
+}
+.rain-artboard {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: max(100%, calc(100cqh * 1672 / 941));
+  aspect-ratio: 1672 / 941;
+  transform: translate(-50%, -50%);
+}
+.rain-table .rain-artboard { inset: 0; width: 100%; height: 100%; transform: none; }
+.rain-panes { position: absolute; top: 0; overflow: hidden; mask-size: 100% 100%; mask-repeat: no-repeat; }
+.rain-panes > i { position: absolute; background-size: 100% 100%; background-repeat: no-repeat; }
+.rain-study { z-index: -1; opacity: .75; }
+.rain-table { opacity: .82; }
+.rain-streak, .glass-runner { animation-iteration-count: infinite; }
+.rain-streak { animation-name: city-shower; animation-timing-function: linear; }
+.glass-runner { animation-name: glass-run; animation-timing-function: cubic-bezier(.46,.14,.48,.98); }
+@keyframes city-shower {
+  0% { transform: translate(0,0); opacity: 0; }
+  14%, 64% { opacity: .47; }
+  88%, 100% { transform: translate(var(--wet-dx),var(--wet-dy)); opacity: 0; }
+}
+@keyframes glass-run {
+  0%, 14% { transform: translate(0,0); opacity: 0; }
+  27% { transform: translate(0, calc(2 * var(--wet-y))); opacity: .97; }
+  39% { transform: translate(calc(.3 * var(--wet-x)), calc(5 * var(--wet-y))); opacity: .92; }
+  72% { opacity: .9; }
+  93%, 100% { transform: translate(var(--wet-dx),var(--wet-dy)); opacity: 0; }
+}
+.window-rain[data-paused] :is(.glass-runner,.rain-streak) { animation-play-state: paused; }
+.reduced .window-rain { display: none; }
+@media (prefers-reduced-motion: reduce) { .window-rain { display: none; } }
+@media (max-width: 700px) {
+  .codex-screen > .rain-study { position: fixed; }
+}
+@media (max-width: 700px) and (orientation: portrait) {
+  /* Match the hall artwork's 70% top / auto 65% framing. */
+  .rain-hall .rain-artboard { left: 70%; top: 0; width: auto; height: 65%; transform: translateX(-70%); }
+}

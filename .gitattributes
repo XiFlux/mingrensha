@@ -10,3 +10,4 @@ backend/testdata/*.json text eol=lf
 src/local-engine/*.json text eol=lf
 src/local-engine/presets.ts text eol=lf
 *.gz binary
+*.cmd text eol=crlf

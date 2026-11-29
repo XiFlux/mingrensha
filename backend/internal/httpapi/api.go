@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"mime"
+	"mingrensha/backend/internal/salonroom"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -38,6 +39,7 @@ type bucket struct {
 	until time.Time
 }
 type API struct {
+	Tables        *salonroom.Server
 	Store         *store.Store
 	Config        config.Config
 	Log           *slog.Logger
@@ -55,7 +57,7 @@ func New(s *store.Store, c config.Config, log *slog.Logger) (*API, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &API{Store: s, Config: c, Log: log, dummyHash: dummy, buckets: make(map[string]bucket), passwordSlots: make(chan struct{}, 4), uploadSlots: make(chan struct{}, 2), Rooms: online.New(s, c.MaxRooms, c.MaxConnections, log)}, nil
+	return &API{Tables: salonroom.New(), Store: s, Config: c, Log: log, dummyHash: dummy, buckets: make(map[string]bucket), passwordSlots: make(chan struct{}, 4), uploadSlots: make(chan struct{}, 2), Rooms: online.New(s, c.MaxRooms, c.MaxConnections, log)}, nil
 }
 
 func (a *API) Handler() http.Handler {
@@ -88,6 +90,9 @@ func (a *API) Handler() http.Handler {
 	a.contentRoutes(mux)
 	a.socialRoutes(mux)
 	a.roomRoutes(mux)
+	mux.Handle("/api/rooms", a.Tables)
+	mux.Handle("/api/rooms/", a.Tables)
+	mux.Handle("/api/health", a.Tables)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { problem(w, 404, "NOT_FOUND", "接口不存在") })
 	return a.requestLog(a.middleware(mux))
 }

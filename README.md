@@ -4,6 +4,30 @@
 
 使用 AI 协助开发时，从 [AGENTS.md](AGENTS.md) 与仓库内的 [项目开发 Skill](.agents/skills/mingrensha-development/SKILL.md) 开始，按任务了解架构、规则引擎、角色包和验证流程。
 
+v0.1.5.12 将新版角色规则接入 Go，更新牌桌与音频，并优化选牌、点目标与多人同时摸牌的响应。详见[本版更新说明](docs/v0.1.5.12更新说明.md)和[运行与兼容性](docs/Go合并版.md)。
+
+## 启动与验证
+
+Windows x64 试玩包解压后运行「名人杀.exe」。开发环境需要 Node.js、npm 和符合 `backend/go.mod` 的 Go 工具链。
+
+```bash
+npm ci
+npm run dev
+```
+
+主站默认在 `http://localhost:5180/`。单机使用浏览器中的 Go/Wasm。账号大厅和管理端需另行启动 Go API 与 PostgreSQL。局域网邀请桌、账号房和旧角色包的兼容范围见[运行说明](docs/Go合并版.md)。
+
+```bash
+npm run build
+npm run check:rules
+npm run check:salon
+```
+
+在 Windows 上运行 `pwsh -File scripts/build-windows.ps1` 生成试玩包。Linux amd64 宝塔包由干净提交运行 `npm run build:release` 构建。部署前请阅读[宝塔部署说明](deploy/baota/DEPLOY.md)。
+
+<details>
+<summary>v0.1.5.11 及更早版本的说明和验收记录</summary>
+
 v0.1.5.11 新增贡献与 PR 规范、GitHub PR 模板及随仓库分发的 AI 项目开发技能。详见[本次更新说明](docs/v0.1.5.11更新说明.md)。
 
 v0.1.5.10 修复本地 Go/Wasm 状态更新后，选牌或点击目标会重播旧受伤动画、指向光束及战报浮窗的问题。详见[本次更新说明](docs/v0.1.5.10更新说明.md)。
@@ -118,3 +142,5 @@ art-source/ui/       界面贴图高清原图归档，不随发布；重新压�
 - 实体化：已提供模式补充牌；行动牌印刷模板、实物试印与桌测仍需后续完成。
 - 平台：战斗界面以桌面 1280 宽以上为准；主页与新模式选角支持窄屏纵向滚动，手机战斗布局未适配。
 - 其他：电脑策略简单且读取真实身份；2v2/斗地主联网模式及竞赛积分待开发。斗地主飞扬待判定区与延时锦囊接入后启用。
+
+</details>
