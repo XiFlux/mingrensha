@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createReadStream, statSync } from 'node:fs';
+import { artPack } from '../scripts/art-pack.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const artwork = resolve(repo, 'public/assets');
@@ -21,7 +22,7 @@ const media: Plugin = { name: 'admin-artwork', configureServer(server) {
 
 export default defineConfig({
   root: resolve(repo, 'admin'), base: '/admin/', publicDir: false,
-  plugins: [react(), media],
+  plugins: [react(), media, artPack({ admin: true })],
   server: { port: 5182, host: '127.0.0.1', fs: { allow: [repo], deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.tools/**', '**/backend/**', '**/data/**', '**/run/**', '**/backups/**', '**/.aiproject/**', '**/.cache/**', '**/releases/**', '**/current/**', '**/previous/**'] }, proxy: { '/api': process.env.ADMIN_API_ORIGIN ?? 'http://127.0.0.1:8080', '/health': process.env.ADMIN_API_ORIGIN ?? 'http://127.0.0.1:8080' } },
   build: { outDir: resolve(repo, 'dist/admin'), assetsDir: 'assets', emptyOutDir: true },
 });

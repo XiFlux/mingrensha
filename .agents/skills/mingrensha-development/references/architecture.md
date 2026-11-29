@@ -6,7 +6,7 @@
 
 《名人杀 · 海上暗局》是民国上海赌场题材的浏览器卡牌游戏。主站使用 React、TypeScript、Vite，三维牌桌由 Three.js / React Three Fiber 呈现；服务端为 Go，持久化为 PostgreSQL。
 
-网页和 Windows WebView2 都从 `index.html` 加载 `src/salon/main.tsx`。它安装样式、音效和墨水遮罩，通过 `LocalEngineBoundary` 加载 Wasm 后挂载 `src/salon/App.tsx`。App 管理大厅、选角、图鉴、玩家和好友页面，并按需加载牌桌。
+网页从 `index.html` 进入 `src/salon/bootstrap.ts`。生产主站和管理端先用 `src/art/bootstrap.ts` 准备本页绑定的媒体清单，再动态导入原入口。游戏入口 `src/salon/main.tsx` 安装样式、音效和墨水遮罩，通过 `LocalEngineBoundary` 加载 Wasm 后挂载 `src/salon/App.tsx`。开发服务器和 Windows 便携包直接读取随包文件。App 管理大厅、选角、图鉴、玩家和好友页面，并按需加载牌桌。
 
 | 入口 | 可复现的地址参数 |
 | --- | --- |
@@ -38,6 +38,8 @@ src/salon/ui/GameScreen.tsx
 `ruleset="packages"` 和旧客户端省略规则字段的请求沿用角色包房。已开局账号房按既有的 `engine` 恢复。房间类型见 `contracts/room.ts`，接口字段与恢复语义见 [API 契约](../../../../contracts/README.md)。
 
 ## 内容与生成链路
+
+生产构建时，`scripts/art-pack.mjs` 将 `public/assets/` 转为 `/_art/` 内的清单和按内容寻址的 AES-GCM 对象。HTML 中的清单哈希标识本次美术版本。`public/art-worker.js` 校验对象后写入 IndexedDB，按标签页保存完整版本，拦截同源 `/assets/` 和管理端 `/admin/media/` 的 GET/HEAD。视频与音频支持 Range。新增媒体类型时同时维护 MIME 映射和浏览器验收。账号、上传文件、API、SSE 和引擎沿用各自路径。公网使用 HTTPS。
 
 ```text
 content/characters/index.json + 各角色目录

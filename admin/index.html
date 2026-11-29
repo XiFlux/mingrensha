@@ -1,2 +1,23 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>海上暗局 · 管理室</title></head><body><div id="admin-root"></div><script type="module" src="./main.tsx"></script></body></html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="theme-color" content="#0c1912"/>
+    <title>海上暗局 · 管理室</title>
+  </head>
+  <body>
+    <div id="admin-root">
+      <section id="art-setup" aria-labelledby="art-title">
+        <div class="art-panel">
+          <h1 id="art-title">海上管理室</h1>
+          <p id="art-status" role="status">正在打开管理室…</p>
+          <progress id="art-progress" aria-label="游戏资源下载进度"></progress>
+          <p id="art-detail"></p>
+          <button type="button" id="art-retry" hidden>重试</button>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="./bootstrap.ts"></script>
+  </body>
+</html>

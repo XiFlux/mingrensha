@@ -11,7 +11,17 @@
     <title>名人杀 · 海上暗局</title>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/salon/main.tsx"></script>
+    <div id="root">
+      <section id="art-setup" aria-labelledby="art-title">
+        <div class="art-panel">
+          <h1 id="art-title">海上暗局</h1>
+          <p id="art-status" role="status">正在准备牌局…</p>
+          <progress id="art-progress" aria-label="游戏资源下载进度"></progress>
+          <p id="art-detail"></p>
+          <button type="button" id="art-retry" hidden>重试</button>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="/src/salon/bootstrap.ts"></script>
   </body>
 </html>
