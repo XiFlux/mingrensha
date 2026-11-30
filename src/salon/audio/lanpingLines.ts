@@ -10,7 +10,7 @@ export const lanpingLines = {
     ['lanping/weian-2b', '你们要谨防那洋奴哲学和卖国主义路线。'],
   ],
   fenggong: [
-    ['lanping/fenggong-1', '青出于蓝，而胜于蓝。'],
+    ['lanping/fenggong-1', '青出于蓝，而青于蓝。'],
     ['lanping/fenggong-2', '生如浮萍，飘零半生。'],
   ],
   luanquan: [
