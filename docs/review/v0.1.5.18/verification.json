@@ -1,0 +1,143 @@
+{
+  "releaseVersion": "0.1.5.18",
+  "verifiedSourceCommit": "4942886ab1132bcf6b75acfa21403c267cf108e0",
+  "build": {
+    "windowsX64ZipSha256": "14885baf9aae500b10c0f455e7cfc2f70c8d8ffd5885e7b424cef71c3bc6ac4e",
+    "baotaLinuxAmd64ZipSha256": "cda4ac9910043b12b5093471d6f95c48eb1f3e6e1bd772dec3cf16436f6a4cf6",
+    "filesCheckedInsideLinuxZip": 2204,
+    "schema": 9
+  },
+  "officialPackages": {
+    "characters": 17,
+    "skills": 50,
+    "archives": 18,
+    "lanpingOggLinesDecoded": 11
+  },
+  "publicDistribution": {
+    "rawReadback": {
+      "tag": "art-6ec69cac81f0a8f6e468c852ba9d052092bc517baa62a0eac41ae564b8dff793",
+      "source": "GitHub Raw",
+      "catalog": "official-8efe45bc4ca06a55",
+      "characters": 17,
+      "verifiedArchives": 18,
+      "verifiedBytes": 5598015,
+      "rulesDigest": "964bc688b046d9994aca90f8a85614f8f8e3086f766adcfc42a45dabc7752257"
+    },
+    "browserFirstVisitRequests": 207,
+    "browserWarmVisitRequests": 0,
+    "selectedCDN": [
+      "cdn.jsdelivr.net"
+    ]
+  },
+  "oneCharacterUpdate": {
+    "character": "caiyp",
+    "previous": "2.0.0",
+    "current": "2.0.1",
+    "characters": 17,
+    "archives": 18,
+    "unchangedArchives": 17,
+    "downloadedObjects": 2,
+    "downloadedBytes": 421627,
+    "resumeObjects": 1,
+    "warmObjects": 0,
+    "oldTabPreserved": true,
+    "rulesDigestUnchanged": true
+  },
+  "guestPackageUpgrade": {
+    "testedVersions": [
+      "1.0.0",
+      "1.1.0"
+    ],
+    "snapshot": "v1 armor=1; v1.1 armor=2",
+    "programDigestsUnchanged": true,
+    "fixedProgramSha256": {
+      "webFiles": 11,
+      "web": "8292220fbec00559e508863780390e9bc4248b16c85a991120e851173e48ff66",
+      "entry": "3351f25a47ccbe4f62efbb38499d949bbd8ba7c6d272fa705458a0d3c75a042c",
+      "wasm": "fbe859749c1044239b587538e42788deaed9957d836cc619062723c0f350bfdb",
+      "server": "9570cc7afe829bcbf2fa02cc8249fa2bdeea6a4c78aff97e3ead6c4284a420c9"
+    }
+  },
+  "checks": {
+    "goPassedIncludingSubtests": 591,
+    "goFailed": 0,
+    "goSkipped": 0,
+    "salonScripts": 28,
+    "interactionLatency": {
+      "prediction-respond": {
+        "p95NextFrameMs": 12,
+        "heldConfirmationMs": 400,
+        "editPosts": 0
+      },
+      "prediction-discard": {
+        "p95NextFrameMs": 13.6,
+        "heldConfirmationMs": 400,
+        "editPosts": 0
+      }
+    },
+    "accountRooms": [
+      {
+        "mode": "landlord3",
+        "seats": 3,
+        "reconnect": true,
+        "actorOnlyReceipt": true,
+        "duplicate": true,
+        "errors": 0
+      },
+      {
+        "mode": "team4",
+        "seats": 4,
+        "reconnect": true,
+        "actorOnlyReceipt": true,
+        "duplicate": true,
+        "errors": 0
+      },
+      {
+        "mode": "identity5",
+        "seats": 5,
+        "reconnect": true,
+        "actorOnlyReceipt": true,
+        "duplicate": true,
+        "errors": 0
+      }
+    ]
+  },
+  "upgradeFromV01517": {
+    "upgradePasses": 2,
+    "oldRoom": "team4",
+    "oldRoomAndContentsRestored": true
+  },
+  "realWindows": {
+    "offlineStartup": [
+      "17 characters",
+      "Lanping normal/awakened portrait view",
+      "Lanping skill voice preview",
+      "Bundled ZIP imported and playable with 1 armor"
+    ],
+    "persistedAcrossRestart": [
+      "The installed example survives a complete close and relaunch of the actual EXE"
+    ]
+  },
+  "realLinux": {
+    "environment": {
+      "os": "Alpine Linux 3.23.4",
+      "kernel": "6.18.22-0-virt",
+      "arch": "amd64",
+      "emulator": "local QEMU 10.2.0 TCG",
+      "uid": 1000
+    },
+    "elfSha256": {
+      "bin/mingrensha": "9c115623d0ea640084ed5f71c9da201ccadc975dc3d59d6891ac8f40e8fa6a33",
+      "bin/packctl": "1c021a761817260c7387870a5ca51a07f10042d7330c2c972ac9e116ffb85c74"
+    },
+    "packctlValidatedAndSimulated": true,
+    "healthAndCatalogResponses": {
+      "/health/ready": 200,
+      "/health/live": 200,
+      "/api/v1/setup": 200,
+      "/api/v1/catalog/current": 200,
+      "/api/v1/catalog/releases/{lockedReleaseId}/manifest": 200
+    },
+    "shutdown": 0
+  }
+}
