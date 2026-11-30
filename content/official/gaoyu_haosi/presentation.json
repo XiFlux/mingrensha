@@ -1,0 +1,13 @@
+{
+  "effects": {
+    "plate": {
+      "preset": "image",
+      "asset": "assets/portraits/gaoyu_haosi.webp"
+    },
+    "mark.guard": {
+      "preset": "icon",
+      "fallback": "若境",
+      "asset": "assets/effects/ruojing.webp"
+    }
+  }
+}

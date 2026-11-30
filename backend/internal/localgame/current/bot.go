@@ -83,6 +83,18 @@ func shaFor(args ...V) V {
 		})), func() V { return field(shas, float64(0)) })
 	})
 }
+func botResponseHand(s, pid V) V {
+	if botKeepsLastHand(s, pid) {
+		return array()
+	}
+	return knownHand(s, pid)
+}
+
+func botKeepsLastHand(s, pid V) bool {
+	p := field(field(s, "players"), pid)
+	return ownsMechanic(p, "hand-health-cap") && handHealthLimit(p) == 1 && len(items(playableCards(s, pid))) == 1
+}
+
 func aiDecide(args ...V) V {
 	var vs V = argument(args, 0)
 	if truth(binary("!==", field(vs, "phase"), "play")) {
@@ -151,6 +163,9 @@ func aiDecide(args ...V) V {
 				return object(pair{"type", "AI_PLAY"}, pair{"playerId", field(me, "id")}, pair{"cardId", field(fodder, "id")}, pair{"target", field(vt, "id")}, pair{"as", vkind})
 			}
 		}
+		return object(pair{"type", "END_TURN"})
+	}
+	if botKeepsLastHand(vs, field(me, "id")) {
 		return object(pair{"type", "END_TURN"})
 	}
 	for _, tmp91 := range items(method(playableCards(vs, field(me, "id")), "filter", fn(func(args ...V) V {

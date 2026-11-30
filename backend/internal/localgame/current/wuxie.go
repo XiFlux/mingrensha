@@ -158,6 +158,9 @@ func aiWuxieChoice(args ...V) V {
 func aiWantsWuxie(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
+	if botKeepsLastHand(vs, pid) {
+		return false
+	}
 	var w V = argument(args, 2)
 	if truth(binary("===", binary("%", field(w, "chain"), float64(2)), float64(1))) {
 		return false

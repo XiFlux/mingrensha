@@ -1,0 +1,9 @@
+{
+  "mode": "landlord3",
+  "seed": 1931,
+  "steps": 160,
+  "expect": {
+    "skill": "jiaozong",
+    "minTurns": 2
+  }
+}

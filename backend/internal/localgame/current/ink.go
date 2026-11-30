@@ -52,13 +52,13 @@ func receiveCards(args ...V) V {
 		var event V = binary("+", coalesce(field(vs, "caiGainSeq"), func() V { return float64(0) }), float64(1))
 		vs = object(spread{vs}, pair{"caiGainSeq", event}, pair{"caiGains", array(spread{coalesce(field(vs, "caiGains"), func() V { return array() })}, object(pair{"source", pid}, pair{"count", count}, pair{"event", event}))})
 	}
-	return object(spread{vs}, pair{"inkReveals", method(field(vs, "inkReveals"), "filter", fn(func(args ...V) V {
-		var vr V = argument(args, 0)
-		return !truth(method(entering, "has", field(vr, "cardId")))
-	}))}, pair{"players", method(field(vs, "players"), "map", fn(func(args ...V) V {
-		var vp V = argument(args, 0)
-		return choose(binary("===", field(vp, "id"), pid), func() V { return object(spread{vp}, pair{"hand", array(spread{field(vp, "hand")}, spread{incoming})}) }, func() V { return vp })
+	vs = object(spread{vs}, pair{"inkReveals", method(field(vs, "inkReveals"), "filter", fn(func(args ...V) V {
+		return !truth(method(entering, "has", field(args[0], "cardId")))
 	}))})
+	return updatePlayer(vs, pid, fn(func(args ...V) V {
+		p := args[0]
+		return object(spread{p}, pair{"hand", array(spread{field(p, "hand")}, spread{incoming})})
+	}))
 }
 
 /** 仅在正护甲变为零的瞬间污染当时的手牌，后续入手不受影响。 */

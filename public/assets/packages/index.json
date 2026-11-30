@@ -1,7 +1,7 @@
 {
   "formatVersion": 2,
-  "id": "official-8efe45bc4ca06a55",
-  "rulesDigest": "964bc688b046d9994aca90f8a85614f8f8e3086f766adcfc42a45dabc7752257",
+  "id": "official-5880708ca367811b",
+  "rulesDigest": "f83bdf472bc15f159589597605af3ca03884345941eb7e513ded23e7402cea78",
   "packages": [
     {
       "kind": "character",
@@ -22,10 +22,10 @@
     {
       "kind": "character",
       "id": "org.neutrdice.character.zhang",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "characterId": "zhang",
-      "filename": "org.neutrdice.character.zhang-2.0.0.mrs-character.zip",
-      "sha256": "4bceceaeb3ca4dd66a9047301adccdd03c19a18dba36ba3e11baefad7f91c092"
+      "filename": "org.neutrdice.character.zhang-2.0.1.mrs-character.zip",
+      "sha256": "cc967a9244ee6191c1efa2ab8375e62139334dcaf15bdf3df1eae14c6970b6f4"
     },
     {
       "kind": "character",
@@ -138,6 +138,14 @@
       "characterId": "caiyp",
       "filename": "org.neutrdice.character.caiyp-2.0.0.mrs-character.zip",
       "sha256": "eeae66c681eb2d1746ed72f26dec6a457cac45ad2f9f524072055b526c2854c8"
+    },
+    {
+      "kind": "character",
+      "id": "org.neutrdice.character.gaoyu_haosi",
+      "version": "1.0.0",
+      "characterId": "gaoyu_haosi",
+      "filename": "org.neutrdice.character.gaoyu_haosi-1.0.0.mrs-character.zip",
+      "sha256": "95c1720aa272242f3b46af7df4722f73a0abcee658719f4c9190eb040bc61f7f"
     },
     {
       "kind": "skin",
@@ -324,7 +332,7 @@
     {
       "id": "zhang",
       "name": "张学良",
-      "faction": "群",
+      "faction": "国民党",
       "female": false,
       "portrait": "assets/packages/media/f4979495865e9049d289c7316446f4ba0c35bf5e296ac2e61bfc33d0ec01796a.webp",
       "focus": "50% 18%",
@@ -392,8 +400,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.zhang",
-        "version": "2.0.0",
-        "checksum": "4bceceaeb3ca4dd66a9047301adccdd03c19a18dba36ba3e11baefad7f91c092"
+        "version": "2.0.1",
+        "checksum": "cc967a9244ee6191c1efa2ab8375e62139334dcaf15bdf3df1eae14c6970b6f4"
       }
     },
     {
@@ -2159,6 +2167,194 @@
         "id": "org.neutrdice.character.caiyp",
         "version": "2.0.0",
         "checksum": "eeae66c681eb2d1746ed72f26dec6a457cac45ad2f9f524072055b526c2854c8"
+      }
+    },
+    {
+      "formatVersion": 2,
+      "id": "gaoyu_haosi",
+      "name": "高雨·豪斯",
+      "faction": "9-314",
+      "female": true,
+      "hp": 4,
+      "maxHp": 4,
+      "portrait": "assets/packages/media/b6cc64097e2a5996959a04ad309ac20e2f2e2e07a50c82a320c1e7d80ee8a07e.webp",
+      "focus": "69% 34%",
+      "tone": [
+        "#51425d",
+        "#526a89"
+      ],
+      "brief": "碎镜映着云海，她手中留着一片青叶。",
+      "defaultSkin": "default",
+      "skills": [
+        {
+          "id": "jiaozong",
+          "name": "娇纵",
+          "tag": "锁定技",
+          "text": "你的体力上限等于你的手牌数。当你因上限降低而减少体力值时，摸两张牌。若上限降至0，你直接阵亡，跳过此次摸牌。",
+          "program": {
+            "capabilities": [
+              "hand-health-cap"
+            ],
+            "triggers": [
+              {
+                "event": "health.capLoss",
+                "effects": [
+                  {
+                    "op": "cue"
+                  },
+                  {
+                    "op": "draw",
+                    "amount": 2
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ruojing",
+          "name": "若境",
+          "tag": "触发技",
+          "text": "出牌阶段结束时，你可以弃置至少一张手牌，将手牌数降至体力值，进入「若境」。下次受到伤害时，防止此次伤害并解除「若境」。若保留至准备阶段，回复1点体力并摸两张牌，然后解除「若境」。",
+          "program": {
+            "capabilities": [
+              "single-damage-guard"
+            ],
+            "triggers": [
+              {
+                "event": "phase.playEnd",
+                "when": [
+                  {
+                    "left": "$mark.guard",
+                    "compare": "eq",
+                    "right": 0
+                  },
+                  {
+                    "left": "$owner.handCount",
+                    "compare": "gt",
+                    "right": "$owner.hp"
+                  },
+                  {
+                    "left": "$owner.hp",
+                    "compare": "gt",
+                    "right": 0
+                  }
+                ],
+                "effects": [
+                  {
+                    "op": "choose",
+                    "kind": "cards",
+                    "min": "$owner.excessHand",
+                    "max": "$owner.excessHand",
+                    "save": "cards",
+                    "optional": true,
+                    "title": "若境 · 弃至体力值",
+                    "ai": {
+                      "strategy": "discard-cost"
+                    }
+                  },
+                  {
+                    "op": "discard",
+                    "value": "$var.cards",
+                    "save": "discarded"
+                  },
+                  {
+                    "op": "mark",
+                    "key": "guard",
+                    "when": [
+                      {
+                        "left": "$var.discarded",
+                        "compare": "gt",
+                        "right": 0
+                      },
+                      {
+                        "left": "$owner.handCount",
+                        "compare": "eq",
+                        "right": "$owner.hp"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "cue",
+                    "when": [
+                      {
+                        "left": "$var.discarded",
+                        "compare": "gt",
+                        "right": 0
+                      },
+                      {
+                        "left": "$owner.handCount",
+                        "compare": "eq",
+                        "right": "$owner.hp"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "event": "phase.prepare",
+                "when": [
+                  {
+                    "left": "$mark.guard",
+                    "compare": "gt",
+                    "right": 0
+                  }
+                ],
+                "effects": [
+                  {
+                    "op": "recover",
+                    "amount": 1
+                  },
+                  {
+                    "op": "draw",
+                    "amount": 2
+                  },
+                  {
+                    "op": "mark",
+                    "key": "guard",
+                    "amount": -1
+                  },
+                  {
+                    "op": "cue"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "skins": [
+        {
+          "id": "default",
+          "name": "原画",
+          "portrait": "assets/packages/media/b6cc64097e2a5996959a04ad309ac20e2f2e2e07a50c82a320c1e7d80ee8a07e.webp",
+          "focus": "50% 32%",
+          "portraitInset": [
+            5,
+            24,
+            16,
+            42
+          ]
+        }
+      ],
+      "voices": [],
+      "presentation": {
+        "effects": {
+          "plate": {
+            "preset": "image",
+            "asset": "assets/packages/media/b6cc64097e2a5996959a04ad309ac20e2f2e2e07a50c82a320c1e7d80ee8a07e.webp"
+          },
+          "mark.guard": {
+            "preset": "icon",
+            "fallback": "若境",
+            "asset": "assets/packages/media/0a06961ccef6d5c21d4d8698fbf02fc232a2c638cde7bb247e6b2cd2a08dae8a.webp"
+          }
+        }
+      },
+      "packageRef": {
+        "id": "org.neutrdice.character.gaoyu_haosi",
+        "version": "1.0.0",
+        "checksum": "95c1720aa272242f3b46af7df4722f73a0abcee658719f4c9190eb040bc61f7f"
       }
     }
   ]

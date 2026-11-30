@@ -69,7 +69,9 @@ func packageValue(s, f, x V) V {
 		case "lostHp":
 			return math.Max(0, number(field(owner, "maxHp"))-number(field(owner, "hp")))
 		case "handCount":
-			return float64(len(items(realHand(owner))))
+			return handHealthLimit(owner)
+		case "excessHand":
+			return math.Max(0, handHealthLimit(owner)-number(field(owner, "hp")))
 		case "form":
 			return formOf(owner)
 		}
@@ -78,6 +80,11 @@ func packageValue(s, f, x V) V {
 		v = field(f, "event")
 	case "var":
 		v = field(f, "vars")
+	case "mark":
+		if len(parts) != 2 {
+			return undef
+		}
+		return packField(field(owner, "packMarks"), packageMarkKey(owner, field(f, "skill"), parts[1]), 0.)
 	case "state":
 		if len(parts) != 2 {
 			return undef
@@ -359,17 +366,31 @@ func answerPackage(s, a V) V {
 	return settlePackages(replacePackage(s, next))
 }
 func settlePackages(s V) V {
+	s = settleHandCapDeaths(s)
 	if field(field(s, "skillPrompt"), "type") == "package" {
 		return s
 	}
 	for budget := 0; budget <= ruleprogram.MaxProgramSteps*256; budget++ {
+		if !missing(field(s, "handCapDeaths")) {
+			s = settleHandCapDeaths(s)
+		}
 		queue := items(field(s, "packQueue"))
+		if field(s, "phase") == "over" {
+			if len(queue) > 0 || !missing(field(s, "packAfter")) {
+				s = object(spread{s}, pair{"packQueue", undef}, pair{"packAfter", undef})
+			}
+			return s
+		}
 		if len(queue) == 0 && truth(field(s, "packRescue")) {
 			holds := array(spread{packField(s, "packHolds", array())}, object(pair{"after", field(s, "packAfter")}))
 			return processDying(object(spread{s}, pair{"packAfter", undef}, pair{"packRescue", undef}, pair{"packHolds", holds}))
 		}
 		if len(queue) == 0 {
 			switch field(s, "packAfter") {
+			case "prepare":
+				return beginModePrepare(object(spread{s}, pair{"packAfter", undef}))
+			case "playEnd":
+				return finishPlayPhase(object(spread{s}, pair{"packAfter", undef}))
 			case "end":
 				return finishPackageEnd(object(spread{s}, pair{"packAfter", undef}))
 			case "dying":
@@ -380,9 +401,6 @@ func settlePackages(s V) V {
 				return startChoujian(object(spread{s}, pair{"packAfter", undef}), field(s, "turn"))
 			}
 			return s
-		}
-		if field(s, "phase") == "over" {
-			return object(spread{s}, pair{"packQueue", undef}, pair{"packAfter", undef})
 		}
 		f := queue[0]
 		sk, t := packProgram(s, f)

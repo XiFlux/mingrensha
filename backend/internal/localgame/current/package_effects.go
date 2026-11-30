@@ -81,6 +81,9 @@ func doPackageEffect(s, f, step V) (V, V) {
 			return s, 0.
 		}
 		if op == "changeMaxHP" {
+			if ownsMechanic(p, "hand-health-cap") {
+				return s, 0.
+			}
 			cap := max(1., min(128., number(field(p, "maxHp"))+delta))
 			s = packagePlayer(s, id, "maxHp", cap)
 			if hp := number(field(p, "hp")); hp > cap {
@@ -109,7 +112,7 @@ func doPackageEffect(s, f, step V) (V, V) {
 	case "mark":
 		marks := field(p, "packMarks")
 		source := field(field(s, "players"), owner)
-		k := str(field(source, "charId")) + "/" + str(field(f, "skill")) + "/" + key
+		k := packageMarkKey(source, field(f, "skill"), key)
 		delta := number(packageValue(s, f, packField(step, "amount", 1.)))
 		if math.IsNaN(delta) {
 			return s, 0.

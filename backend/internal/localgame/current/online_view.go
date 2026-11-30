@@ -290,7 +290,7 @@ func playerView(args ...V) V {
 	var vids fn
 	var vv V = call(vstructuredClone, vs)
 	setField(vv, "packageActionsForViewer", packageActions(vs, viewer))
-	for _, k := range []string{"packSubscriptions", "packQueue", "packCause", "packResume", "packAfter", "packRescue", "packHolds"} {
+	for _, k := range []string{"packSubscriptions", "packQueue", "packCause", "packResume", "packAfter", "packRescue", "packHolds", "handCapDeaths"} {
 		delField(vv, k)
 	}
 	for _, p := range items(field(vv, "players")) {

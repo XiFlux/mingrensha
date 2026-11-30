@@ -71,7 +71,7 @@ export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (
           {plan.mine.map(id => {
             const c = charOf(id), skills = skillsOf(id).filter(s => !s.derived);
             return <button key={id} type="button" role="radio" aria-label={`选择${c.name}`} aria-checked={pick === id} className={`cand${pick === id ? ' selected' : ''}`} onClick={() => setPick(id)}>
-              <img className="pick-portrait-image" src={c.portrait} alt={`${c.name}立绘`} style={{ objectPosition: c.focus }} draggable={false} />
+              <img className="pick-portrait-image" src={c.portrait} alt={`${c.name}立绘`} style={c.frameStyle} draggable={false} />
               <span className="cand-plate">
                 <span className="cand-name">{c.name}</span>
                 <PickHealth {...startingHealth(id, isCommander)} />

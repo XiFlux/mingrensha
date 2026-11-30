@@ -100,7 +100,7 @@ export function tableSkillDesk(s:GameState,buildingView:boolean,dispatch:(a:Acti
           const chosen=pr.picks.includes(id);
           return <button key={id} type="button" className="invitee" aria-label={`邀请${portrait.name}`} aria-pressed={chosen}
             disabled={!chosen&&pr.picks.length>=2} onClick={()=>dispatch({type:'WANZUN_PICK',playerId:id})}>
-            <img src={portrait.portrait} alt="" style={{objectPosition:charOf(guest.charId).focus}}/>
+            <img src={portrait.portrait} alt="" style={portrait.frameStyle}/>
             <span>{portrait.name}<small>体力 {guest.hp}</small></span>{chosen&&<i aria-hidden>✓</i>}
           </button>;
         })}</div>

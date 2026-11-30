@@ -4,7 +4,7 @@
  */
 export function HealthRail({ hp, maxHp }: { hp: number; maxHp: number }) {
   const health = Math.max(0, Math.min(hp, maxHp));
-  const compact = maxHp > 5;
+  const compact = maxHp > 5 || maxHp === 0;
   return (
     <span className={`health-rail ${health <= 1 ? 'hp-crit' : ''}${compact?' is-long':''}`} role="img" aria-label={`体力 ${health}/${maxHp}`}>
       <span className="hp-suns">

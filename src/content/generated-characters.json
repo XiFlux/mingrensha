@@ -84,7 +84,7 @@
     {
       "id": "zhang",
       "name": "张学良",
-      "faction": "群",
+      "faction": "国民党",
       "female": false,
       "portrait": "assets/portraits/zhang.jpg",
       "focus": "50% 18%",
@@ -117,8 +117,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.zhang",
-        "version": "1.0.0",
-        "checksum": "66b228cd38d841d06b162557e4ff9c17c6ca0c5ed7cb5032a1d845f069e6de4c"
+        "version": "1.0.1",
+        "checksum": "836dafe7ceea497d1bd4ba22a1599482f4fc60b570cc6e1cc068fbe0a6ea4f28"
       }
     },
     {

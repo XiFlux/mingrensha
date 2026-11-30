@@ -67,6 +67,13 @@ func beginTurn(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"modePrepareDone", false}, pair{"buildingPrepareDone", false}, pair{"buildingPlayDone", false}, pair{"buildingEndDone", false}, pair{"choujianUsed", false}, pair{"choujianParticipants", array()})
 	}))
+	prepared := queuePackage(vnext, "phase.prepare", field(vnext, "turn"))
+	if prepared != vnext {
+		return settlePackages(object(spread{prepared}, pair{"packAfter", "prepare"}))
+	}
+	return beginModePrepare(vnext)
+}
+func beginModePrepare(vnext V) V {
 	if truth(and(and(binary("===", field(vnext, "mode"), "landlord3"), func() V {
 		return binary("===", field(field(field(vnext, "players"), field(vnext, "turn")), "team"), "landlord")
 	}), func() V {
@@ -77,7 +84,7 @@ func beginTurn(args ...V) V {
 			return object(spread{vp}, pair{"modePrepareDone", true})
 		}))
 		vnext = draw(vnext, field(vnext, "turn"), field(modeSetting(vnext, "balance"), "prepareDraw"))
-		vnext = skillActivationCue(vnext, field(vs, "turn"), "bahu")
+		vnext = skillActivationCue(vnext, field(vnext, "turn"), "bahu")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vnext, "turn")), " 发动模式技能【跋扈】，准备阶段摸一张牌。"), "system")
 	}
 	if truth(field(field(vnext, "caiGains"), "length")) {

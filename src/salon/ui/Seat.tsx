@@ -43,7 +43,7 @@ export const Portrait = memo(function Portrait({ charId, dead = false, awakened 
   }
   return (
     <div className="portrait" data-character={charId}>
-      <img src={portrait} alt={`${ch.name}立绘`} style={{ objectPosition: ch.focus }} onError={() => {if(portrait)setFailed(v=>[...v,portrait]);}} draggable={false} />
+      <img src={portrait} alt={`${ch.name}立绘`} style={ch.frameStyle} onError={() => {if(portrait)setFailed(v=>[...v,portrait]);}} draggable={false} />
     </div>
   );
 });
@@ -277,7 +277,7 @@ function SkillCard({ player, tableState, member, host, marks, skills, anchor, pa
   return createPortal(
     <div className="skill-card skill-dossier" ref={panel} role="dialog" tabIndex={-1} aria-label={`${ch.name}的技能`}>
       <header className="dossier-head">
-        <img src={ch.portrait} alt="" style={{ objectPosition: ch.focus }} />
+        <img src={ch.portrait} alt="" style={ch.frameStyle} />
         {member?<div className="net-player-head"><strong>{member.name}</strong><span>{[player.logicalSeat+'号位',player.team&&TEAM_NAMES[player.team],host?'房主':'',member.left?'电脑接管':member.bot?'电脑':!member.connected?'暂时离线':player.isHuman?'我':'在线'].filter(Boolean).join(' · ')}</span></div>:<div><span className="skill-card-faction">{ch.faction}</span><strong>{ch.name}</strong></div>}
         <button className="sheet-close" type="button" onClick={onClose} aria-label="关闭技能详情">×</button>
       </header>

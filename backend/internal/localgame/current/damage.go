@@ -93,6 +93,9 @@ func kill(args ...V) V {
 /** 濒死询问：电脑自动决定，轮到本人时停下等待 */
 func processDying(args ...V) V {
 	var vs V = argument(args, 0)
+	if handCapDeathPending(vs, field(field(vs, "dying"), "victim")) {
+		return settleHandCapDeaths(vs)
+	}
 	if truth(or(binary("===", field(vs, "phase"), "skill"), func() V { return binary("===", field(vs, "phase"), "resolving") })) {
 		return vs
 	}
@@ -154,7 +157,7 @@ func processDying(args ...V) V {
 			vnext = object(spread{vnext}, pair{"dying", object(spread{vd}, pair{"queue", method(field(vd, "queue"), "slice", float64(1))})})
 			continue
 		}
-		var kn V = knownHand(vnext, asker)
+		var kn V = botResponseHand(vnext, asker)
 		var tao V = coalesce(method(kn, "find", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
 			return binary("===", field(vc, "kind"), "tao")
@@ -349,6 +352,9 @@ func predictDamage(args ...V) V {
 	})) {
 		_ = func() V { var tmp38 V = binary("+", amount, float64(1)); amount = tmp38; return tmp38 }()
 	}
+	if _, _, count := damageGuard(vt); count > 0 {
+		return object(pair{"amount", 0.}, pair{"uncertain", false})
+	}
 	return object(pair{"amount", amount}, pair{"uncertain", ownsMechanic(vt, "damage-judgment")})
 }
 
@@ -444,6 +450,14 @@ func applyDamage(args ...V) V {
 		}))})})
 		_ = func() V { var tmp39 V = binary("-", amount, float64(1)); amount = tmp39; return tmp39 }()
 		vs = pushLog(vs, concat("", nameOf(vs, target), " 的实验开局保护减少1点伤害。"), "system")
+	}
+	if number(amount) > 0 {
+		p := field(field(vs, "players"), target)
+		if skill, key, count := damageGuard(p); count > 0 {
+			vs = packagePlayer(vs, target, "packMarks", object(spread{field(p, "packMarks")}, pair{key, count - 1}))
+			vs = skillActivationCue(vs, target, str(skill))
+			amount = 0.
+		}
 	}
 	if truth(binary("<=", amount, float64(0))) {
 		var vnext V = pushLog(vs, concat("", nameOf(vs, target), " 没有受到伤害。"))

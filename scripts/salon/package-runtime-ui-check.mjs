@@ -15,7 +15,7 @@ try {
   await page.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
   await page.goto(new URL('?mode=codex',url).href);
   await page.getByRole('heading',{name:'名人图鉴'}).waitFor();
-  assert.equal(await page.locator('.codex-card').count(),17);
+  assert.equal(await page.locator('.codex-card').count(),18);
   await page.getByRole('button',{name:'查看蓝萍',exact:true}).click();
   const portrait=page.locator('.codex-hero .portrait img'),original=await portrait.getAttribute('src');
   await page.getByLabel('蓝萍外观').selectOption('stage');
@@ -43,7 +43,7 @@ try {
   await page.getByLabel('角色或外观 ZIP').setInputFiles({name:'firstguest.mrs-character.zip',mimeType:'application/zip',buffer:await readFile(archive)});
   await page.getByText('已安装试演来客').waitFor();
   await page.getByRole('button',{name:'关闭角色包'}).click();
-  assert.equal(await page.locator('.codex-card').count(),18);
+  assert.equal(await page.locator('.codex-card').count(),19);
   await page.getByRole('button',{name:'查看试演来客'}).click();
   await page.locator('.codex-try').click();
   const card=page.locator('[data-pid="0"]');
@@ -171,5 +171,5 @@ try {
   await fallback.close();
   await cardGallery.close();
   assert.deepEqual(errors,[]);
-  console.log('17 official characters, 11 voices, independently installed and removed skin, 18th character in trial and formal selection, frozen reload, Fenggong resume/skin/reduced motion, custom Roman-numbered mark and 22nd custom card passed.');
+  console.log('18 official characters, 11 voices, independently installed and removed skin, 19th character in trial and formal selection, frozen reload, Fenggong resume/skin/reduced motion, custom Roman-numbered mark and 22nd custom card passed.');
 }finally{await browser.close();}

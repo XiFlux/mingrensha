@@ -1379,10 +1379,11 @@ func reduce(args ...V) V {
 			if truth(field(vs, "wyq")) {
 				vs = object(spread{vs}, pair{"wyq", nil})
 			}
-			var vp V = field(field(vs, "players"), field(vs, "turn"))
-			return choose(and(and(ownsMechanic(vp, "red-heal"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return !truth(field(vp, "duJiuhuLost")) }), func() V {
-				return offerDuJiuhu(vs, choose(binary("===", field(vp, "duDouble"), "jiuhu"), func() V { return float64(2) }, func() V { return float64(1) }))
-			}, func() V { return enterDiscard(vs) })
+			ended := queuePackage(vs, "phase.playEnd", field(vs, "turn"))
+			if ended != vs {
+				return settlePackages(object(spread{ended}, pair{"packAfter", "playEnd"}))
+			}
+			return finishPlayPhase(vs)
 		}
 	case "TOGGLE_DISCARD":
 		{

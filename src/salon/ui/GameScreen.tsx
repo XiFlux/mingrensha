@@ -178,7 +178,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     if (state.phase === 'over') rememberExperiment();
   }, [state.phase, rememberExperiment]);
   const [skillActionRoot, setSkillActionRoot] = useState<HTMLDivElement | null>(null);
-  const skillFlash = useSkillActivations(state.boardCues, online?.connected ?? true, !online && !initialState);
+  const skillFlash = useSkillActivations(state.boardCues, state.players, online?.connected ?? true, !online && !initialState);
   useGameSfx(state, online?.connected ?? true,!initialState);
   const boardCues = useBoardEffects(state, reduced, online?.connected ?? true);
   const inkStarted = boardCues.filter(c => c.kind === 'ink').slice(-1)[0]?.started;

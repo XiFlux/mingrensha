@@ -142,7 +142,7 @@ func resolve(args ...V) V {
 				vnext = pushLog(vnext, "【护心镜】判定为黑色，未能生效。")
 			}
 			var shan V = choose(fudiBlocked(vnext, field(pd, "target"), field(pd, "source"), "shan"), func() V { return undef }, func() V {
-				return method(knownHand(vnext, field(pd, "target")), "find", fn(func(args ...V) V {
+				return method(botResponseHand(vnext, field(pd, "target")), "find", fn(func(args ...V) V {
 					var vc V = argument(args, 0)
 					return binary("===", field(vc, "kind"), "shan")
 				}))
@@ -285,7 +285,7 @@ func stepAoe(args ...V) V {
 			return askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：打出一张【", field(field(cardDefinitions(vs), need), "name"), "】，否则受到 1 点伤害"), vt)
 		}
 		var card V = choose(fudiBlocked(vnext, vt, field(pd, "source"), need), func() V { return undef }, func() V {
-			return method(knownHand(vnext, vt), "find", fn(func(args ...V) V {
+			return method(botResponseHand(vnext, vt), "find", fn(func(args ...V) V {
 				var vc V = argument(args, 0)
 				return binary("===", field(vc, "kind"), need)
 			}))
@@ -335,7 +335,7 @@ func stepDuel(args ...V) V {
 				return askHuman(vnext, object(spread{pd}, pair{"cur", cur}), "sha", concat("", nameOf(vnext, call(other, cur)), " 与你【决斗】：打出一张【杀】，否则受到 1 点伤害"))
 			}
 			var card V = choose(fudiBlocked(vnext, cur, call(other, cur), "sha"), func() V { return undef }, func() V {
-				return method(knownHand(vnext, cur), "find", fn(func(args ...V) V {
+				return method(botResponseHand(vnext, cur), "find", fn(func(args ...V) V {
 					var vc V = argument(args, 0)
 					return binary("===", field(vc, "kind"), "sha")
 				}))

@@ -1,0 +1,25 @@
+{
+  "id": "jiaozong",
+  "name": "娇纵",
+  "tag": "锁定技",
+  "text": "你的体力上限等于你的手牌数。当你因上限降低而减少体力值时，摸两张牌。若上限降至0，你直接阵亡，跳过此次摸牌。",
+  "program": {
+    "capabilities": [
+      "hand-health-cap"
+    ],
+    "triggers": [
+      {
+        "event": "health.capLoss",
+        "effects": [
+          {
+            "op": "cue"
+          },
+          {
+            "op": "draw",
+            "amount": 2
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -80,10 +80,19 @@ func updatePlayer(args ...V) V {
 	var cause V = argument(args, 3)
 	var before V = field(field(vs, "players"), pid)
 	var after V = call(vfn, before)
-	return recordEightPlayer(object(spread{vs}, pair{"players", method(field(vs, "players"), "map", fn(func(args ...V) V {
+	var capLoss float64
+	handCap := ownsMechanic(after, "hand-health-cap")
+	if handCap {
+		after, capLoss = constrainHandHealth(before, after)
+	}
+	vs = recordEightPlayer(object(spread{vs}, pair{"players", method(field(vs, "players"), "map", fn(func(args ...V) V {
 		var vp V = argument(args, 0)
 		return choose(binary("===", field(vp, "id"), pid), func() V { return after }, func() V { return vp })
 	}))}), before, after, cause)
+	if handCap {
+		return recordHandHealth(vs, before, after, capLoss)
+	}
+	return vs
 }
 func boardCue(args ...V) V {
 	var vs V = argument(args, 0)
@@ -119,6 +128,10 @@ func draw(args ...V) V {
 	var pid V = argument(args, 1)
 	var vn V = argument(args, 2)
 	var fromSkill V = argument(args, 3)
+	p := field(field(vs, "players"), pid)
+	if ownsMechanic(p, "hand-health-cap") && (!truth(field(p, "alive")) || handCapDeathPending(vs, pid)) {
+		return vs
+	}
 	var deck V = field(vs, "deck")
 	var discard V = field(vs, "discard")
 	var rng V = field(vs, "rng")
@@ -435,6 +448,13 @@ func newGame(config V, privateCardIDs bool) V {
 	}
 	if !missing(field(config, "packRoster")) {
 		setField(vs, "packRuntimeVersion", float64(PackageRuntimeVersion))
+	}
+	for _, p := range items(players) {
+		if ownsMechanic(p, "hand-health-cap") {
+			limit := handHealthLimit(p)
+			setField(p, "maxHp", limit)
+			setField(p, "hp", min(number(field(p, "hp")), limit))
+		}
 	}
 	setField(vs, "packSubscriptions", buildSubscriptions(players))
 	var anliu V = object()

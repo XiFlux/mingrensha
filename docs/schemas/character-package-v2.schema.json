@@ -181,6 +181,7 @@
               "enum": [
                 "own-suit",
                 "low-cost",
+                "discard-cost",
                 "ally",
                 "opponent",
                 "preference"
@@ -219,7 +220,7 @@
             },
             {
               "type": "string",
-              "pattern": "^\\$(owner|other|event|var|state|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
+              "pattern": "^\\$(owner|other|event|var|state|mark|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
             }
           ]
         },
@@ -241,7 +242,7 @@
         },
         "decider": {
           "type": "string",
-          "pattern": "^\\$(owner|other|event|var|state|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
+          "pattern": "^\\$(owner|other|event|var|state|mark|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
         },
         "onPass": {
           "enum": [
@@ -332,10 +333,13 @@
             "turn.end",
             "cards.gained",
             "cards.lost",
+            "health.capLoss",
             "dying.enter",
             "damage.received",
             "damage.dealt",
+            "phase.prepare",
             "phase.play",
+            "phase.playEnd",
             "phase.draw",
             "phase.discard",
             "card.used",
@@ -481,6 +485,7 @@
               "flood-discard",
               "gift-type-truce",
               "global-draw-assault",
+              "hand-health-cap",
               "healing-to-attack",
               "health-cost-volley",
               "highest-health-response-lock",
@@ -498,6 +503,7 @@
               "redistribute-deck-entries",
               "restore-chain-option",
               "search-and-play",
+              "single-damage-guard",
               "skill-path-choice",
               "slash-levy",
               "superior-attacker-damage",
@@ -799,6 +805,16 @@
           "type": "object",
           "additionalProperties": {
             "type": "string"
+          }
+        },
+        "portraitInset": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
           }
         }
       },

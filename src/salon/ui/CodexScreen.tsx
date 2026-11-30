@@ -88,7 +88,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
                 </div> : <p className="codex-empty-skills" aria-label="技能列表为空">本版本暂无技能</p>}
               </section>
               {!inMatch && ch.voices?.some(v=>v.skill==='death') && <section className="codex-skill"><h4>阵亡<SkillVoiceButton characterId={ch.id} skill="death"/></h4></section>}
-              <section className="codex-section codex-biography"><h3>人物简介</h3>{ch.biography ? <p>{ch.biography}</p> : <p aria-label="人物简介为空">人物资料待补充</p>}</section>
+              {ch.biography && <section className="codex-section codex-biography"><h3>人物简介</h3><p>{ch.biography}</p></section>}
             </div>
             <footer className="codex-dossier-foot"><span>{index.toString().padStart(2, '0')} / {CHARACTERS.length.toString().padStart(2, '0')}</span></footer>
           </div>

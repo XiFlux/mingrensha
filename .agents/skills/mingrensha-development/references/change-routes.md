@@ -43,3 +43,5 @@
 读 `package.json`、`.gitignore`、受影响脚本及 `deploy/baota/DEPLOY.md`。`predev`、`prebuild` 会先构建角色内容和引擎；`build:admin` 是独立检查。使用 `GO_BIN` 或 PATH，不硬编码本机工具链。
 
 源码生成物中有跟踪文件，也有忽略文件；按当前 Git 跟踪与脚本约定提交，不把整个 `dist/`、`output/`、`public/_engine/` 或本地工具目录加入 PR。指定发布号时，核对 `package.json` 的 `releaseVersion` 与 npm SemVer、锁文件根版本、`desktop/Salon.cs` 的文件版本及对应更新说明。Windows 交付用 `scripts/build-windows.ps1`，Linux 宝塔包用 `npm run build:release`。生产部署与源码 PR 分开执行。
+
+涉及由实体手牌数决定的体力上限或一次伤害防止时，同时验证主动使用、响应、他人移牌及清空手牌。阶段末的可选费用要在普通弃牌前结算，并按实际弃置张数验证。相关时机和公开标记见 [角色包规则接口](../../../../docs/角色包规则接口-v2.md)。

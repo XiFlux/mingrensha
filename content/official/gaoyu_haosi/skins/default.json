@@ -1,0 +1,12 @@
+{
+  "id": "default",
+  "name": "原画",
+  "portrait": "assets/portraits/gaoyu_haosi.webp",
+  "focus": "50% 32%",
+  "portraitInset": [
+    5,
+    24,
+    16,
+    42
+  ]
+}
