@@ -2,7 +2,7 @@
   "formatVersion": 2,
   "kind": "character",
   "packageId": "org.neutrdice.character.gaoyu_haosi",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "characterId": "gaoyu_haosi",
   "entry": "character.json",
   "skillOrder": [

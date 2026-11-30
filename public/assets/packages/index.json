@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "id": "official-eb9cc36ec3d3ced0",
+  "id": "official-8cd3dac3a6a41dfd",
   "rulesDigest": "f83bdf472bc15f159589597605af3ca03884345941eb7e513ded23e7402cea78",
   "packages": [
     {
@@ -142,10 +142,10 @@
     {
       "kind": "character",
       "id": "org.neutrdice.character.gaoyu_haosi",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "characterId": "gaoyu_haosi",
-      "filename": "org.neutrdice.character.gaoyu_haosi-1.0.1.mrs-character.zip",
-      "sha256": "0ee2d4af9e7aeb90b451421933dca31388328b8cd08ca2cb225f89c5822a743a"
+      "filename": "org.neutrdice.character.gaoyu_haosi-1.0.2.mrs-character.zip",
+      "sha256": "c850590dd6b9e6e0171c2bbdaa44486acc1d47d4b4771a58674ddcdeaf1fa05a"
     },
     {
       "kind": "skin",
@@ -2183,14 +2183,14 @@
         "#51425d",
         "#526a89"
       ],
-      "brief": "碎镜映着云海，她手中留着一片青叶。",
+      "brief": "多年以后，她还会想起从宿舍丢下的那棵枕头树",
       "defaultSkin": "default",
       "skills": [
         {
           "id": "jiaozong",
           "name": "娇纵",
           "tag": "锁定技",
-          "text": "你的体力上限等于你的手牌数。当你因上限降低而减少体力值时，摸两张牌。若上限降至0，你直接阵亡，跳过此次摸牌。",
+          "text": "你的体力上限等于你的手牌数。当你因上限降低而减少体力值时，摸两张牌（请不要尝试打空手牌）",
           "program": {
             "capabilities": [
               "hand-health-cap"
@@ -2354,8 +2354,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.gaoyu_haosi",
-        "version": "1.0.1",
-        "checksum": "0ee2d4af9e7aeb90b451421933dca31388328b8cd08ca2cb225f89c5822a743a"
+        "version": "1.0.2",
+        "checksum": "c850590dd6b9e6e0171c2bbdaa44486acc1d47d4b4771a58674ddcdeaf1fa05a"
       }
     }
   ]
