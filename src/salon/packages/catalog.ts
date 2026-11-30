@@ -46,7 +46,10 @@ export const catalogRevision = () => revision;
 export const usePackageRevision = () => useSyncExternalStore(subscribeCatalog,catalogRevision);
 export const currentCatalog = () => active;
 export const officialCatalog = () => official;
-export const packageList = () => [...installed.values()];
+export const packageList = () => Array.from(installed.values(), p => ({
+  ...p,
+  missingCharacter: p.kind === 'skin' && !byId(local, p.characterId),
+}));
 const announce = () => { revision++; listeners.forEach(f=>f()); };
 function activate(catalog:Catalog) {
   callLocalEngine('salon/installCatalog',[catalog]);
@@ -160,15 +163,21 @@ function compose(items:Iterable<Installed>):Catalog {
     const skins=p.character.skins??[];
     chars.set(p.character.id,{...p.character,skins:[...skins,...independent.filter(s=>!skins.some(x=>x.id===s.id))]});
   }
-  for(const p of all){
-    if(!p.skin)continue;
-    const c=chars.get(p.characterId);if(!c)throw Error('请先移除此外观或安装所属角色：'+p.name);
-    const skins=c.skins??[];
-    chars.set(c.id,{...c,skins:[...skins.filter(s=>s.id!==p.skin!.id),p.skin]});
+  const activeChecksums: string[] = [];
+  for (const p of all) {
+    const skin = p.skin;
+    if (skin) {
+      const owner = chars.get(p.characterId);
+      // A server rollback can temporarily remove the owner of an installed skin.
+      if (!owner) continue;
+      const skins = owner.skins ?? [];
+      chars.set(owner.id, {...owner, skins: [...skins.filter(s => s.id !== skin.id), skin]});
+    }
+    activeChecksums.push(p.sha);
   }
   const roster=[...chars.values()];
   const rulesDigest=callLocalEngine<string>('package/validate-catalog',[roster,baseRules]);
-  const suffix=all.map(p=>p.sha).sort().join('.');
+  const suffix=activeChecksums.sort().join('.');
   return {...official,baseRules,id:suffix?official.id+'.'+suffix:official.id,rulesDigest,characters:roster};
 }
 const validate=(catalog:Catalog)=>{
@@ -258,6 +267,10 @@ export function removeArchive(id:string){
     const old=installed.get(id);if(!old)return;
     const rest=new Map(installed);rest.delete(id);
     const next=compose(rest.values());
+    if (old.character && !byId(next, old.characterId)) {
+      const dependent = [...rest.values()].find(p => p.skin && p.characterId === old.characterId);
+      if (dependent) throw Error('请先移除此外观或安装所属角色：' + dependent.name);
+    }
     callLocalEngine('salon/installCatalog',[next]);
     try{await save(id,old.sha);}catch(e){callLocalEngine('salon/installCatalog',[active]);throw e;}
     installed.delete(id);local=active=next;announce();old.urls.forEach(releaseBlob);

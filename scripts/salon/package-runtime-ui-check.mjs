@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { checkSkinRollback } from './package-skin-rollback-check.mjs';
 
 const url=process.env.SALON_URL??'http://127.0.0.1:5180/';
 const archive=process.argv[2];
@@ -84,12 +85,19 @@ try {
   const manifest=await (await fetch(new URL('assets/packages/index.json',url))).json();
   const role=manifest.packages.find(p=>p.characterId==='lanping' && p.kind!=='skin');
   const skin=manifest.packages.find(p=>p.characterId==='lanping' && p.kind==='skin');
-  for(const [pack,label] of [[role,'蓝萍'],[skin,'舞台旧影']]){
-    const response=await fetch(new URL('assets/packages/'+pack.filename,url));
-    assert.equal(response.status,200);
-    await bare.getByLabel('角色或外观 ZIP').setInputFiles({name:pack.filename,mimeType:'application/zip',buffer:Buffer.from(await response.arrayBuffer())});
+  const download = async pack => {
+    const response = await fetch(new URL('assets/packages/'+pack.filename, url));
+    assert.equal(response.status, 200);
+    return {name: pack.filename, mimeType: 'application/zip', buffer: Buffer.from(await response.arrayBuffer())};
+  };
+  const [roleFile, skinFile] = await Promise.all([download(role), download(skin)]);
+  await checkSkinRollback(browser, url, manifest, skinFile);
+  for(const [file,label] of [[roleFile,'蓝萍'],[skinFile,'舞台旧影']]){
+    await bare.getByLabel('角色或外观 ZIP').setInputFiles(file);
     await bare.getByText('已安装'+label).waitFor();
   }
+  await bare.getByRole('button',{name:'移除蓝萍'}).click();
+  await bare.getByRole('alert').filter({hasText:'请先移除此外观或安装所属角色：舞台旧影'}).waitFor();
   await bare.getByRole('button',{name:'关闭角色包'}).click();
   await bare.getByLabel('蓝萍外观').selectOption('stage');
   await bare.getByRole('button',{name:'查看蓝萍完整立绘'}).click();
