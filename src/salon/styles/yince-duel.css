@@ -6,6 +6,8 @@
   box-shadow: inset 0 0 0 3px #182b23, inset 0 0 0 4px #ae8c5548, 0 9px 32px #0a0c08aa;
   color: #f2dfb8; text-align: center; font-family: var(--serif);
 }
+.yince-duel.yince-summary { width: max-content; max-width: 90vw; }
+.yince-summary p { margin: .5em 0; }
 .yince-duel > header { display:flex; align-items:center; justify-content:center; gap:8px; font-size:16px; letter-spacing:.2em; }
 .yince-duel > header::before,.yince-duel > header::after { content:''; width:18%; height:1px; background:linear-gradient(90deg,transparent,#b69b68); }
 .yince-duel > header::after { transform:scaleX(-1); }

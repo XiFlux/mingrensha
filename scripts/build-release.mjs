@@ -34,7 +34,7 @@ if (bytes.subarray(0, 4).toString('hex') !== '7f454c46' || bytes.readUInt16LE(18
 function files(dir) { return readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]); }
 function copy(from, to) { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); }
 for (const file of files(join(root, 'dist'))) copy(file, join(release, 'web', relative(join(root, 'dist'), file)));
-for (const file of files(join(root, 'output/character-packages'))) copy(file, join(release, 'character-packages', relative(join(root, 'output/character-packages'), file)));
+run(process.execPath, ['scripts/stage-character-packages.mjs', join(release, 'character-packages')]);
 copy(join(root, 'docs/v0.1.5.8角色包使用说明.md'), join(stage, 'CHARACTER_PACKAGES.md'));
 copy(join(root, 'docs/v0.1.5.9本地Go引擎迁移说明.md'), join(stage, 'LOCAL_ENGINE.md'));
 const releaseNotes=join(root,`docs/v${version}更新说明.md`);

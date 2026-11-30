@@ -139,6 +139,11 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         const previous = latest.current;
         const cmd = pending.current;
         const base = commandBase.current;
+        if (next.salon?.skillCues?.length) {
+            const { skillCues, ...salon } = next.salon;
+            const boardCues = [...(salon.boardCues ?? []), ...skillCues].sort((a,b) => a.id-b.id);
+            next = { ...next, salon: { ...salon, boardCues } };
+        }
         // A late response may confirm an old command even after a newer snapshot.
         const receipt = next.receipt;
         const matches = !!cmd && !!base && sameRoomSeat(base, next) && receipt?.matchId === cmd.matchId &&

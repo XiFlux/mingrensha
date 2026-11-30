@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { CARD_DEFS, RANK_TEXT, SUIT_SYMBOL } from '../game/cards';
+import { CARD_DEFS, RANK_TEXT, SUIT_NAME, SUIT_SYMBOL } from '../game/cards';
 import { charOf, displayOf, formOf } from '../game/characters';
 import type { BoardCue, Card, Player, Suit } from '../game/types';
 import { cardScene } from './CardFace';
@@ -44,9 +44,6 @@ export function YinceDuel({cue,started,reduced,players}: {
     return () => timers.forEach(window.clearTimeout);
   },[started,reduced]);
   const contest=cue.contest;
-  if (!contest) return null; // A pre-update snapshot has no public card faces or opponent seat.
-  const left=players[contest.cai], right=players[contest.opponent];
-  if (!left || !right) return null;
   const elapsed=performance.now()-started;
   const revealed=reduced || elapsed>=revealAt, verdict=reduced || elapsed>=verdictAt;
   if (elapsed>=duelEnd(reduced)) {
@@ -54,6 +51,14 @@ export function YinceDuel({cue,started,reduced,players}: {
     return victim && cue.own>cue.opposing ? createPortal(
       <span className="yince-heal" data-still={reduced||undefined} role="status" aria-label="回复一点体力">+1</span>, victim
     ) : null;
+  }
+  const left=contest && players[contest.cai], right=contest && players[contest.opponent];
+  if (!contest || !left || !right) {
+    const result = cue.own > cue.opposing ? '蔡元培胜 · 体力 +1' : cue.own === cue.opposing ? '平局 · 未回复体力' : '伤害来源胜 · 未回复体力';
+    return <section className="yince-duel yince-summary" data-cue="yince" role="status" aria-label="隐恻较量">
+      <header><span>{SUIT_SYMBOL[cue.suit]}</span>{SUIT_NAME[cue.suit]} · 隐恻</header>
+      <p>蔡元培弃 {cue.own} 张 · 伤害来源弃 {cue.opposing} 张</p><strong>{result}</strong>
+    </section>;
   }
   return <section className="yince-duel" data-cue="yince" data-still={reduced||undefined} aria-label="隐恻较量" role="status">
     <header><span>{SUIT_SYMBOL[cue.suit]}</span>隐恻</header>

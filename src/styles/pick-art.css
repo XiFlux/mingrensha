@@ -136,7 +136,7 @@
   .pick-screen { padding: 12px 18px; }
   .pick-screen .pick-panel { gap: 8px; padding: 12px 18px; }
   .pick-step { display: none; }
-  .pick-workspace { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #9a8050 #0d1711; align-items: start; }
+  .pick-workspace { grid-template-rows: auto; grid-auto-rows: auto; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #9a8050 #0d1711; align-items: start; }
   .pick-screen .cand-row { min-height: 320px; height: 320px; }
   .cand-detail { min-height: 320px; height: auto; }
   .cand-detail-shell { flex: none; }

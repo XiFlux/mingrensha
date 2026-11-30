@@ -153,6 +153,14 @@ function installRoom(mode) {
     }
     applied.set(cmd.commandId,structuredClone(room));
   };
+  if (mode==='skill-cues') test.activate = () => {
+    const id=(room.salon.boardCues?.at(-1)?.id ?? 0)+1;
+    room={...room,version:room.version+1,salon:{...room.salon,skillCues:[
+      {id,kind:'skill-voice',pid:1,key:'jiang/huidi-1'},
+      {id:id+1,kind:'skill-activation',pid:1,skill:'huidi'},
+    ]}};
+    test.push();
+  };
   test.push = () => stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));
   if (mode.startsWith('prediction-') || mode==='unknown-revision') {
     const draft=mode==='unknown-revision'?'discard':mode.slice('prediction-'.length);
@@ -322,6 +330,14 @@ async function check(mode) {
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/?view=online&table=landlord3&room=123456',{waitUntil:'domcontentloaded'});
     await page.locator('.hand-card').first().waitFor({timeout:45000});
+    if(mode==='skill-cues'){
+      await page.evaluate(()=>roomTest.activate());
+      await page.locator('[data-pid="1"] .skill-flash strong').filter({hasText:'毁堤'}).waitFor();
+      assert.equal(await page.getByText(/undefined/).count(),0);
+      assert.deepEqual(errors,[]);
+      console.log('PASS skill-cues (new wire events render on the activating seat)');
+      return;
+    }
     if(mode==='range-targets'){
       const {armor,attack,near,far}=await page.evaluate(()=>({armor:roomTest.armor,attack:roomTest.card,near:roomTest.near,far:roomTest.far}));
       const handCard=id=>page.locator('.hand-card[data-card="'+id+'"]');
@@ -677,7 +693,7 @@ async function check(mode) {
 }
 const modes=process.argv.slice(2);
 try {
-  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision'];
+  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','skill-cues'];
   for (const mode of modes.length ? modes : scenarios) {
     assert.ok(scenarios.includes(mode),'Unknown scenario '+mode);
     await check(mode);

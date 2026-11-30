@@ -25,8 +25,7 @@ npm run build
 npm run build:admin
 (cd backend; "$go_bin" mod download; "$go_bin" mod verify; CGO_ENABLED=0 "$go_bin" build -mod=readonly -trimpath -ldflags='-s -w' -o "$candidate/bin/mingrensha" ./cmd/server)
 cp -a dist/. "$candidate/web/"
-mkdir -p "$candidate/character-packages"
-cp -a output/character-packages/. "$candidate/character-packages/"
+"$node_bin" scripts/stage-character-packages.mjs "$candidate/character-packages"
 chmod 755 "$candidate/bin/mingrensha"
 chmod 755 "$MRS_ROOT/releases" "$candidate" "$candidate/bin"
 find "$candidate/web" -type d -exec chmod 755 {} +
