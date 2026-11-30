@@ -120,6 +120,7 @@ func recordCardUse(args ...V) V {
 		tailCount = field(field(vs, "effectQueue"), "length")
 	}
 	vs = recordCardCall(vs, source, vkind)
+	vs = xiguVoices(vs, source, vkind)
 	vs = recordEightUse(vs, source, vkind)
 	vs = observeAiCard(vs, source, vkind, targets)
 	return choose(method(vDAMAGE_KINDS, "includes", vkind), func() V {

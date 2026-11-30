@@ -73,7 +73,7 @@ export function useBoardSkillChoice(state: GameState, viewer: number, canAct: bo
     }
     case 'yince': {
       title = '隐恻'; confirmText = '确认弃置'; pass = {type:'CAI_PASS'};
-      effect = `你与${nameOf(state,pr.attacker)}弃尽同一花色的手牌和装备，你弃得更多则${nameOf(state,pr.victim)}回复 1 体力`;
+      effect = `与${nameOf(state,pr.attacker)}比弃牌，胜则救${nameOf(state,pr.victim)}`;
       instruction = '选择双方弃置的花色';
       const visible = [...realHand(me).filter(c => !inkHidden(state, viewer, c)), ...equipList(me)];
       options = suits.map(suit => {

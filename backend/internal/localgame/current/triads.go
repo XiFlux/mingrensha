@@ -72,7 +72,8 @@ func doBangzhu(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"bangzhuUsed", true}, pair{"hp", binary("-", field(vp, "hp"), float64(1))})
 	}), "帮主")
-	vnext = pushLog(object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "bangzhu"}, pair{"source", pid})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"skillPrompt", nil}, pair{"aim", nil}, pair{"hurt", object(pair{"playerId", pid}, pair{"amount", float64(1)}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}), concat("", nameOf(vs, pid), " 发动【帮主】，失去1点体力。"), "hurt")
+	vnext = healthLossFx(vnext, pid, float64(1), "cost", undef)
+	vnext = pushLog(object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "bangzhu"}, pair{"source", pid})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"skillPrompt", nil}, pair{"aim", nil}), concat("", nameOf(vs, pid), " 发动【帮主】，失去1点体力。"), "hurt")
 	if truth(binary(">", field(field(field(vnext, "players"), pid), "hp"), float64(0))) {
 		return vnext
 	}
@@ -272,6 +273,7 @@ func doShulu(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"hp", binary("-", field(vp, "hp"), float64(1))})
 	}), "赎路")
+	vnext = healthLossFx(vnext, target, float64(1), "cost", undef)
 	vnext = pushLog(object(spread{vnext}, pair{"shuluReturn", object(pair{"target", target})}), concat("", nameOf(vs, pid), " 发动司令技【赎路】，令 ", nameOf(vs, target), " 失去1点体力（不抵扣护甲）。"), "hurt")
 	if truth(binary(">", field(field(field(vnext, "players"), target), "hp"), float64(0))) {
 		return finishShulu(vnext)

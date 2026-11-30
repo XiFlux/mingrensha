@@ -356,14 +356,18 @@ export interface FxHurt {
 export type TakeArea = 'hand' | keyof Equips;
 /** 私有位置映射只留在规则层，面板只能接收经过过滤的 TakeView。 */
 export interface TakeRequest { id: number; revision: number; source: number; target: number; mode: 'chai' | 'shun'; context?: TakeContext; handIds: string[]; equipment: Partial<Record<keyof Equips, string>> }
+export type SkillVoiceKey = `jiang/${string}` | `lanping/${string}`;
 export type BoardEffect =
+  | { kind: 'skill-voice'; pid: number; key: SkillVoiceKey }
   | {kind: 'bingjian'; pid: number}
   | {kind: 'trick'; pid: number; mode: 'chai' | 'shun'; requestId: number}
   | {kind: 'armor'; pid: number; amount: number}
   | {kind: 'ink'; pid: number}
   | {kind: 'seal'; pid: number}
   | {kind: 'place-jian'; source: number; pid: number; amount: number}
-  | {kind: 'yince'; pid:number; suit:Suit; own:number; opposing:number}
+  | {kind: 'yince'; pid:number; suit:Suit; own:number; opposing:number; contest?: {
+      cai:number; opponent:number; ownCards:Pick<Card,'kind'|'rank'>[]; opponentCards:Pick<Card,'kind'|'rank'>[];
+    }}
   | {kind: 'flood'; pid: number; amount: number}
   | {kind: 'aftermath'; pid: number; normal: number; actual: number};
 export type BoardCue = BoardEffect & {id: number};
@@ -432,6 +436,7 @@ export interface GameState {
   log: LogEntry[];
   logSeq: number;
   hurt: FxHurt | null;
+  healthLossCues?: {id: number; event: number; pid: number; amount: number; cause: 'damage' | 'cost'}[];
   dodge?: { playerId: number; key: number };
   /** 兼容既有摸牌记录；飞牌仅消费有明确来源的 cardMoves */
   lastDraw: { pid: number; count: number; key: number } | null;

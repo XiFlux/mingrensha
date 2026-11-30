@@ -43,14 +43,17 @@ func roundSkills(args ...V) V {
 			var vp V = argument(args, 0)
 			return choose(and(field(vp, "alive"), func() V { return binary("!==", field(vp, "id"), field(h, "source")) }), func() V { return object(spread{vp}, pair{"chongyan", true}) }, func() V { return vp })
 		}))})
-		return pushLog(vnext, concat("第 ", field(vs, "round"), " 轮开始：【毁堤】生效，除 ", nameOf(vs, field(h, "source")), " 外的存活角色获得【冲淹】。"), "system")
+		return pushLog(skillVoiceCue(vnext, field(h, "source"), "jiang/chongyan"), concat("第 ", field(vs, "round"), " 轮开始：【毁堤】生效，除 ", nameOf(vs, field(h, "source")), " 外的存活角色获得【冲淹】。"), "system")
 	}
 	if truth(binary("===", field(vs, "round"), field(h, "aftermathRound"))) {
 		var vnext V = object(spread{vs}, pair{"players", method(field(vs, "players"), "map", fn(func(args ...V) V {
 			var vp V = argument(args, 0)
 			return choose(field(vp, "alive"), func() V { return object(spread{vp}, pair{"chongyan", false}, pair{"yuhuo", true}) }, func() V { return vp })
 		}))})
-		return clearAlliedYuhuo(pushLog(vnext, concat("第 ", field(vs, "round"), " 轮开始：所有存活角色失去【冲淹】，获得【余祸】。"), "system"))
+		return aftermathVoice(clearAlliedYuhuo(pushLog(vnext, concat("第 ", field(vs, "round"), " 轮开始：所有存活角色失去【冲淹】，获得【余祸】。"), "system")), field(h, "source"))
+	}
+	if number(field(vs, "round")) > number(field(h, "aftermathRound")) {
+		return aftermathVoice(vs, field(h, "source"))
 	}
 	return vs
 }
@@ -227,6 +230,7 @@ func beginDraw(args ...V) V {
 		return choose(field(pl, "meng"), func() V { return object(spread{pl}, pair{"meng", false}) }, func() V { return pl })
 	}))})
 	vnext = pushLog(vnext, concat("", nameOf(vnext, field(vp, "id")), " 的摸牌阶段开始，清除所有“盟”标记，发动【联谋】。"), "system")
+	vnext = skillVoiceCue(vnext, field(vp, "id"), jiangTake("lianmou", int(number(coalesce(field(vp, "turns"), func() V { return field(vs, "round") })))))
 	return processOffers(object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "lianmou"}, pair{"source", field(vp, "id")}, pair{"queue", seatSequence(vnext, field(vp, "id"))}, pair{"bonus", float64(0)})}))
 }
 func finishDraw(args ...V) V {
@@ -240,6 +244,9 @@ func finishDraw(args ...V) V {
 	var vn V = choose(field(vp, "yuhuo"), func() V { return method(vMath, "ceil", binary("/", count, float64(2))) }, func() V { return count })
 	var before V = field(field(vp, "hand"), "length")
 	var vnext V = draw(object(spread{vs}, pair{"skillPrompt", nil}, pair{"phase", "play"}), field(vp, "id"), vn)
+	if truth(field(field(vp, "lp"), "luanquan")) {
+		vnext = lanpingVoice(vnext, field(vp, "id"), "luanquan-1", "luanquan-2")
+	}
 	if truth(and(field(vp, "yuhuo"), func() V { return binary("!==", count, vn) })) {
 		vnext = boardCue(vnext, object(pair{"kind", "aftermath"}, pair{"pid", field(vp, "id")}, pair{"normal", count}, pair{"actual", vn}))
 	}

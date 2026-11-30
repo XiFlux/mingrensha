@@ -5,14 +5,14 @@
  */
 import type { CardKind, SeatPos } from '../game/types';
 import { connectMusic, duckMusic, setMusicVolume } from './music';
-import { connectCardVoices, enqueueCardVoice, setCardVoiceVolume } from './cardVoice';
+import { connectCardVoices, enqueueVoice, setCardVoiceVolume, type VoiceKey } from './cardVoice';
 
 export type SfxName =
   | 'ui' | 'select' | 'target' | 'deselect'
   | 'slap' | 'draw' | 'discard' | 'flip'
   | 'shot' | 'dodge' | 'heal' | 'glass' | 'riffle' | 'drum' | 'volley' | 'burst' | 'tear' | 'swipe' | 'silenced'
   | 'cock' | 'vest' | 'mirror' | 'engine'
-  | 'armor' | 'hurt' | 'death' | 'bell' | 'chip' | 'alert' | 'win' | 'lose'
+  | 'armor' | 'hurt' | 'hp-loss' | 'death' | 'bell' | 'chip' | 'alert' | 'win' | 'lose'
   | 'ink-boil' | 'flood-wash' | 'shield-forge' | 'cai-ruler' | 'cai-mercy'
   | 'bridge-break' | 'sleeve-slip' | 'lift' | 'land' | 'huidi' | 'fenggong' | 'skill';
 
@@ -62,20 +62,22 @@ const recordings: Partial<Record<SfxName, string>> = {
   'bridge-break': 'bridge-break', 'sleeve-slip': 'sleeve-slip',
   win: 'win', lose: 'lose',
   slap: 'felt-slap', draw: 'paper-draw', dodge: 'silk-dodge',
-  hurt: 'wood-impact', bell: 'turn-bell', armor: 'armor-clink',
+  'hp-loss': 'wood-impact', bell: 'turn-bell', armor: 'armor-clink',
 };
-const buffers = new Map<SfxName, AudioBuffer>();
+const hitTakes = { normal: ['hit-felt-a','hit-felt-b'], heavy: ['hit-heavy-a','hit-heavy-b'] };
+const nextHitTake = { normal: 0, heavy: 0 };
+const buffers = new Map<string, AudioBuffer>();
 
 function loadRecordings(c: AudioContext) {
   const base = import.meta.env.DEV ? '/assets/audio/' : './assets/audio/';
-  for (const [key, file] of Object.entries(recordings)) {
+  for (const file of [...Object.values(recordings), ...hitTakes.normal, ...hitTakes.heavy]) {
     void fetch(base + file + '.wav')
       .then(response => {
         if (!response.ok) throw Error(String(response.status));
         return response.arrayBuffer();
       })
       .then(bytes => c.decodeAudioData(bytes))
-      .then(buffer => buffers.set(key as SfxName, buffer))
+      .then(buffer => buffers.set(file, buffer))
       .catch(() => { /* The synthesized voice covers loading and unavailable audio files. */ });
   }
 }
@@ -397,14 +399,14 @@ const voices: Record<SfxName, (o: Out, n: number) => void> = {
     osc.start(t); lfo.start(t);
     osc.stop(t + 0.85); lfo.stop(t + 0.85);
   },
-  // 受伤：闷击 + 低沉不协和
+  // 首次加载采样期间，用相同的短枪响轮廓衔接。
   hurt: (o, n) => {
-    const s = Math.min(1.3, 0.85 + n * 0.15);
-    noise(o, 0, { type: 'lowpass', f: 1400, f2: 200, peak: 0.7 * s, a: 0.001, d: 0.14 });
-    tone(o, 0, { f: 180, f2: 55, peak: 0.9 * s, a: 0.002, d: 0.28 });
-    tone(o, 0.01, { f: 233, f2: 207, type: 'triangle', peak: 0.08 * s, a: 0.01, d: 0.35 });
-    tone(o, 0.01, { f: 247, f2: 220, type: 'triangle', peak: 0.07 * s, a: 0.01, d: 0.35 });
+    const heavy = n >= 2;
+    noise(o, 0, {type:'bandpass', f:2100, f2:1120, peak:.60, a:.002, d:.039});
+    noise(o, .014, {type:'bandpass', f:1250, f2:570, peak:.28, a:.002, d:heavy ? .10 : .067});
+    tone(o, .002, {f:heavy ? 273 : 305, f2:heavy ? 142 : 184, peak:heavy ? .45 : .31, a:.003, d:heavy ? .14 : .09});
   },
+  'hp-loss': (o) => tone(o, 0, {f:136, f2:91, peak:.38, a:.007, d:.13}),
   armor: (o) => bellish(o, 0, 706, .16, .20, [1, 1.61, 2.87]),
   // 阵亡：低沉的锣
   death: (o) => {
@@ -472,12 +474,16 @@ const voices: Record<SfxName, (o: Out, n: number) => void> = {
 /** 空间感：本人在左下，对手按座位分布在声场里 */
 const PAN: Record<SeatPos, number> = { self: -0.25, leftUpper: -0.6, rightUpper: 0.6, left: -0.6, topLeft: -0.4, top: 0, topRight: 0.4, right: 0.6 };
 export function playCardVoice(kind: CardKind, female: boolean, seat?: SeatPos) {
-  if (!prefs.on || !prefs.voiceVol || (!gestureSeen && ctx?.state !== 'running')) return;
-  enqueueCardVoice(kind, female, seat ? PAN[seat] * 0.45 : 0);
+  playVoice(`${female ? 'female' : 'male'}/${kind}`, seat);
 }
 
-const SEND: Partial<Record<SfxName, number>> = { 'bridge-break': 0.09, 'sleeve-slip': 0.04, ui: 0.05, select: 0.05, deselect: 0.05, target: 0.15, shot: 0.25, slap: .10, draw: .07, dodge: .14, hurt: .18, volley: 0.45, burst: 0.55, death: 0.7, bell: 0.45, win: 0.08, lose: 0.12, heal: 0.4, glass: 0.4, drum: 0.5 };
-const GAIN: Partial<Record<SfxName, number>> = { 'bridge-break': 0.83, 'sleeve-slip': 0.92, shot: 0.45, volley: 0.62, burst: 0.7, ui: 0.8, huidi: 0.85 };
+export function playVoice(key: VoiceKey, seat?: SeatPos) {
+  if (!prefs.on || !prefs.voiceVol || (!gestureSeen && ctx?.state !== 'running')) return;
+  enqueueVoice(key, seat ? PAN[seat] * 0.45 : 0);
+}
+
+const SEND: Partial<Record<SfxName, number>> = { 'bridge-break': 0.09, 'sleeve-slip': 0.04, ui: 0.05, select: 0.05, deselect: 0.05, target: 0.15, shot: 0.25, slap: .10, draw: .07, dodge: .14, hurt: .075, 'hp-loss': .07, volley: 0.45, burst: 0.55, death: 0.7, bell: 0.45, win: 0.08, lose: 0.12, heal: 0.4, glass: 0.4, drum: 0.5 };
+const GAIN: Partial<Record<SfxName, number>> = { 'bridge-break': 0.83, 'sleeve-slip': 0.92, shot: 0.45, volley: 0.62, burst: 0.7, ui: 0.8, 'hp-loss': .43, hurt: .90, huidi: 0.85 };
 
 /** 优先级：本人决策提醒 > 濒死/伤亡/伤害 > 卡牌动作 > 普通点击。高优先级声音响起后的短时间内，低优先级的点击类声音让路 */
 const PRIORITY: Partial<Record<SfxName, number>> = { 'flood-wash': 3, 'shield-forge': 3, 'cai-mercy': 4, alert: 4, bell: 4, death: 3, hurt: 3, win: 3, lose: 3, huidi: 3, fenggong: 3, ui: 0, select: 0, deselect: 0, target: 0, chip: 0, lift: 1, land: 1 };
@@ -491,7 +497,7 @@ export function playSfx(name: SfxName, opt: { seat?: SeatPos; n?: number; delay?
     if (!prefs.on || prefs.vol <= 0 || opt.signal?.aborted) return;
     const now = performance.now();
     // 同一音色 40ms 内不叠加，避免批量状态更新时爆音
-    if (now - (lastAt[name] ?? 0) < 40) return;
+    if (name !== 'hurt' && now - (lastAt[name] ?? 0) < 40) return;
     const pri = PRIORITY[name] ?? 2;
     if (pri === 0 && now < loudUntil) return;
     if (pri >= 3) loudUntil = now + 160;
@@ -499,15 +505,20 @@ export function playSfx(name: SfxName, opt: { seat?: SeatPos; n?: number; delay?
     const o = bus(opt.seat ? PAN[opt.seat] : 0, SEND[name] ?? 0.25, GAIN[name] ?? 1);
     if (!o || !ctx) return;
     if (pri >= 3) duckMusic(name === 'huidi' || name === 'fenggong' ? 1.25 : 0.48);
-    const recording = buffers.get(name);
+    let file = recordings[name];
+    if (name === 'hurt') {
+      const tier = (opt.n ?? 1) >= 2 ? 'heavy' : 'normal';
+      const takes = hitTakes[tier];
+      file = takes[nextHitTake[tier]++ % takes.length];
+    }
+    const recording = file && buffers.get(file);
     if (!recording) {
       voices[name](o, opt.n ?? 1);
       return;
     }
     const source = ctx.createBufferSource();
     source.buffer = recording;
-    const weight = name === 'hurt' ? 1 / (1 + .04 * Math.min(3, (opt.n ?? 1) - 1)) : 1;
-    source.playbackRate.value = weight * (name === 'bell' || name === 'win' || name === 'lose' || name === 'ink-boil' || name === 'shield-forge' || name === 'flood-wash' ? 1 : jitter(.032));
+    source.playbackRate.value = name === 'bell' || name === 'win' || name === 'lose' || name === 'ink-boil' || name === 'shield-forge' || name === 'flood-wash' ? 1 : jitter(.032);
     if (opt.signal) {
       const c = ctx;
       const fade = c.createGain();

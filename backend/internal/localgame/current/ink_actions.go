@@ -760,7 +760,7 @@ func dafen(args ...V) V {
 				return object(spread{pl}, pair{"hp", binary("-", field(pl, "hp"), vn)})
 			}), "达奋")
 			vout = pushLog(vout, concat("伸治的【达奋】：", nameOf(vout, field(vp, "id")), " 弃置了 ", vn, " 张墨水牌，失去 ", vn, " 点体力（", method(vMath, "max", float64(0), field(field(field(vout, "players"), field(vp, "id")), "hp")), "/", field(field(field(vout, "players"), field(vp, "id")), "maxHp"), "）。"), "hurt")
-			vout = object(spread{vout}, pair{"hurt", object(pair{"playerId", field(vp, "id")}, pair{"key", field(vout, "seq")}, pair{"amount", vn})}, pair{"seq", binary("+", field(vout, "seq"), float64(1))})
+			vout = healthLossFx(vout, field(vp, "id"), vn, "cost", undef)
 			if truth(and(binary("<=", field(field(field(vout, "players"), field(vp, "id")), "hp"), float64(0)), func() V { return binary("!==", field(vout, "phase"), "over") })) {
 				var shinji V = field(method(field(vout, "players"), "find", fn(func(args ...V) V {
 					var vx V = argument(args, 0)

@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+// Run against the dev server after building the current Go/Wasm engine.
+const base=process.argv[2] ?? 'http://localhost:5180';
+const out='output/checks/yince-duel';
+await mkdir(out,{recursive:true});
+const browser=await chromium.launch({channel:'msedge'});
+try {
+  for (const scenario of ['win','tie','loss']) {
+    const reduced=scenario==='tie';
+    const page=await browser.newPage({viewport:{width:1280,height:720},reducedMotion:reduced?'reduce':'no-preference'});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.addInitScript(({scenario,reduced})=>{
+      localStorage.setItem('mrs.reduced',String(reduced));
+      // Only seed the opening state. The normal reducer settles the choice under test.
+      let bridge;
+      Object.defineProperty(window,'__mrsLocalEngineCall',{get:()=>bridge,set:native=>{
+        bridge=request=>{
+          const result=native(request);
+          if (JSON.parse(request).method!=='salon/createGame') return result;
+          const call=(method,...args)=>JSON.parse(native(JSON.stringify({protocol:1,method:'salon/'+method,args}))).value;
+          const envelope=JSON.parse(result);
+          let s=call('reducer',envelope.value,{type:'CAI_PASS'});
+          s.players=s.players.map(p=>({...p,hand:[],equips:{},hp:p.maxHp}));
+          s.players[3].hp=1;
+          const face=(id,kind,rank)=>({id,kind,rank,suit:'heart'});
+          s.players[0].hand=[face('cai-demo-1','sha',5)];
+          s.players[1].equips.armor=face('cai-demo-2','vest',13);
+          if (scenario==='win') s.players[0].hand.push(face('cai-demo-3','tao',2));
+          if (scenario==='loss') s.players[1].hand.push(face('cai-demo-4','shan',6));
+          s=call('reducer',{...s,phase:'resolving',pending:{type:'sha',source:1,target:3,dmg:1,black:false,wx:true}},{type:'RESOLVE'});
+          if(s.phase==='respond') s=call('reducer',{...s,viewerId:3},{type:'GIVE_UP'});
+          envelope.value=s;
+          return JSON.stringify(envelope);
+        };
+      }});
+    },{scenario,reduced});
+    await page.goto(base+'/?mode=caiyp');
+    const actions=page.getByRole('group',{name:'隐恻',exact:true});
+    await actions.getByRole('button',{name:'发动',exact:true}).click();
+    await actions.getByRole('button',{name:/红桃/}).click();
+    await actions.getByRole('button',{name:'确认弃置'}).click();
+    const duel=page.locator('.yince-duel');
+    await duel.waitFor();
+    assert.equal(await duel.locator('h3').first().textContent(),'蔡元培');
+    if (!reduced) assert.equal(await duel.locator('.yince-card').count(),0);
+    await duel.locator('.yince-card').first().waitFor();
+    assert.equal(await duel.locator('.yince-card').count(),reduced?2:3);
+    if (reduced) {
+      assert.equal(await duel.locator('.yince-vs').textContent(),'平局');
+      assert.equal(await duel.locator('.yince-seal').count(),0);
+      assert.equal(await duel.locator('.yince-card').first().evaluate(el=>getComputedStyle(el).animationName),'none');
+    } else {
+      const side=scenario==='win'?0:1;
+      await duel.locator('.yince-contestant').nth(side).locator('.yince-seal').waitFor();
+    }
+    await page.screenshot({path:out+'/'+scenario+'.png'});
+    await duel.waitFor({state:'detached'});
+    if(scenario==='win') await page.locator('[data-pid="3"] .yince-heal').waitFor();
+    else assert.equal(await page.locator('.yince-heal').count(),0);
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log('PASS yince duel '+scenario);
+  }
+} finally {await browser.close();}

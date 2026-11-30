@@ -64,6 +64,8 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 
 ## PR 交付
 
+隐恻演出可在构建本次 Wasm 并启动开发服务后运行 `node scripts/yince-duel-ui-check.mjs http://localhost:5180`，覆盖胜、负、平、减少动态与第三方回复。蒋介石跨轮语音、伤害与技能失去体力的回归在 `scripts/salon/skill-audio-check.ts`，随 `check:salon` 执行。
+
 版本 PR 按[贡献规范的标签流程](../../../../CONTRIBUTING.md#版本-pr-与标签)逐版填写更新说明、验证提交和已有部署包的构建提交。维护者合并后核对远端标签实际指向的提交 SHA，并在 PR 中记录结果。
 
 使用 `.github/pull_request_template.md`，描述具体触发条件、结果、范围、适用命令与结果、截图和兼容性风险。AI 辅助时补充已读取的项目技能及适用参考、关键约束如何落实、未验证项；不需要提交模型推理过程或完整对话。

@@ -105,6 +105,9 @@ func kill(args ...V) V {
 		vnext = addMoment(vnext, float64(2), concat("", who(vnext, victim), " 阵亡"))
 	}
 	vnext = pushLog(vnext, concat("", nameOf(vnext, victim), " 阵亡", roleText, "。"), "hurt")
+	if field(dead, "charId") == "lanping" {
+		vnext = skillVoiceCue(vnext, victim, "lanping/death")
+	}
 	if truth(and(and(and(isIdentityMode(field(vnext, "mode")), func() V { return binary("!==", source, nil) }), func() V { return binary("!==", source, victim) }), func() V { return field(field(field(vnext, "players"), source), "alive") })) {
 		if truth(binary("===", field(dead, "role"), "rebel")) {
 			vnext = draw(vnext, source, float64(3))
@@ -517,7 +520,7 @@ func applyDamage(args ...V) V {
 			}))})
 		}
 	}
-	return continueDamage(object(spread{vs}, pair{"damageContext", object(pair{"target", target}, pair{"source", source}, pair{"total", amount}, pair{"remaining", amount}, pair{"hpLoss", float64(0)}, pair{"bySha", bySha}, pair{"point", float64(0)}, pair{"fromSkill", fromSkill})}))
+	return continueDamage(object(spread{vs}, pair{"damageContext", object(pair{"event", field(vs, "seq")}, pair{"target", target}, pair{"source", source}, pair{"total", amount}, pair{"remaining", amount}, pair{"hpLoss", float64(0)}, pair{"bySha", bySha}, pair{"point", float64(0)}, pair{"fromSkill", fromSkill})}))
 }
 func gainArmor(args ...V) V {
 	var vs V = argument(args, 0)
@@ -580,7 +583,7 @@ func continueDamage(args ...V) V {
 			var pl V = argument(args, 0)
 			return object(spread{pl}, pair{"hp", hp})
 		}))
-		vnext = object(spread{vnext}, pair{"hurt", object(pair{"playerId", field(vp, "id")}, pair{"key", field(vnext, "seq")}, pair{"amount", float64(1)})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))})
+		vnext = healthLossFx(vnext, field(vp, "id"), float64(1), "damage", field(ctx, "event"))
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vp, "id")), " 受到第 ", field(step, "point"), "/", field(ctx, "total"), " 点伤害，体力 ", method(vMath, "max", float64(0), hp), "/", field(vp, "maxHp"), "。"), "hurt")
 		if truth(binary("<=", hp, float64(0))) {
 			if truth(binary("===", field(vnext, "mode"), "demo6")) {

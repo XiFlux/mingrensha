@@ -42,6 +42,7 @@ func useWeian(args ...V) V {
 	var who V = nameOf(vs, pid)
 	var vnext V = object(spread{vs}, pair{"ask", nil}, pair{"selectedCardId", nil})
 	if truth(binary("===", lv, float64(1))) {
+		vnext = lanpingVoice(vnext, pid, "weian-1a", "weian-1b")
 		var vp V = field(field(vnext, "players"), pid)
 		var all V = realHand(vp)
 		vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
@@ -55,6 +56,7 @@ func useWeian(args ...V) V {
 		vnext = pushLog(vnext, concat("", who, " 发动【危安】，弃置所有 ", field(all, "length"), " 张手牌，", nameOf(vnext, source), " 的【杀】对其无效。"), "system")
 		return object(spread{vnext}, pair{"pending", nil}, pair{"phase", "play"})
 	}
+	vnext = lanpingVoice(vnext, pid, "weian-2a", "weian-2b")
 	vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
 		var pl V = argument(args, 0)
 		return object(spread{pl}, pair{"lp", object(spread{field(pl, "lp")}, pair{"weianLost", true})})
@@ -72,6 +74,7 @@ func checkFenggong(args ...V) V {
 		return vs
 	}
 	var vnext V = pushLog(vs, concat("", nameOf(vs, field(vp, "id")), " 已存活 2 回合，觉醒技【逢共】触发：更名为“江青”。"), "system")
+	vnext = lanpingVoice(vnext, field(vp, "id"), "fenggong-1", "fenggong-2")
 	if truth(field(vp, "isHuman")) {
 		return object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "fenggong"}, pair{"source", field(vp, "id")}, pair{"picks", array()})})
 	}

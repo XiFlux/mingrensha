@@ -7,6 +7,7 @@ import { CHARACTERS } from '../game/characters';
 import { skillsOf } from '../game/skills';
 import type { Card, CardKind, Suit } from '../game/types';
 import { CardFace } from './CardFace';
+import { SkillVoiceButton } from './SkillVoiceButton';
 
 type Filter = '全部' | '基本牌' | '锦囊牌' | '装备牌' | '术语';
 const FILTERS: Filter[] = ['全部', '基本牌', '锦囊牌', '装备牌', '术语'];
@@ -59,7 +60,7 @@ function relatedSkills(kind: CardKind) {
   return CHARACTERS.flatMap((ch) => skillsOf(ch.id).filter((s) => s.text.includes(`【${name}】`)).map((s) => ({ who: ch.name, ...s })));
 }
 
-export function CardGallery({ onBack, initialKind = 'sha' }: { onBack: () => void; initialKind?: CardKind }) {
+export function CardGallery({ onBack, initialKind = 'sha', inMatch = false }: { onBack: () => void; initialKind?: CardKind; inMatch?: boolean }) {
   const stats = useMemo(deckStats, []);
   const [filter, setFilter] = useState<Filter>('全部');
   const [query, setQuery] = useState('');
@@ -196,6 +197,7 @@ export function CardGallery({ onBack, initialKind = 'sha' }: { onBack: () => voi
                     <div key={`${s.who}-${s.id}`} className="codex-skill">
                       <h4>
                         {s.name}
+                        {!inMatch && <SkillVoiceButton skill={s.id} />}
                         <small>
                           {s.who} · {s.tag}
                         </small>

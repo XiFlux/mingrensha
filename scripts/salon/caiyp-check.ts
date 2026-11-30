@@ -68,6 +68,10 @@ test('隐恻按实体张数清空双方同花色手牌装备，自救后恢复�
   assert.equal(s.players[0].equips.weapon,undefined);assert.equal(s.players[1].equips.armor,undefined);
   assert.equal(s.discard.length,3);assert.equal(s.phase,'play');assert.equal(s.damageContext,null);
   assert.equal(s.players[0].yinceRound,s.round);
+  const cue=s.boardCues?.at(-1);
+  assert.ok(cue?.kind==='yince');
+  assert.deepEqual(cue.contest,{cai:0,opponent:1,ownCards:[{kind:'sha',rank:1},{kind:'mauser',rank:2}],opponentCards:[{kind:'vest',rank:13}]});
+  for (const p of s.players) assert.deepEqual(playerView(s,p.id).boardCues?.at(-1),cue);
   const later={...s,round:s.round+1};
   assert.equal(hit(later,1,0).skillPrompt?.type,'yince');
   assert.notEqual(hit(s,1,0).skillPrompt?.type,'yince');
@@ -76,6 +80,8 @@ test('平局、放弃、无伤害来源、自身为伤害来源',()=>{
   let s=fixture();s.players[3].hp=1;s.players[0].hand=[card('spade'),card('diamond','tao')];s.players[1].hand=[card('spade')];
   const entered=hit(s,1,3);assert.equal(entered.skillPrompt?.type,'yince');
   const tie=reducer(entered,{type:'YINCE',suit:'spade'});assert.equal(tie.players[3].hp,0);assert.equal(tie.phase,'dying');
+  const cue=tie.boardCues?.at(-1);
+  assert.ok(cue?.kind==='yince' && cue.pid===3 && cue.contest?.cai===0 && cue.contest.opponent===1 && cue.own===cue.opposing);
   const skipped=reducer(entered,pass);assert.equal(skipped.phase,'dying');assert.equal(skipped.players[0].yinceRound,undefined);
   assert.notEqual(hit(s,0,3).skillPrompt?.type,'yince');
   const dying={...entered,skillPrompt:null,phase:'dying' as const,dying:{victim:3,source:null,queue:[0,1]}};

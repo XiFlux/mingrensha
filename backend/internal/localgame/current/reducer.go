@@ -84,7 +84,9 @@ func autoFinish(args ...V) V {
 			vs = vnext
 		}
 	}
-	return choose(binary("===", vs, s0), func() V { return vs }, func() V { return object(spread{vs}, pair{"cardCalls", field(s0, "cardCalls")}) })
+	return choose(binary("===", vs, s0), func() V { return vs }, func() V {
+		return object(spread{vs}, pair{"cardCalls", field(s0, "cardCalls")}, pair{"boardCues", field(s0, "boardCues")}, pair{"healthLossCues", field(s0, "healthLossCues")})
+	})
 }
 
 /** 虚拟牌不进入弃牌堆、牌堆或“奸” */
@@ -496,6 +498,8 @@ func reduce(args ...V) V {
 				var vp V = argument(args, 0)
 				return object(spread{vp}, pair{"huidiUsed", true})
 			}))
+			pid := field(va, "playerId")
+			vnext = skillVoiceCue(vnext, pid, jiangTake("huidi", int(number(field(vs, "round"))+number(pid))))
 			return pushLog(object(spread{vnext}, pair{"huidi", object(pair{"source", field(va, "playerId")}, pair{"floodRound", binary("+", field(vs, "round"), float64(1))}, pair{"aftermathRound", binary("+", field(vs, "round"), float64(2))})}), concat("", nameOf(vs, field(va, "playerId")), " 发动限定技【毁堤】：第 ", binary("+", field(vs, "round"), float64(1)), " 轮【冲淹】，第 ", binary("+", field(vs, "round"), float64(2)), " 轮【余祸】。"), "system")
 		}
 	case "LIANMOU_OFFER":

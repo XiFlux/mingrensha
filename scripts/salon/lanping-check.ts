@@ -24,6 +24,8 @@ function deal(s: GameState, pid: number, kind: CardKind): Card {
   return c;
 }
 const step = (s: GameState, a: Action) => reducer(s, a);
+const voiceCount = (s: GameState, prefix: string) =>
+  (s.boardCues ?? []).filter(c => c.kind === 'skill-voice' && c.pid === 0 && c.key.startsWith('lanping/' + prefix)).length;
 function settle(s: GameState) {
   for (let i = 0; i < 100 && s.phase === 'resolving'; i++) s = step(s, { type: 'RESOLVE' });
   return s;
@@ -41,6 +43,7 @@ function shaAtLanping(s: GameState) {
   s = step(s, { type: 'AI_PLAY', playerId: 1, cardId: c.id });
   const q = s.pending?.type === 'aoe' ? s.pending.queue : null;
   check('戏骨：帮派火并的目标不含蓝萍', !!q && !q.includes(0) && q.length === 3, q);
+  check('戏骨：实际使用群攻时播一句', voiceCount(s, 'xigu-') === 1);
 }
 // 2. 危安 1 级（本人）：询问 → 弃置所有手牌（装备保留），此杀无效
 {
@@ -52,9 +55,11 @@ function shaAtLanping(s: GameState) {
   s.players[0].equips = { armor };
   s = shaAtLanping(s);
   check('危安 1 级：被杀指定时提供危安选项', s.phase === 'respond' && s.ask?.weian === 1, s.ask);
+  check('危安：询问时不预播', voiceCount(s, 'weian-') === 0);
   s = step(s, { type: 'WEIAN' });
   s = settle(s);
   check('危安 1 级：弃置所有手牌、保留装备，不掉体力', s.players[0].hand.length === 0 && !!s.players[0].equips.armor && s.players[0].hp === 3, { hand: s.players[0].hand.length, equips: s.players[0].equips, hp: s.players[0].hp });
+  check('危安：一级用年轻蓝萍的台词', voiceCount(s, 'weian-1') === 1 && voiceCount(s, 'weian-2') === 0);
 }
 // 3. 没有手牌时不能发动 1 级危安（只有装备也不行）
 {
@@ -72,6 +77,7 @@ function shaAtLanping(s: GameState) {
   s.turn = 4;
   s = step(s, { type: 'END_TURN' });
   check('逢共：第 3 个回合准备阶段触发觉醒，尚未摸牌', s.phase === 'skill' && s.skillPrompt?.type === 'fenggong' && s.players[0].hand.length === 0, { phase: s.phase, prompt: s.skillPrompt?.type, hand: s.players[0].hand.length });
+  check('逢共：觉醒时播一句', voiceCount(s, 'fenggong-') === 1);
   s = step(s, { type: 'FENGGONG_TOGGLE', pick: 2 });
   s = step(s, { type: 'FENGGONG_TOGGLE', pick: 3 });
   const blocked = step(s, { type: 'FENGGONG_TOGGLE', pick: 1 });
@@ -80,6 +86,7 @@ function shaAtLanping(s: GameState) {
   s = step(s, { type: 'FENGGONG_CONFIRM' });
   const p = s.players[0];
   check('逢共：确认后进入摸牌，乱权摸 4 张', s.phase === 'play' && s.players[0].hand.length === 4, { phase: s.phase, hand: s.players[0].hand.length });
+  check('乱权：额外摸牌播一句，不重复觉醒语音', voiceCount(s, 'luanquan-') === 1 && voiceCount(s, 'fenggong-') === 1);
   check('逢共：更名江青，乱权替代戏骨，体力上限 +1', nameOf(s, 0) === '江青' && p.lp!.awakened && p.lp!.luanquan && !p.lp!.xigu && p.maxHp === 4 && p.hp === Math.min(4, hpBefore + 1), { name: nameOf(s, 0), lp: p.lp, hp: p.hp, maxHp: p.maxHp });
   check('乱权：跳过弃牌阶段', (() => { s.players[0].hand = s.deck.slice(0, 9); return discardNeed(s, 0) === 0; })());
 }
@@ -119,6 +126,7 @@ function shaAtLanping(s: GameState) {
   const srcBefore = s.players[1].hand.length;
   s = step(s, { type: 'WEIAN' });
   check('危安 2 级：进入选牌', s.phase === 'pick', s.phase);
+  check('危安：二级用江青的台词', voiceCount(s, 'weian-2') === 1 && voiceCount(s, 'weian-1') === 0);
   s = step(s, { type: 'PICK_CARD', area: 'hand', requestId: s.takeRequest!.id, revision: s.takeRequest!.revision, slot: 0 });
   s = settle(s);
   check('危安 2 级：来源少一张牌，本人不掉血，失去危安', s.players[1].hand.length === srcBefore - 1 && s.players[0].hp === 3 && s.players[0].lp!.weianLost, { src: s.players[1].hand.length, hp: s.players[0].hp, lp: s.players[0].lp });
@@ -141,6 +149,15 @@ function shaAtLanping(s: GameState) {
   s = step(s, { type: 'END_TURN' });
   const lp = s.players[0].lp!;
   check('电脑：自动觉醒，强化危安 + 体力上限', lp.awakened && lp.weian === 2 && s.players[0].maxHp === 4, lp);
+}
+
+{
+  let s = fixture();
+  s.players[0].hp = 1;
+  s = shaAtLanping(s);
+  if (s.phase === 'respond') s = settle(step(s, {type: 'GIVE_UP'}));
+  if (s.phase === 'dying') s = settle(step(s, {type: 'DYING_PASS'}));
+  check('蓝萍：确认阵亡只播一次遗言', !s.players[0].alive && voiceCount(s, 'death') === 1, s.phase);
 }
 
 console.log(failed ? `\n${failed} 项未通过` : '\n全部通过');

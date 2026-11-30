@@ -361,11 +361,11 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   }, [respondKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lastHurt = useRef<number | null>(null);
-  const waterMoving = !reduced && boardCues.some(c=>c.kind==='flood');
+  const resolvingBoardEffect = boardCues.some(c=>(c.kind==='flood' && !reduced) || (c.kind==='yince' && c.contest));
   /* 结算与电脑行动的节奏 */
   useEffect(() => {
     // 技能演出期间暂停结算与电脑行动
-    if (online || overlayOpen || guessPicker || cutin || deathAsk || waterMoving) return;
+    if (online || overlayOpen || guessPicker || cutin || deathAsk || resolvingBoardEffect) return;
     // 刚结算完伤害或击杀时多停 0.5 秒，让玩家看清结果
     const hurtPause = state.hurt && state.hurt.key !== lastHurt.current ? 500 : 0;
     if (state.hurt) lastHurt.current = state.hurt.key;
@@ -380,7 +380,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
       }, (deathChoice === 'fast' ? 260 : SPEED_MS[speed]) + (deathChoice === 'fast' ? 0 : hurtPause));
       return () => window.clearTimeout(t);
     }
-  }, [state, flyMs, reduced, speed, spectating, overlayOpen, guessPicker, cutin, deathAsk, deathChoice, online, waterMoving]);
+  }, [state, flyMs, reduced, speed, spectating, overlayOpen, guessPicker, cutin, deathAsk, deathChoice, online, resolvingBoardEffect]);
 
   /* 键盘：Esc 取消；空格 = 当前询问的主按钮 */
   const spaceAction = useRef<(() => void) | null>(null);
@@ -966,13 +966,13 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
         onRedraw={() => dispatch({type:'MULLIGAN_REDRAW'})} onKeep={() => dispatch({type:'MULLIGAN_KEEP'})}/>}
       <TargetCardPickerHost view={flights.length ? null : pickerView} dispatch={dispatch} reduced={reduced} />
       <CardTransferLayer flights={state.phase === 'over' ? [] : flights} onDone={transferDone} viewerCanReadInk={canReadInk(human)} />
-      <BoardEffects cues={boardCues} viewer={HUMAN} reduced={reduced}/>
+      <BoardEffects cues={boardCues} viewer={HUMAN} reduced={reduced} players={state.players}/>
       {huangChoosing&&myTurn&&<HuangBangzhuPanel state={state} dispatch={dispatch} onClose={()=>setHuangChoosing(false)}/>}
       <XuSkillPanel state={state} dispatch={dispatch}/>
       <SongSkillPanel state={state} dispatch={dispatch}/>
       <SkillCutinLayer cutin={cutin} />
-      {cardsOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="卡牌图鉴"><CardGallery initialKind={(()=>{const c=visibleCards.find(c=>c.id===(previewId.current??state.selectedCardId))??visibleCards[0];return c&&!hidden(c)?c.kind:undefined;})()} onBack={() => setCardsOpen(false)} /></div>}
-        {codexOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="名人图鉴"><CodexScreen initialId={human.charId} onBack={() => setCodexOpen(false)} /></div>}
+      {cardsOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="卡牌图鉴"><CardGallery inMatch initialKind={(()=>{const c=visibleCards.find(c=>c.id===(previewId.current??state.selectedCardId))??visibleCards[0];return c&&!hidden(c)?c.kind:undefined;})()} onBack={() => setCardsOpen(false)} /></div>}
+        {codexOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="名人图鉴"><CodexScreen inMatch initialId={human.charId} onBack={() => setCodexOpen(false)} /></div>}
     </ClockContext.Provider>
   );
 }

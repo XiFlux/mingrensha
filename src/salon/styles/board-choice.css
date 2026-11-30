@@ -47,9 +47,4 @@
 .compact-ink .huomo-empty {color:#675337}
 .compact-ink .huomo-pos {color:#5a472e;font-variant-numeric:tabular-nums}
 
-.board-marker>.cai-verdict{display:grid;text-align:center;gap:2px;min-width:108px;border:1px solid #b9a16e;background:#243c34f5;box-shadow:0 3px 14px #101a12a8}
-.cai-verdict small{font:12px var(--sans);color:#f2e8cd}.cai-verdict em{font:600 14px var(--serif);color:#efe0ae}
-.motion-yince>.cai-verdict{animation:cai-verdict 2s ease both}
-@keyframes cai-verdict{0%,100%{opacity:0}10%,88%{opacity:1}}
-
 .reduced .seat-aim-glyph svg {animation:none}

@@ -1,0 +1,15 @@
+《名人杀》语音
+
+蓝萍与江青的十一句台词剪自制作者提供的 11 月 30 日录音《总.mp3》，包括戏骨两句、一级和二级危安各两句、逢共两句、乱权两句和阵亡一句。台词文本依制作者提供的角色设定表整理。
+
+蒋介石的六句技能台词为游戏创作，本版剪自制作者提供的 11 月 29 日定稿录音。前期 GPT-SoVITS Fabric 音色参考取自 1945 年胜利广播，该历史录音在 Wikimedia Commons 标为公有领域。
+https://commons.wikimedia.org/wiki/File:Chiang_Kai-shek_on_the_end_of_World_War_II_(1945).ogg
+
+本版的男女宣牌声均为原创合成音色。使用本地 Qwen3-TTS VoiceDesign，以成熟普通话播音员的声线分别演绎整套牌名，再逐张剪辑。男声的“闪”“顺手牵羊”“无中生有”“无懈可击”“帮派火并”使用同一版宣牌录音作为参考，在 GPT-SoVITS Fabric V5 Turbo 中补录。
+https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+
+语音引擎
+https://github.com/Turing-Mirror/GPT-SoVITS-Fabric
+https://github.com/RVC-Boss/GPT-SoVITS
+
+普通命中与重击使用原创合成的短枪响，每类各两条，包含开裂声、中频共鸣和近距离反射声，经峰值限制后输出。
