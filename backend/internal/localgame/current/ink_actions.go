@@ -352,6 +352,7 @@ func markXuewang(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"xuewang", array(spread{coalesce(field(vp, "xuewang"), func() V { return array() })}, vkind)})
 	}))
+	vnext = skillActivationCue(vnext, pid, "xuewang")
 	return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【雪王】，将一张墨水牌当作【", field(field(vCARD_DEFS, vkind), "name"), "】", verb, "（本局已用 ", field(coalesce(field(field(field(vnext, "players"), pid), "xuewang"), func() V { return array() }), "length"), "/12 种牌名）。"), "system")
 }
 
@@ -369,6 +370,7 @@ func xuewangDraw(args ...V) V {
 		if truth(or(or(binary("!==", field(vp, "charId"), "junpei"), func() V { return !truth(field(vp, "alive")) }), func() V { return binary("===", field(vp, "id"), pid) })) {
 			continue
 		}
+		vnext = skillActivationCue(vnext, field(vp, "id"), "xuewang")
 		vnext = pushLog(draw(vnext, field(vp, "id"), float64(1)), concat("", nameOf(vnext, field(vp, "id")), " 的【雪王】：", nameOf(vnext, pid), " 使用或打出了墨水牌，摸一张牌。"), "system")
 	}
 	return vnext
@@ -423,6 +425,7 @@ func doJinfu(args ...V) V {
 		rng = field(vr, "seed")
 		_ = method(deck, "splice", method(vMath, "floor", binary("*", field(vr, "value"), binary("+", field(deck, "length"), float64(1)))), float64(0), object(spread{vc}, pair{"ink", true}, pair{"wasInk", undef}))
 	}
+	vnext = skillActivationCue(vnext, pid, "jinfu")
 	vnext = pushLog(object(spread{vnext}, pair{"deck", deck}, pair{"rng", rng}, pair{"skillPrompt", nil}, pair{"phase", "play"}), concat("", nameOf(vs, pid), " 发动【紧缚】，将 ", field(cards, "length"), " 张手牌变为墨水牌洗入牌堆，", choose(binary("===", option, float64(1)), func() V { return "从牌堆中获得墨水牌" }, func() V { return "摸两张牌" }), "。"), "system")
 	if truth(binary("===", option, float64(2))) {
 		return draw(vnext, pid, float64(2))
@@ -486,6 +489,7 @@ func xiongboSpread(args ...V) V {
 		var vc V = argument(args, 0)
 		return choose(method(pick, "has", field(vc, "id")), func() V { return object(spread{vc}, pair{"ink", true}) }, func() V { return vc })
 	}))})
+	vnext = skillActivationCue(vnext, field(vs, "xiongbo"), "xiongbo")
 	return pushLog(vnext, concat("【雄㚖】牌堆中的 ", vk, " 张墨水牌各污染一张牌，牌堆里现有 ", binary("+", vk, vn), " 张墨水牌。"), "system")
 }
 func huomoUsability(args ...V) V {
@@ -576,6 +580,7 @@ func huomoUse(args ...V) V {
 		}))})
 	}))
 	vnext = receiveCards(vnext, pid, array(vc))
+	vnext = skillActivationCue(vnext, pid, "huomo")
 	vnext = pushLog(object(spread{vnext}, pair{"huomoFree", field(vc, "id")}), concat("", nameOf(vs, pid), " 发动【活墨】，查看 ", nameOf(vs, target), " 的手牌，使用其中的墨水牌", cardLabel(vc), "。"), "system")
 	if truth(!truth(field(field(vCARD_DEFS, field(vc, "kind")), "needsTarget"))) {
 		return object(spread{humanOrAiPlay(vnext, pid, field(vc, "id"))}, pair{"huomoFree", nil})
@@ -669,7 +674,8 @@ func pollute(args ...V) V {
 	})), "length")
 	var onDeck V = binary("-", field(pick, "size"), inHand)
 	vnext = object(spread{vnext}, pair{"aim", object(pair{"source", source}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))})
-	return pushLog(vnext, concat("", nameOf(vs, source), " 发动【活墨】，观看 ", nameOf(vs, target), " 的手牌与牌堆顶 ", vx, " 张牌，污染了", choose(inHand, func() V { return concat(" ", nameOf(vs, target), " 的 ", inHand, " 张手牌") }, func() V { return "" }), "", choose(and(inHand, func() V { return onDeck }), func() V { return "和" }, func() V { return "" }), "", choose(onDeck, func() V { return concat(" 牌堆顶的 ", onDeck, " 张牌") }, func() V { return "" }), "", choose(field(pick, "size"), func() V { return "" }, func() V { return " 0 张牌" }), "。"), "system")
+	vnext = skillActivationCue(vnext, source, "qibi")
+	return pushLog(vnext, concat("", nameOf(vs, source), " 发动【起笔】，观看 ", nameOf(vs, target), " 的手牌与牌堆顶 ", vx, " 张牌，污染了", choose(inHand, func() V { return concat(" ", nameOf(vs, target), " 的 ", inHand, " 张手牌") }, func() V { return "" }), "", choose(and(inHand, func() V { return onDeck }), func() V { return "和" }, func() V { return "" }), "", choose(onDeck, func() V { return concat(" 牌堆顶的 ", onDeck, " 张牌") }, func() V { return "" }), "", choose(field(pick, "size"), func() V { return "" }, func() V { return " 0 张牌" }), "。"), "system")
 }
 
 /** 电脑活墨：挑手牌最多的敌人，优先污染其桃、闪、杀 */
@@ -728,6 +734,11 @@ func dafen(args ...V) V {
 	}
 	var vout V = vnext
 	if truth(and(call(shinjiAlive, vnext), func() V { return binary("!==", field(vnext, "discard"), field(prev, "discard")) })) {
+		var shinji V = field(method(field(vout, "players"), "find", fn(func(args ...V) V {
+			var vx V = argument(args, 0)
+			return binary("===", field(vx, "charId"), "shinji")
+		})), "id")
+		announced := false
 		var before V = call(vSet, method(field(prev, "discard"), "map", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
 			return field(vc, "id")
@@ -759,13 +770,13 @@ func dafen(args ...V) V {
 				var pl V = argument(args, 0)
 				return object(spread{pl}, pair{"hp", binary("-", field(pl, "hp"), vn)})
 			}), "达奋")
+			if !announced {
+				vout = skillActivationCue(vout, shinji, "dafen")
+				announced = true
+			}
 			vout = pushLog(vout, concat("伸治的【达奋】：", nameOf(vout, field(vp, "id")), " 弃置了 ", vn, " 张墨水牌，失去 ", vn, " 点体力（", method(vMath, "max", float64(0), field(field(field(vout, "players"), field(vp, "id")), "hp")), "/", field(field(field(vout, "players"), field(vp, "id")), "maxHp"), "）。"), "hurt")
-			vout = object(spread{vout}, pair{"hurt", object(pair{"playerId", field(vp, "id")}, pair{"key", field(vout, "seq")}, pair{"amount", vn})}, pair{"seq", binary("+", field(vout, "seq"), float64(1))})
+			vout = healthLossFx(vout, field(vp, "id"), vn, "cost", undef)
 			if truth(and(binary("<=", field(field(field(vout, "players"), field(vp, "id")), "hp"), float64(0)), func() V { return binary("!==", field(vout, "phase"), "over") })) {
-				var shinji V = field(method(field(vout, "players"), "find", fn(func(args ...V) V {
-					var vx V = argument(args, 0)
-					return binary("===", field(vx, "charId"), "shinji")
-				})), "id")
 				if truth(binary("===", field(vout, "mode"), "demo6")) {
 					vout = kill(vout, field(vp, "id"), shinji)
 				} else {

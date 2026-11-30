@@ -1,5 +1,5 @@
 {
-  "id": "baseline-79f74ffc57a3b022",
+  "id": "baseline-80cf9b0727269a0e",
   "schemaVersion": 1,
   "cards": [
     {
@@ -1111,10 +1111,10 @@
           "id": "fenggong",
           "name": "逢共",
           "tag": "觉醒技",
-          "text": "准备阶段，若你已存活 2 回合，你更名为“江青”，并从以下三项中选择两项：1. 强化【危安】；2. 失去【戏骨】，获得【乱权】；3. 加 1 点体力上限并回复 1 点体力。",
+          "text": "出牌阶段开始时，若你已存活两回合，你更名为“江青”，并选择两项：① 失去【戏骨】，强化【危安】；② 失去【戏骨】，获得【乱权】；③ 体力上限加 1，并回复 1 点体力。",
           "implementation": {
             "type": "native",
-            "handler": "builtin/fenggong@1"
+            "handler": "builtin/fenggong@2"
           }
         },
         {
@@ -1160,8 +1160,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.lanping",
-        "version": "1.0.0",
-        "checksum": "86390724f849b0fa287826eff53789048e79efd2c43f7cea56423b20efca888f"
+        "version": "1.1.0",
+        "checksum": "98b3eae573de31f861471f1815f12bfac07871f57cc9492672f21123abd59076"
       }
     },
     {

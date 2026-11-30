@@ -57,7 +57,9 @@ export type RoomPrompt = {
 export type RoomView = {
     code: string;
     engine: 'identity5-basic-v1'|'identity5-skills-v2'|'identity5-packages-v3'|'salon-v4';
-    salon?:import('../src/salon/game/types').GameState;
+    salon?:import('../src/salon/game/types').GameState & {
+        skillCues?: (Extract<import('../src/salon/game/types').BoardCue, {kind:'skill-voice'|'skill-activation'}>)[];
+    };
     salonActor?:number;
     localSelection?:boolean;
     prediction?:{revision:string;schema:1;catalogId:string;equipment:boolean;draft?:'respond'|'wuxie'|'discard';windowId?:number};

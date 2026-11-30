@@ -63,12 +63,13 @@ test('锦囊在确认后发出一次公开拟音，旁观者听得见并继续�
   s = begin(s, mode);
   assert.ok(!s.boardCues?.some(c => c.kind === 'trick'));
   const requestId = s.takeRequest!.id;
+  const nextCueId = (s.boardCues?.at(-1)?.id ?? 0) + 1;
   const action: Action = { type: 'PICK_CARD', requestId, revision: s.takeRequest!.revision, area: 'hand', slot: 0 };
   s = reducer(s, action);
   assert.equal(reducer(s, action), s);
   const observer = playerView(s, 2);
   const cues = observer.boardCues?.filter(c => c.kind === 'trick');
-  assert.deepEqual(cues, [{ kind: 'trick', mode, pid: 1, requestId, id: 1 }]);
+  assert.deepEqual(cues, [{ kind: 'trick', mode, pid: 1, requestId, id: nextCueId }]);
   if (mode === 'shun') assert.ok(!JSON.stringify(observer).includes(hidden.id));
  }
 });

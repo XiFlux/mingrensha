@@ -12,6 +12,18 @@ function test(name:string,fn:()=>void){try{fn();passed.push(name);console.log('�
 function fx():GameState{const s=createGame({mode:'identity5',seed:134,chars:['du','jiang','zhang','hudie','ruan'],roles:['rebel','commander','staff','rebel','agent']});s.players=s.players.map((p,i)=>({...p,hp:4,maxHp:4,hand:[],buildings:[],equips:{},armorPoints:0,isHuman:i===0,meng:false,chongyan:false,yuhuo:false,normalDraws:0}));return {...s,round:1,turn:0,firstTurn:1,phase:'play',deck:buildDeck('junzheng'),discard:[],table:[],pending:null,effectQueue:[],ask:null,skillPrompt:null,dying:null,wuxie:null,damageContext:null,huidi:null,selectedCardId:null,selectedTargets:[],discardSel:[],cardMoves:[],cardMoveSeq:0,log:[],logSeq:0};}
 function give(s:GameState,pid:number,kind:CardKind){const c=s.deck.find(c=>c.kind===kind)!;assert.ok(c);s.deck=s.deck.filter(x=>x.id!==c.id);s.players[pid].hand.push(c);return c;}
 function offer(s:GameState,accept:boolean){return step({...s,turn:1,phase:'skill',skillPrompt:{type:'lianmou',source:1,queue:[0],bonus:0}},{type:'LIANMOU_OFFER',accept});}
+test('盟友确认改目标后在盟友席位发动联谋，选中目标与跳过均不触发',()=>{
+ const activations=(s:GameState)=>(s.boardCues??[]).flatMap(c=>c.kind==='skill-activation'&&c.skill==='lianmou'?[c.pid]:[]);
+ const s=offer(fx(),true);
+ const card=s.players[1].hand.find(c=>c.kind==='sha')!;
+ assert.ok(card);
+ const prompt=step(s,{type:'AI_PLAY',playerId:1,cardId:card.id,target:2});
+ const before=activations(prompt);
+ assert.deepEqual(activations(step(prompt,{type:'SKILL_PASS'})),before);
+ const selected=step(step(prompt,{type:'SKILL_MODE',operation:'remove'}),{type:'SKILL_SELECT',playerId:2});
+ assert.deepEqual(activations(selected),before);
+ assert.deepEqual(activations(step(selected,{type:'SKILL_CONFIRM'})),[...before,0]);
+});
 function advance(s:GameState){
  if(s.phase==='play')return step(s,{type:'END_TURN'});
  if(s.phase==='discard'){for(const c of s.players[0].hand.slice(0,discardNeed(s,0)))s=step(s,{type:'TOGGLE_DISCARD',cardId:c.id});return step(s,{type:'CONFIRM_DISCARD'});}

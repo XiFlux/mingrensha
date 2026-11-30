@@ -16,7 +16,7 @@ import { CARD_DEFS, RANK_TEXT, SUIT_SYMBOL } from '../game/cards';
 import { ROLES } from '../game/roles';
 import { isTeamMode, modeGoal, TEAM_NAMES } from '../game/modes';
 import { ModeRules } from './ModeRules';
-import { KATSURAGI_OPTIONS, skillsOf } from '../game/skills';
+import { KATSURAGI_OPTIONS } from '../game/skills';
 import { SkillDock, SkillAction, SkillChoices } from './SkillDock';
 import {
   aiDecide,
@@ -76,6 +76,7 @@ import { CodexScreen } from './CodexScreen';
 import { CardGallery } from './CardGallery';
 import { TutorialCoach } from './TutorialCoach';
 import { RoleGuessMenu } from './RoleGuessMenu';
+import { useSkillActivations } from './useSkillActivations';
 import { useGameSfx } from '../audio/useGameSfx';
 import { clearCardVoices } from '../audio/cardVoice';
 import { SkillCutinLayer, useSkillCutin } from './SkillCutin';
@@ -155,6 +156,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     if (state.phase === 'over') rememberExperiment();
   }, [state.phase, rememberExperiment]);
   const [skillActionRoot, setSkillActionRoot] = useState<HTMLDivElement | null>(null);
+  const skillFlash = useSkillActivations(state.boardCues, online?.connected ?? true, !online && !initialState);
   useGameSfx(state, online?.connected ?? true);
   const boardCues = useBoardEffects(state, reduced, online?.connected ?? true);
   const inkStarted = boardCues.filter(c => c.kind === 'ink').slice(-1)[0]?.started;
@@ -319,36 +321,6 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     }
     return `${who} 不是【${CARD_DEFS[sel.kind].name}】的合法目标`;
   };
-  // 技能发动：在发动者姓名牌上方浮现技能名 1.2 秒
-  const [skillFlash, setSkillFlash] = useState<Record<number, { name: string; key: number }>>({});
-  const seenLog = useRef(state.logSeq);
-  const flashTimers = useRef(new Map<number,number>());
-  useEffect(()=>()=>{flashTimers.current.forEach(timer=>clearTimeout(timer));flashTimers.current.clear();},[]);
-  useEffect(() => {
-    const fresh = state.log.filter((l) => l.id >= seenLog.current);
-    seenLog.current = state.logSeq;
-    const add: Record<number, { name: string; key: number }> = {};
-    for (const l of fresh) {
-      const m = l.text.match(/^(\S+?) (?:发动|的)(?:限定技|觉醒技|任务)?【([^】]+)】/);
-      if (!m) continue;
-      const p = state.players.find((x) => nameOf(state, x.id) === m[1]);
-      if (!p || !skillsOf(p.charId).some((sk) => sk.name === m[2])) continue;
-      add[p.id] = { name: m[2], key: l.id };
-    }
-    if (!Object.keys(add).length) return;
-    setSkillFlash((old) => ({ ...old, ...add }));
-    for (const [key,flash] of Object.entries(add)) {
-      const pid=Number(key);
-      clearTimeout(flashTimers.current.get(pid));
-      flashTimers.current.set(pid,window.setTimeout(()=>{
-        flashTimers.current.delete(pid);
-        setSkillFlash(old=>{
-          if(old[pid]?.key!==flash.key)return old;
-          const next={...old};delete next[pid];return next;
-        });
-      },1200));
-    }
-  }, [state.logSeq]); // eslint-disable-line react-hooks/exhaustive-deps
   // 进入响应：自动预选第一张可用的响应牌（墨水牌除外）
   const respondKey = responding ? `${online?.clock?.clock.id ?? ''}|${state.ask?.text}|${JSON.stringify(state.pending)}` : null;
   const lastRespondKey = useRef<string | null>(null);
@@ -361,11 +333,11 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   }, [respondKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const lastHurt = useRef<number | null>(null);
-  const waterMoving = !reduced && boardCues.some(c=>c.kind==='flood');
+  const resolvingBoardEffect = boardCues.some(c=>(c.kind==='flood' && !reduced) || (c.kind==='yince' && c.contest));
   /* 结算与电脑行动的节奏 */
   useEffect(() => {
     // 技能演出期间暂停结算与电脑行动
-    if (online || overlayOpen || guessPicker || cutin || deathAsk || waterMoving) return;
+    if (online || overlayOpen || guessPicker || cutin || deathAsk || resolvingBoardEffect) return;
     // 刚结算完伤害或击杀时多停 0.5 秒，让玩家看清结果
     const hurtPause = state.hurt && state.hurt.key !== lastHurt.current ? 500 : 0;
     if (state.hurt) lastHurt.current = state.hurt.key;
@@ -380,7 +352,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
       }, (deathChoice === 'fast' ? 260 : SPEED_MS[speed]) + (deathChoice === 'fast' ? 0 : hurtPause));
       return () => window.clearTimeout(t);
     }
-  }, [state, flyMs, reduced, speed, spectating, overlayOpen, guessPicker, cutin, deathAsk, deathChoice, online, waterMoving]);
+  }, [state, flyMs, reduced, speed, spectating, overlayOpen, guessPicker, cutin, deathAsk, deathChoice, online, resolvingBoardEffect]);
 
   /* 键盘：Esc 取消；空格 = 当前询问的主按钮 */
   const spaceAction = useRef<(() => void) | null>(null);
@@ -913,7 +885,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             <div className="fenggong-options">
               {(
                 [
-                  [1, '壹', '强化危安', '危安升为二级', '被杀指定时，弃置来源的一张牌令此杀无效；之后失去危安，直至你的下个回合开始。'],
+                  [1, '壹', '危安·二', '失去戏骨，强化危安', '被杀指定时，弃置来源的一张牌令此杀无效；之后失去危安，直至你的下个回合开始。'],
                   [2, '贰', '乱权', '失去戏骨，获得乱权', '跳过弃牌阶段；摸牌阶段额外摸 2 张；杀的次数 +1；没有危安时，受到的伤害 +1。'],
                   [3, '叁', '体力', '体力上限 +1', '增加 1 点体力上限，并回复 1 点体力。'],
                 ] as const
@@ -966,13 +938,13 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
         onRedraw={() => dispatch({type:'MULLIGAN_REDRAW'})} onKeep={() => dispatch({type:'MULLIGAN_KEEP'})}/>}
       <TargetCardPickerHost view={flights.length ? null : pickerView} dispatch={dispatch} reduced={reduced} />
       <CardTransferLayer flights={state.phase === 'over' ? [] : flights} onDone={transferDone} viewerCanReadInk={canReadInk(human)} />
-      <BoardEffects cues={boardCues} viewer={HUMAN} reduced={reduced}/>
+      <BoardEffects cues={boardCues} viewer={HUMAN} reduced={reduced} players={state.players}/>
       {huangChoosing&&myTurn&&<HuangBangzhuPanel state={state} dispatch={dispatch} onClose={()=>setHuangChoosing(false)}/>}
       <XuSkillPanel state={state} dispatch={dispatch}/>
       <SongSkillPanel state={state} dispatch={dispatch}/>
       <SkillCutinLayer cutin={cutin} />
-      {cardsOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="卡牌图鉴"><CardGallery initialKind={(()=>{const c=visibleCards.find(c=>c.id===(previewId.current??state.selectedCardId))??visibleCards[0];return c&&!hidden(c)?c.kind:undefined;})()} onBack={() => setCardsOpen(false)} /></div>}
-        {codexOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="名人图鉴"><CodexScreen initialId={human.charId} onBack={() => setCodexOpen(false)} /></div>}
+      {cardsOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="卡牌图鉴"><CardGallery inMatch initialKind={(()=>{const c=visibleCards.find(c=>c.id===(previewId.current??state.selectedCardId))??visibleCards[0];return c&&!hidden(c)?c.kind:undefined;})()} onBack={() => setCardsOpen(false)} /></div>}
+        {codexOpen && <div className="codex-overlay" role="dialog" aria-modal="true" aria-label="名人图鉴"><CodexScreen inMatch initialId={human.charId} onBack={() => setCodexOpen(false)} /></div>}
     </ClockContext.Provider>
   );
 }

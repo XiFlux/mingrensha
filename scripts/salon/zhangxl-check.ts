@@ -27,7 +27,7 @@ test('八人七目标、2v2包含队友、斗地主与试演沿用同一群攻',
  for(const mode of ['identity8','team4','landlord3','demo6'] as const){let s=fixture(mode),before=ids(s);s=act(s,{type:'BANGZHU',playerId:0});s=act(s,{type:'RESOLVE'});assert.equal(s.pending?.type,'aoe');assert.equal(s.pending?.type==='aoe'?s.pending.queue.length:0,s.players.length-1);s=settle(s);assert(s.players.every(p=>p.hp===3));assert.deepEqual(ids(s),before);}
 });
 test('群攻遵循戏骨免疫，目标各自无懈与杀响应，不整张抵消',()=>{
- let s=fixture();s.players[4].charId='lanping';s.players[4].lp={awakened:false,weian:1,weianLost:false,xigu:true,luanquan:false};give(s,1,'wuxie');give(s,2,'sha');s.players[1].isHuman=true;s=settle(act(s,{type:'BANGZHU',playerId:0}));assert.equal(s.skillPrompt?.type,'wuxie');assert.equal(s.wuxie?.target,1);s=settle(act(s,{type:'WUXIE',use:true},1));assert.deepEqual(s.players.map(p=>p.hp),[3,4,4,3,4]);
+ let s=fixture();s.players[4].charId='lanping';s.players[4].skillsDisabled=false;s.players[4].lp={awakened:false,weian:1,weianLost:false,xigu:true,luanquan:false};give(s,1,'wuxie');give(s,2,'sha');s.players[1].isHuman=true;s=settle(act(s,{type:'BANGZHU',playerId:0}));assert.equal(s.skillPrompt?.type,'wuxie');assert.equal(s.wuxie?.target,1);s=settle(act(s,{type:'WUXIE',use:true},1));assert.deepEqual(s.players.map(p=>p.hp),[3,4,4,3,4]);
 });
 test('每个出牌阶段限一次，重进出牌阶段恢复；非当前、禁技与非张啸林拒绝',()=>{
  let s=fixture();s=settle(act(s,{type:'BANGZHU',playerId:0}));assert(!bangzhuUsability(s,0).ok);assert.equal(act(s,{type:'BANGZHU',playerId:0}).players[0].hp,3);for(let i=0;i<5;i++)s=act(s,{type:'END_TURN'});assert.equal(s.turn,0);assert(bangzhuUsability(s,0).ok);

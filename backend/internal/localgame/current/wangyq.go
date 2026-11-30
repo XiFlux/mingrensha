@@ -23,6 +23,7 @@ func removeJian(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"jian", method(jian, "slice", float64(1))})
 	}))
+	vnext = skillActivationCue(vnext, by, "chujian")
 	return pushLog(object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, field(jian, float64(0)))}), concat("", nameOf(vs, by), " 移去 ", nameOf(vs, pid), " 的 1 张“奸”，此【暗杀】伤害 +1。"), "system")
 }
 func zhijianUsability(args ...V) V {
@@ -144,6 +145,7 @@ func doZhijian(args ...V) V {
 	}))
 	vnext = object(spread{vnext}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))})
 	vnext = boardCue(vnext, object(pair{"kind", "place-jian"}, pair{"source", pid}, pair{"pid", target}, pair{"amount", field(cards, "length")}))
+	vnext = skillActivationCue(vnext, pid, "chujian")
 	return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【除奸】·置奸，将 ", field(cards, "length"), " 张手牌扣置于 ", nameOf(vs, target), "，作为“奸”。"), "system")
 }
 
@@ -166,6 +168,7 @@ func doChujian(args ...V) V {
 		return object(spread{vp}, pair{"chujianUsed", true})
 	}))
 	vnext = object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, spread{vremoved})})
+	vnext = skillActivationCue(vnext, pid, "chujian")
 	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【除奸】，移去 ", nameOf(vs, from), " 的两张“奸”，视为对 ", nameOf(vs, target), " 使用【暗杀】。"))
 	return recordCardUse(object(spread{vnext}, pair{"wyq", nil}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", target}, pair{"chujian", true})}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}), pid, "ansha", array(target))
 }

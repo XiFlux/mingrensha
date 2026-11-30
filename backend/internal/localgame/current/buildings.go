@@ -54,6 +54,7 @@ func applyChoujianPrepare(args ...V) V {
 		var pl V = argument(args, 0)
 		return object(spread{pl}, pair{"buildingPrepareDone", true})
 	}))
+	vnext = skillActivationCue(vnext, source, "choujian")
 	return pushLog(vnext, concat("", nameOf(vs, source), " 的准备阶段：【筹建】令所有存活角色的手牌上限减少1；本轮减益可经供楼恢复，旧轮欠额保留。"), "system")
 }
 func aiBuildingDonation(args ...V) V {
@@ -177,6 +178,7 @@ func startChoujian(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"buildingPlayDone", true})
 	}))
+	vnext = skillActivationCue(vnext, source, "choujian")
 	return processChoujian(pushLog(object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "choujian"}, pair{"source", source}, pair{"queue", array(source, spread{seatSequence(vs, source)})}, pair{"selectedIds", array()})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}), concat("", nameOf(vs, source), " 的出牌阶段开始：【筹建】令所有存活角色按座次自主供楼，实际供牌者恢复本轮筹建减益。"), "system"))
 }
 
@@ -257,6 +259,7 @@ func payBuildings(args ...V) V {
 		var vc V = tmp61
 		vnext = recordMove(vnext, object(pair{"reason", "discard"}, pair{"from", object(pair{"pid", field(pr, "source")}, pair{"area", "building"})}, pair{"to", object(pair{"area", "discard"})}, pair{"card", vc}))
 	}
+	vnext = skillActivationCue(vnext, field(pr, "source"), "choujian")
 	return pushLog(vnext, concat("", nameOf(vs, field(pr, "source")), " 的结束阶段【筹建】：楼数不少于", field(pr, "x"), "，弃置", field(pr, "x"), "张楼，本回合仍存活的参与者各选一项奖励。"), "system")
 }
 func rewardBuildings(args ...V) V {

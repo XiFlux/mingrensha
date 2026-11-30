@@ -45,6 +45,13 @@ func (m *Match) UnmarshalJSON(b []byte) error {
 	}
 	// Client-only reconciliation facts never belong to an authoritative match.
 	delField(m.state, "viewerAttackRange")
+	for _, player := range items(field(m.state, "players")) {
+		lp := field(player, "lp")
+		if truth(field(lp, "awakened")) && truth(field(lp, "xigu")) {
+			setField(lp, "xigu", false)
+		}
+	}
+	m.state = resumeLegacyFenggong(m.state).(*record)
 	return nil
 }
 func fromWire(x any) V {
@@ -149,7 +156,27 @@ func (m *Match) Round() int { return idx(field(m.state, "round")) }
 func (m *Match) Player(seat int, key string) V {
 	return plain(field(field(field(m.state, "players"), seat), key))
 }
-func (m *Match) PlayerView(seat int) any { return plain(playerView(m.state, float64(seat))) }
+func (m *Match) PlayerView(seat int) any {
+	view := plain(playerView(m.state, float64(seat))).(map[string]any)
+	// Older room clients interpret unknown board cue kinds as an aftermath event.
+	// Partition only the projected history, preserving private state and cue IDs.
+	cues, _ := view["boardCues"].([]any)
+	board := cues[:0]
+	var skills []any
+	for _, cue := range cues {
+		event, _ := cue.(map[string]any)
+		switch event["kind"] {
+		case "skill-voice", "skill-activation":
+			skills = append(skills, cue)
+		default:
+			board = append(board, cue)
+		}
+	}
+	if len(skills) != 0 {
+		view["boardCues"], view["skillCues"] = board, skills
+	}
+	return view
+}
 func (m *Match) Clock() map[string]any {
 	r, _ := plain(timedDecision(m.state)).(map[string]any)
 	return r

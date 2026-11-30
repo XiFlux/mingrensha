@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { charOf, displayOf, type Form } from '../game/characters';
-import type { GameState } from '../game/types';
 import { CUTIN_MS, clamp01, sweepFront, wipeMask } from './skillTimeline';
 import '../styles/skill-cutin.css';
-import { playSfx } from '../audio/sfx';
-import {skillsOf} from '../game/skills';
 
-/** 技能演出：觉醒技【逢共】与限定技【毁堤】的 3 秒全屏过场 */
+/** 任务结局和内容包指定的普通技能演出。 */
 export { CUTIN_MS } from './skillTimeline';
 
 export type CutinKind = string;
-/** 换立绘的演出：觉醒与任务结局 */
-const SWAP = (cutin: Cutin) => cutin.presentation ? ['petals', 'transform', 'form-change'].includes(cutin.presentation.preset) : cutin.kind === 'fenggong' || cutin.kind.startsWith('chaocuo');
+const SWAP = (cutin: Cutin) => cutin.presentation ? ['petals', 'transform', 'form-change'].includes(cutin.presentation.preset) : cutin.kind.startsWith('chaocuo');
 export type CutinPresentation = {
   preset: string; asset?: string; durationMs?: number; title: string; tag: string; subtitle?: string;
   before: { name: string; portrait: string }; after?: { name: string; portrait: string }; focus?: string;
@@ -24,44 +20,7 @@ export interface Cutin {
 }
 export const cutinDuration = (cutin: Cutin) => Math.min(5000, Math.max(100, cutin.presentation?.durationMs ?? CUTIN_MS));
 
-/** 监听对局状态：蓝萍觉醒、蒋介石发动毁堤时各触发一次演出；减少动态效果时不播放 */
-export function useSkillCutin(state: GameState, reduced: boolean): Cutin | null {
-  const seen = useRef<Map<number, { awakened: boolean; huidi: boolean; mission: string }>>(new Map());
-  const [cutin, setCutin] = useState<Cutin | null>(null);
-  useEffect(() => {
-    let found: Cutin | null = null;
-    // 本人觉醒先弹出三选二面板（此时尚未标记已觉醒），演出在面板出现时播放
-    const ask = state.phase === 'skill' && state.skillPrompt?.type === 'fenggong' ? state.skillPrompt.source : null;
-    for (const p of state.players) {
-      // 对局开始时两者都为否；首帧就已觉醒说明开局准备阶段刚刚触发
-      const prev = seen.current.get(p.id) ?? { awakened: false, huidi: false, mission: 'pending' };
-      const now = { awakened: prev.awakened || !!p.lp?.awakened || ask === p.id, huidi: !!p.huidiUsed, mission: p.wjw?.mission ?? 'pending' };
-      if (!found && prev.mission === 'pending' && now.mission !== 'pending') found = { key: Date.now(), kind: now.mission === 'success' ? 'chaocuo-success' : 'chaocuo-fail', charId: p.charId };
-      if (!found && !prev.awakened && now.awakened) found = { key: Date.now(), kind: 'fenggong', charId: p.charId };
-      if (!found && !prev.huidi && now.huidi) found = { key: Date.now(), kind: 'huidi', charId: p.charId };
-      seen.current.set(p.id, now);
-    }
-    if (found && !reduced) {
-      const character=charOf(found.charId),effect=character.presentation?.effects?.[found.kind];
-      if(effect){const key=found.kind.startsWith('chaocuo-')?'chaocuo':found.kind,skill=skillsOf(found.charId).find(s=>s.id===key);const form:Form=found.kind==='chaocuo-success'?'success':found.kind==='chaocuo-fail'?'fail':true;
-        found={...found,presentation:{...effect,title:skill?.name??found.kind,tag:found.kind.endsWith('-success')?'任务成功':found.kind.endsWith('-fail')?'任务失败':skill?.tag??'角色技能',before:displayOf(found.charId),after:displayOf(found.charId,form),focus:character.focus}};
-      }
-      setCutin(found);
-      playSfx(found.kind === 'huidi' ? 'huidi' : 'fenggong');
-    } else if (found) playSfx('skill');
-  }, [state.players, state.phase, state.skillPrompt, reduced]);
-  useEffect(() => {
-    if (!cutin) return;
-    if (reduced) { setCutin(null); return; }
-    const t = window.setTimeout(() => setCutin(null), CUTIN_MS);
-    return () => window.clearTimeout(t);
-  }, [cutin, reduced]);
-  return cutin;
-}
-
 const TEXT: Record<CutinKind, { name: string; tag: string; sub: (from: string, to: string) => string }> = {
-  fenggong: { name: '逢共', tag: '觉醒技', sub: (from, to) => `${from} · 更名“${to}”` },
-  huidi: { name: '毁堤', tag: '限定技', sub: () => '下轮冲淹 · 再下轮余祸' },
   'chaocuo-success': { name: '朝措', tag: '任务成功', sub: () => '体力上限 −1 · 获得【慨歌】' },
   'chaocuo-fail': { name: '朝措', tag: '任务失败', sub: () => '体力回复至1 · 失去【归路】' },
 };
@@ -123,11 +82,11 @@ export function SkillCutinLayer({ cutin }: { cutin: Cutin | null }) {
   const afterForm: Form = cutin.kind === 'chaocuo-success' ? 'success' : cutin.kind === 'chaocuo-fail' ? 'fail' : true;
   const after = cutin.presentation?.after ?? (cutin.presentation ? before : displayOf(cutin.charId, afterForm));
   const text = cutin.presentation ? { name: cutin.presentation.title, tag: cutin.presentation.tag, sub: () => cutin.presentation!.subtitle ?? '' } : TEXT[cutin.kind] ?? { name: cutin.kind, tag: '角色技能', sub: () => '' };
-  const preset = cutin.presentation?.preset ?? (cutin.kind === 'huidi' ? 'wave' : cutin.kind === 'fenggong' ? 'petals' : 'transform');
+  const preset = cutin.presentation?.preset ?? 'transform';
   const focus = cutin.presentation?.focus ?? ch?.focus;
   const swap = SWAP(cutin);
   return (
-    <div ref={root} className={`skill-cutin cutin-${preset === 'wave' ? 'huidi' : cutin.kind}${swap ? ' cutin-fenggong' : ''}`} style={{ animationDuration: `${cutinDuration(cutin)}ms` }} key={cutin.key} role="status" aria-label={`${before.name}发动${text.tag}【${text.name}】`}>
+    <div ref={root} className={`skill-cutin cutin-${preset === 'wave' ? 'wave' : cutin.kind}${swap ? ' cutin-transform' : ''}`} style={{ animationDuration: `${cutinDuration(cutin)}ms` }} key={cutin.key} role="status" aria-label={`${before.name}发动${text.tag}【${text.name}】`}>
       <div className="cutin-dim" />
       <div className="cutin-shade top" />
       <div className="cutin-shade bottom" />

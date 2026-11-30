@@ -74,3 +74,6 @@
 @media(max-width:1000px){.online-playing .online-game-dock .online-buttons{gap:8px}.online-playing .card-detail{--detail-bottom:105px;width:230px}}
 @media(max-height:800px){.online-playing .online-table-info{top:68px;width:180px;right:10px;font-size:10px;padding:7px}.online-playing .online-table-info p{margin:2px 0}.online-playing .online-table-info .online-countdown{font-size:22px;margin:3px}}
 @media(max-width:600px){.online-playing .online-game-dock{left:3%;right:3%}.online-playing .card-detail{--detail-bottom:190px;width:min(280px,76vw)}}
+
+.draft-voice-list, .draft-voice-list > span { display:inline-flex; align-items:center; gap:6px; }
+.draft-voice-list { flex-wrap:wrap; gap:10px; font:600 13px var(--serif); color:#ecdbb5; }

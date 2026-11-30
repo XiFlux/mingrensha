@@ -9,6 +9,8 @@ import '../salon/styles/online.css';
 import { AccountDialog } from './AccountEntry';
 import { AccountError, readSession } from '../net/account';
 import { createRoom, currentRoom, roomCommand, roomPreview, roomView, watchRoom } from '../net/room';
+import { UiIcon } from '../salon/ui/UiIcon';
+import { WindowRain } from '../salon/ui/WindowRain';
 import { OnlineHall } from './OnlineHall';
 import { OnlineLobby, OnlineCharacterSelection } from './OnlineLobby';
 import { copyText } from '../net/social';
@@ -137,6 +139,11 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         const previous = latest.current;
         const cmd = pending.current;
         const base = commandBase.current;
+        if (next.salon?.skillCues?.length) {
+            const { skillCues, ...salon } = next.salon;
+            const boardCues = [...(salon.boardCues ?? []), ...skillCues].sort((a,b) => a.id-b.id);
+            next = { ...next, salon: { ...salon, boardCues } };
+        }
         // A late response may confirm an old command even after a newer snapshot.
         const receipt = next.receipt;
         const matches = !!cmd && !!base && sameRoomSeat(base, next) && receipt?.matchId === cmd.matchId &&
@@ -349,12 +356,17 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         measure();const observer=new ResizeObserver(measure);observer.observe(right);window.addEventListener('resize',measure);
         return()=>{observer.disconnect();window.removeEventListener('resize',measure);};
     },[hasSeat,view?.status,view?.matchId]);
-    const header = <header className="hall-header"><div className="hall-brand"><strong>名人杀</strong><span>联网牌局</span></div><div className="hall-tools online-header-tools">
-      <FullscreenButton/>
-      {session?<button className="online-account-name" aria-label={`账号：${session.user.nickname}`} title={session.user.nickname} onClick={()=>setAuth(true)}><span>{session.user.nickname}</span></button>:<button onClick={()=>setAuth(true)}>登录 / 注册</button>}
-      {hasSeat&&<span className={`online-connection ${connected?'is-connected':'is-reconnecting'}`} role="status"><i aria-hidden/>{!session?'登录后重连':connected?'已连接':'正在重连'}</span>}
-      <button className="online-back" onClick={onBack}>返回大厅</button>
-    </div></header>;
+    const browsingHall = !view || view.status === 'closed' || view.self < 0;
+    const header = <header className="hall-header">
+      {browsingHall ? <button type="button" className="lounge-back" aria-label="返回大厅" title="返回大厅" onClick={onBack}><UiIcon name="back" size={19}/></button>
+        : <div className="hall-brand"><strong>名人杀</strong><span>联网牌局</span></div>}
+      <div className="hall-tools online-header-tools">
+        <FullscreenButton>{browsingHall ? <UiIcon name="expand" size={17}/> : undefined}</FullscreenButton>
+        {session?<button className="online-account-name" aria-label={`账号：${session.user.nickname}`} title={session.user.nickname} onClick={()=>setAuth(true)}>{browsingHall&&<UiIcon name="people" size={17}/>}<span>{session.user.nickname}</span></button>:<button onClick={()=>setAuth(true)}>登录 / 注册</button>}
+        {hasSeat&&<span className={`online-connection ${connected?'is-connected':'is-reconnecting'}`} role="status"><i aria-hidden/>{!session?'登录后重连':connected?'已连接':'正在重连'}</span>}
+        {!browsingHall&&<button className="online-back" onClick={onBack}>返回大厅</button>}
+      </div>
+    </header>;
 
     function seat(p:RoomMember){if(!view)return null;return <OnlineSeat key={p.seat} member={p} character={view.characters.find(c=>c.id===p.charId)} appearances={view.cardFaces} pos={POS[(p.seat-view.self+5)%5]} self={p.seat===view.self} isTurn={view.status==='playing'&&p.alive&&view.turn===p.seat} phaseText={onlinePhaseText(view,p.seat)} basic={view.engine==='identity5-basic-v1'} targeted={view.engine!=='identity5-basic-v1'?targeting&&targets.includes(p.seat):!!needsTarget&&target===p.seat} targetable={!!canAct&&(view.engine!=='identity5-basic-v1'?targeting&&legalTargets.includes(p.seat):!!needsTarget)&&p.seat!==view.self&&p.alive} onTarget={()=>{setTarget(t=>t===p.seat?null:p.seat);setTargets(ts=>ts.includes(p.seat)?ts.filter(t=>t!==p.seat):[...ts,p.seat].slice(-targetLimit));}} seconds={seconds}/>;}
     const salonClock = useMemo(() => view?.salonClock ? {
@@ -451,11 +463,12 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
             </TableDialog>}{retry}{authDialog}
         </Suspense>;
     }
-    return <main data-room-version={view?.version} data-event-seq={view?.eventSeq} className={`screen online-screen ${view?.status === 'playing' || view?.status === 'finished' ? 'online-playing' : ''}`}>
+    return <main data-room-version={view?.version} data-event-seq={view?.eventSeq} className={`screen online-screen ${browsingHall ? 'room-browser' : ''} ${view?.status === 'playing' || view?.status === 'finished' ? 'online-playing' : ''}`}>
+ {browsingHall&&<div className="hall-keyart lounge-backdrop" aria-hidden="true"><WindowRain scene="hall" reduced={reduced}/></div>}
  {header}
  {retry}
  {view&&hasSeat&&<OnlineMessages view={view} connected={connected} after={animationStart.current.seq}/>}
- {(!view || view.status === 'closed' || view.self < 0) ? <OnlineHall signedIn={!!session} loaded={loaded} busy={busy} initialMode={hallMode} initialCode={initialCode} resume={resume} onLogin={()=>setAuth(true)} onJoin={join} onResume={()=>void run(()=>open(resume))} onCreate={options=>run(async()=>{
+ {browsingHall ? <OnlineHall signedIn={!!session} loaded={loaded} busy={busy} initialMode={hallMode} initialCode={initialCode} resume={resume} onLogin={()=>setAuth(true)} onJoin={join} onResume={()=>void run(()=>open(resume))} onCreate={options=>run(async()=>{
    if(!session){setAuth(true);throw new Error('请先登录');}
    const v=await createRoom(session.csrfToken,createID.current,options);createID.current=freshID();accept(v);setResume(v.code);history.replaceState(null,'',roomPath(v.mode??'identity5',v.code));
  })}/> : view.status === 'waiting' ? (view.preparation==='choosing'?<OnlineCharacterSelection view={view} connected={connected} busy={busy} seconds={seconds} onCommand={(kind,extra)=>void run(()=>command(kind,extra))} onInvite={invite}/>:<OnlineLobby view={view} connected={connected} busy={busy} seconds={seconds} onCommand={(kind,extra)=>void run(()=>command(kind,extra))} onInvite={invite}/>) : <> <TableScene frameloop="demand" table={view.table??[]} animateAfter={animationStart.current.seq} seats={Object.fromEntries(view.members.map(p => [p.seat, POS[(p.seat - view.self + 5) % 5]]))} deckCount={view.deckCount} discardCount={view.discardCount} discard={[]} reduced={reduced} flyMs={520} names={view.members.map(p => p.nickname)} discardFx={null} lastDraw={null} turnSeat={POS[(view.turn - view.self + 5) % 5]}/>

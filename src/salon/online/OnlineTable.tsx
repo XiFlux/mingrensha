@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { UiIcon } from '../ui/UiIcon';
+import { SkillVoiceButton } from '../ui/SkillVoiceButton';
 import { WindowRain } from '../ui/WindowRain';
 import { charOf, startingHealth } from '../game/characters';
 import { TEAM_NAMES, teamAt } from '../game/modes';
@@ -64,7 +65,7 @@ export function MemberDetail({member,room,onClose}:{member:Member;room:TeamRoom;
     {member.charId?<><h3>{charOf(member.charId).name}</h3><SkillList id={member.charId}/></>:<p className="net-muted">尚未选将</p>}</TableDialog>;
 }
 function SkillList({id}:{id:string}){
-  return <div className="net-skill-list">{skillsOf(id).map(s=><div key={s.id}><b>{s.name}</b><p>{s.text}</p></div>)}</div>;
+  return <div className="net-skill-list">{skillsOf(id).map(s=><div key={s.id}><b>{s.name}</b><SkillVoiceButton skill={s.id}/><p>{s.text}</p></div>)}</div>;
 }
 export function DraftTable({room,busy,connected,pick,setPick,confirm,deadline}:{room:TeamRoom;busy:boolean;connected:boolean;pick:string|null;setPick:(v:string)=>void;confirm:()=>void;deadline:number}){
   const d=room.draft!,mine=d.seat===room.you,c=pick&&d.candidates?.includes(pick)?charOf(pick):null;

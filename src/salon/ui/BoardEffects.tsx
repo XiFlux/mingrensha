@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import type { BoardCue, GameState } from '../game/types';
-import {SUIT_SYMBOL,SUIT_NAME} from '../game/cards';
+import type { BoardCue, GameState, Player } from '../game/types';
+import { YinceDuel, yinceDuration } from './YinceDuel';
 import { screenAnchors } from '../scene/transferAnchors';
 import { playSfx } from '../audio/sfx';
 import { PlacedCards } from './PlacedCards';
 import { currentProgress, elementCenter, floodSource, INK_MS, SHIELD_MS, WAVE_LIFT_MS, WAVE_MS, type Point } from './boardTiming';
 import '../styles/board-effects.css';
 
-type VisualCue = Exclude<BoardCue, {kind:'trick'}>;
+type VisualCue = Exclude<BoardCue, {kind:'trick'|'skill-voice'|'skill-activation'}>;
 export type LiveCue = VisualCue & {started:number; ends:number; origin?:Point|null};
 let riverSprite:HTMLImageElement|undefined;
 function riverArt() {
@@ -18,7 +18,7 @@ function riverArt() {
   }
   return riverSprite;
 }
-const duration = {bingjian:1250, armor:SHIELD_MS, ink:INK_MS, flood:WAVE_MS, aftermath:1100, seal:720, yince:2000, 'place-jian':800};
+const duration = {bingjian:1250, armor:SHIELD_MS, ink:INK_MS, flood:WAVE_MS, aftermath:1100, seal:720, 'place-jian':800};
 
 export function useBoardEffects(s: GameState, reduced: boolean, connected = true) {
   const history = s.boardCues;
@@ -38,7 +38,7 @@ export function useBoardEffects(s: GameState, reduced: boolean, connected = true
       return;
     }
     const fresh = (history ?? []).filter((c): c is VisualCue =>
-      c.id > previous && c.kind !== 'trick' && (c.kind !== 'place-jian' || (!reduced && !document.hidden))
+      c.id > previous && c.kind !== 'skill-activation' && c.kind !== 'skill-voice' && c.kind !== 'trick' && (c.kind !== 'place-jian' || (!reduced && !document.hidden))
     );
     if (!fresh.length) return;
     const now = performance.now();
@@ -52,7 +52,8 @@ export function useBoardEffects(s: GameState, reduced: boolean, connected = true
       if (c.kind === 'bingjian') playSfx('shield-forge', {seat:s.players[c.pid]?.seat});
       if (c.kind === 'seal') playSfx('flip', {delay,seat:s.players[c.pid]?.seat});
       const origin = c.kind==='flood' ? floodSource(c.pid,s.viewerId??0,(s.cardMoves??[]).filter(m=>m.reason==='flood'&&m.from.pid===c.pid&&s.discard.some(card=>card.id===m.card.id)).slice(-c.amount).map(m=>m.card.id)) : undefined;
-      return {...c, origin, started, ends:started+(reduced && c.kind!=='yince' ? 640 : duration[c.kind])};
+      const lifetime = c.kind==='yince' ? yinceDuration(c.own>c.opposing,reduced) : reduced ? 640 : duration[c.kind];
+      return {...c, origin, started, ends:started+lifetime};
     });
     setLive(old => [...old.filter(c => c.ends > now), ...added]);
   }, [history, latest, reduced, s.players, connected]);
@@ -138,7 +139,7 @@ const shards = [
   ['49% 37%,72% 49%,58% 68%,50% 83%,42% 68%,27% 48%',0,-.8],
 ] as const;
 
-function Marker({cue,reduced}: {cue:Exclude<LiveCue,{kind:'place-jian'}>;reduced:boolean}) {
+function Marker({cue,reduced}: {cue:Exclude<LiveCue,{kind:'place-jian'|'yince'}>;reduced:boolean}) {
   const ref=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     const node=ref.current;
@@ -158,10 +159,10 @@ function Marker({cue,reduced}: {cue:Exclude<LiveCue,{kind:'place-jian'}>;reduced
   },[cue.pid,cue.kind]);
   if(cue.kind==='ink'&&!reduced)return null;
   if(cue.kind==='flood'&&!reduced)return null;
-  const text=cue.kind==='bingjian'?'兵谏':cue.kind==='yince'?`隐恻 · ${SUIT_NAME[cue.suit]}，蔡元培弃${cue.own}张，伤害来源弃${cue.opposing}张，${cue.own>cue.opposing?'回复1点体力':'未回复体力'}`:cue.kind==='armor'?`护甲 +${cue.amount}`:cue.kind==='ink'?'墨水扩散':cue.kind==='flood'?`冲淹 · 弃 ${cue.amount}`:cue.kind==='seal'?'挽尊 · 置底':`余祸 · 摸牌 ${cue.normal} → ${cue.actual}`;
+  const text=cue.kind==='bingjian'?'兵谏':cue.kind==='armor'?`护甲 +${cue.amount}`:cue.kind==='ink'?'墨水扩散':cue.kind==='flood'?`冲淹 · 弃 ${cue.amount}`:cue.kind==='seal'?'挽尊 · 置底':`余祸 · 摸牌 ${cue.normal} → ${cue.actual}`;
   const css={'--start-delay':Math.max(0,cue.started-performance.now())+'ms'} as CSSProperties;
   return <div ref={ref} role="status" aria-label={text} className={'board-marker '+(reduced?'still-marker':'motion-'+cue.kind)} style={css} data-cue={cue.kind}>
-    {cue.kind==='bingjian'&&!reduced?<span className="bingjian-order"><i aria-hidden/><b>兵谏</b></span>:cue.kind==='yince'?<span className="cai-verdict"><b>{SUIT_SYMBOL[cue.suit]} 隐恻</b><small>蔡元培 {cue.own} · 来源 {cue.opposing}</small><em>{cue.own>cue.opposing?'体力 +1':'未回复体力'}</em></span>:cue.kind==='armor'&&!reduced?<div className="shield-journey">
+    {cue.kind==='bingjian'&&!reduced?<span className="bingjian-order"><i aria-hidden/><b>兵谏</b></span>:cue.kind==='armor'&&!reduced?<div className="shield-journey">
       <div className="shield-forge">{shards.map(([poly,x,y],i)=><i key={i} style={{clipPath:`polygon(${poly})`,'--sx':x,'--sy':y,'--twist':((i%3)-1)*21+'deg'} as CSSProperties}/>)}
         <span className="shield-joined"/><b>+{cue.amount}</b>
       </div><i className="shield-sparks"/>
@@ -169,8 +170,9 @@ function Marker({cue,reduced}: {cue:Exclude<LiveCue,{kind:'place-jian'}>;reduced
   </div>;
 }
 
-export function BoardEffects({cues,reduced,viewer}:{cues:LiveCue[];reduced:boolean;viewer:number}) {
+export function BoardEffects({cues,reduced,viewer,players}:{cues:LiveCue[];reduced:boolean;viewer:number;players:Player[]}) {
   return <>{cues.map(cue => {
+    if (cue.kind === 'yince') return <YinceDuel key={cue.id} cue={cue} started={cue.started} reduced={reduced} players={players}/>;
     if (cue.kind === 'place-jian') return reduced ? null : <PlacedCards key={cue.id} cue={cue} />;
     if (cue.kind === 'flood' && !reduced) return <FloodCurrent key={cue.id} cue={cue} viewer={viewer} />;
     return <Marker key={cue.id} cue={cue} reduced={reduced} />;

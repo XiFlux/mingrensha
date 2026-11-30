@@ -151,6 +151,7 @@ func startBingjian(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"bingjianUsed", true})
 	}))
+	vnext = skillActivationCue(vnext, source, "bingjian")
 	vnext = boardCue(pushLog(vnext, concat("", nameOf(vs, source), " 发动限定技【兵谏】。"), "system"), object(pair{"kind", "bingjian"}, pair{"pid", source}))
 	return askBingjian(vnext, source, queue)
 }
@@ -296,7 +297,7 @@ func aoeTargets(args ...V) V {
 		return binary("%", binary("+", binary("+", pid, float64(1)), vi), vn)
 	})), "filter", fn(func(args ...V) V {
 		var vi V = argument(args, 0)
-		return and(and(field(field(field(vs, "players"), vi), "alive"), func() V { return !truth(field(field(field(field(vs, "players"), vi), "lp"), "xigu")) }), func() V { return !truth(fudiBlocked(vs, pid, vi, vkind)) })
+		return and(and(field(field(field(vs, "players"), vi), "alive"), func() V { return !xiguActive(field(field(vs, "players"), vi)) }), func() V { return !truth(fudiBlocked(vs, pid, vi, vkind)) })
 	}))
 }
 

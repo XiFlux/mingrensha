@@ -43,7 +43,7 @@ try{
      try{await page.locator('.online-decision').waitFor();}catch(e){await page.screenshot({path:`${out}/decision-error.png`});console.error(JSON.stringify({kind,actor,errors,connection:await page.locator('.online-connection').innerText(),message:await page.locator('.game-notice').allTextContents(),latest:(await view(actor)).decision}));throw e;}
      if(kind==='offers'){await page.getByRole('button',{name:'同意结盟',exact:true}).click();}
      else if(kind==='guilu'){await page.getByLabel('归路体力',{exact:true}).fill('0');await page.getByRole('button',{name:'确认技能选择',exact:true}).click();}
-     else if(kind==='fenggong'){await page.getByLabel('强化危安',{exact:true}).check();await page.getByLabel('失去戏骨，获得乱权',{exact:true}).check();await page.getByRole('button',{name:'确认技能选择',exact:true}).click();}
+     else if(kind==='fenggong'){await page.getByLabel('失去戏骨，强化危安',{exact:true}).check();await page.getByLabel('失去戏骨，获得乱权',{exact:true}).check();await page.getByRole('button',{name:'确认技能选择',exact:true}).click();}
      else if(kind==='qibi'||kind==='huomo'){await page.getByLabel('技能目标',{exact:true}).selectOption(String((actor+1)%5));await page.getByRole('button',{name:'确认技能选择',exact:true}).click();}
      else if(kind==='qibi-pool'){
       const cards=page.locator('.online-decision-cards>button');if(!polluted&&await cards.count()){await cards.first().click();polluted=true;}await page.screenshot({path:`${out}/qibi-private.png`});await page.getByRole('button',{name:'确认技能选择',exact:true}).click();

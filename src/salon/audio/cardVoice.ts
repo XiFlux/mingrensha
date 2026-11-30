@@ -1,14 +1,22 @@
-import type { CardKind } from '../game/types';
+import type { CardKind, SkillVoiceKey } from '../game/types';
 import { duckMusic } from './music';
 
-type Request = { buffer: Promise<AudioBuffer | null>; pan: number };
+export type VoiceKey = `${'male' | 'female'}/${CardKind}` | SkillVoiceKey;
+
+export type AuditionState = 'loading' | 'playing' | 'ended' | 'unavailable';
+type Request = {
+  buffer: Promise<AudioBuffer | null>;
+  pan: number;
+  offset?: number;
+  notify?: (state: AuditionState) => void;
+};
 let ctx: AudioContext | undefined;
 let channel: GainNode | undefined;
 let effects: GainNode | undefined;
 let volume = 0;
 let version = 0;
-let busy = false;
-let current: { source: AudioBufferSourceNode; gain: GainNode } | undefined;
+let pending: Request | undefined;
+let current: { source: AudioBufferSourceNode; gain: GainNode; start: number } | undefined;
 const queue: Request[] = [];
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 const idle = new Set<() => void>();
@@ -35,29 +43,41 @@ function release() {
   idle.clear();
 }
 
-export function clearCardVoices() {
+function interrupt() {
   version++;
-  queue.length = 0;
-  busy = false;
+  const item = pending;
+  pending = undefined;
   if (ctx && current) {
+    if (item) item.offset = (item.offset ?? 0) + Math.max(0, ctx.currentTime - current.start);
     current.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.008);
     current.source.stop(ctx.currentTime + 0.035);
     current = undefined;
   }
+  return item;
+}
+
+export function clearCardVoices() {
+  interrupt()?.notify?.('ended');
+  for (const item of queue.splice(0)) item.notify?.('ended');
   release();
 }
 
 async function playNext() {
-  if (busy || !ctx || !channel || !effects) return;
+  if (pending || !ctx || !channel || !effects) return;
   if (!queue.length) { release(); return; }
   if (ctx.state !== 'running') return;
-  busy = true;
   const token = version;
-  const item = queue.shift()!;
+  const item = pending = queue.shift()!;
   const buffer = await item.buffer;
   if (token !== version) return;
   if (!volume || document.hidden || ctx.state !== 'running') { clearCardVoices(); return; }
-  if (!buffer) { busy = false; void playNext(); return; }
+  const offset = item.offset ?? 0;
+  if (!buffer || offset >= buffer.duration) {
+    pending = undefined;
+    item.notify?.(buffer ? 'ended' : 'unavailable');
+    void playNext();
+    return;
+  }
   const source = ctx.createBufferSource();
   source.buffer = buffer;
   const pan = ctx.createStereoPanner();
@@ -66,16 +86,19 @@ async function playNext() {
   source.connect(gain).connect(pan).connect(channel);
   const now = ctx.currentTime;
   effects.gain.setTargetAtTime(0.56, now, 0.018);
-  duckMusic(buffer.duration);
-  current = { source, gain };
+  duckMusic(buffer.duration - offset);
+  const start = now + 0.013;
+  current = { source, gain, start };
   source.onended = () => {
     source.disconnect(); gain.disconnect(); pan.disconnect();
     if (token !== version) return;
     current = undefined;
-    busy = false;
+    pending = undefined;
+    item.notify?.('ended');
     void playNext();
   };
-  source.start(now + 0.013);
+  source.start(start, offset);
+  item.notify?.('playing');
 }
 
 export function connectCardVoices(context: AudioContext, output: AudioNode, effectsChannel: GainNode, initial: number) {
@@ -97,12 +120,36 @@ export function setCardVoiceVolume(next: number) {
   if (ctx && channel) channel.gain.setTargetAtTime(next, ctx.currentTime, 0.02);
 }
 
-export function enqueueCardVoice(kind: CardKind, female: boolean, pan: number) {
+export function enqueueVoice(key: VoiceKey, pan: number) {
   if (!ctx || !volume || document.hidden) return;
-  queue.push({ buffer: sample((female ? 'female/' : 'male/') + kind, ctx), pan });
+  queue.push({ buffer: sample(key, ctx), pan });
   void playNext();
 }
 
+/** Give the listener immediate control, then resume the interrupted battle line. */
+export function auditionVoice(key: VoiceKey, notify: (state: AuditionState) => void) {
+  if (!ctx || !volume || document.hidden) {
+    notify('unavailable');
+    return;
+  }
+  const previous = interrupt();
+  if (previous?.notify) previous.notify('ended');
+  else if (previous) queue.unshift(previous);
+  const item: Request = { buffer: sample(key, ctx), pan: 0, notify };
+  queue.unshift(item);
+  notify('loading');
+  void playNext();
+  return () => {
+    if (pending === item) interrupt();
+    else {
+      const index = queue.indexOf(item);
+      if (index < 0) return;
+      queue.splice(index, 1);
+    }
+    void playNext();
+  };
+}
+
 export async function afterCardVoices() {
-  if (busy || queue.length) await new Promise<void>(resolve => idle.add(resolve));
+  if (pending || queue.length) await new Promise<void>(resolve => idle.add(resolve));
 }

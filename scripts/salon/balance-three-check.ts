@@ -45,6 +45,12 @@ test('浴雪：可给别人或放弃，同次伤害不会重复授甲',()=>{
   s=step(hit(fx('tokugawa_gashuin'),1),{type:'YUXUE_PASS'});assert.equal(s.players[0].armorPoints,0);assert.equal(s.damageContext,null);
 });
 test('雪海：最后1甲只墨化当时手牌，零甲新获得牌不墨化',()=>{
+  for (const ink of [true,false]) {
+    const s=fx('tokugawa_gashuin');s.players[0].armorPoints=2;give(s,0,'sha',ink);
+    const activations=(s:GameState)=>(s.boardCues??[]).flatMap(c=>c.kind==='skill-activation'&&c.skill==='xuehai'?[c.pid]:[]);
+    const remaining=hit(s,1);assert.deepEqual(activations(remaining),[]);
+    assert.deepEqual(activations(hit(remaining,1)),[0]);
+  }
   let s=fx('tokugawa_gashuin');s.players[0].armorPoints=1;const c=give(s,0,'tao');s=hit(s,1);
   assert.equal(s.players[0].hp,4);assert.equal(s.players[0].hand.find(x=>x.id===c.id)?.ink,true);assert.notEqual(s.skillPrompt?.type,'yuxue');
   const incoming=s.deck.shift()!;s=receiveCards(s,0,[incoming]);assert.equal(!!s.players[0].hand.at(-1)!.ink,false);

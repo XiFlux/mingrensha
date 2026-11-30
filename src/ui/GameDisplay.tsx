@@ -45,7 +45,7 @@ export function GameDisplay({children,game}:{children:ReactNode;game:boolean}){
  </DisplayContext.Provider>;
 }
 
-export function FullscreenButton(){
+export function FullscreenButton({ children }: { children?: ReactNode }){
  const {active,busy,toggle}=useContext(DisplayContext);
- return <button type="button" className="fullscreen-button" aria-label={active?'退出全屏':'进入全屏'} aria-pressed={active} disabled={busy} onClick={toggle}>{active?'退出全屏':'全屏'}</button>;
+ return <button type="button" className="fullscreen-button" aria-label={active?'退出全屏':'进入全屏'} aria-pressed={active} disabled={busy} onClick={toggle}>{children ?? (active?'退出全屏':'全屏')}</button>;
 }

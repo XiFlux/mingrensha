@@ -231,9 +231,11 @@ func (e *Engine) beginTurn(s *State) *State {
 		p.LP.WeianLost = false
 		e.pushLog(s, fmt.Sprintf("%s 重新获得【危安】。", e.nameOf(s, s.Turn)), "system")
 	}
-	e.checkFenggong(s)
-	if s.Phase == "skill" {
-		return s
+	if !e.fenggongAtPlay(s, p.ID) {
+		e.checkFenggong(s)
+		if s.Phase == "skill" {
+			return s
+		}
 	}
 	return e.finishPrepare(s)
 }
@@ -360,7 +362,11 @@ func (e *Engine) finishDraw(s *State, count0 int) *State {
 	if p.Yuhuo {
 		extra += fmt.Sprintf("（【余祸】：%d 减半，向上取整）", count)
 	}
-	return e.pushLog(s, fmt.Sprintf("%s 摸牌阶段摸 %d 张牌%s。", e.nameOf(s, p.ID), len(p.Hand)-before, extra), "system")
+	e.pushLog(s, fmt.Sprintf("%s 摸牌阶段摸 %d 张牌%s。", e.nameOf(s, p.ID), len(p.Hand)-before, extra), "system")
+	if e.fenggongAtPlay(s, p.ID) {
+		return e.checkFenggong(s)
+	}
+	return s
 }
 func (e *Engine) weianLevel(s *State, pid, source int) int {
 	p := s.Players[pid]
@@ -414,24 +420,42 @@ func (e *Engine) useWeian(s *State, pid, source int) *State {
 	s.Pending = take
 	return e.stepTake(s, take)
 }
+func (e *Engine) fenggongAtPlay(s *State, pid int) bool {
+	skill := e.declaredSkill(s, pid, "fenggong")
+	return skill != nil && skill.Implementation != nil && skill.Implementation.Handler == "builtin/fenggong@2"
+}
+
 func (e *Engine) checkFenggong(s *State) *State {
 	p := s.Players[s.Turn]
 	if p.LP == nil || p.LP.Awakened || p.Turns < 3 || !p.Alive || !e.has(s, p.ID, "fenggong") {
 		return s
 	}
-	e.pushLog(s, fmt.Sprintf("%s 已存活 2 回合，觉醒技【逢共】触发：更名为“江青”。", e.nameOf(s, p.ID)), "system")
+	atPlay := e.fenggongAtPlay(s, p.ID)
+	when, message := "", "%s 已存活 2 回合，觉醒技【逢共】触发：更名为“江青”。"
+	if atPlay {
+		when, message = "play", "%s 已存活 2 回合，出牌阶段开始，发动【逢共】。"
+	}
+	e.pushLog(s, fmt.Sprintf(message, e.nameOf(s, p.ID)), "system")
 	if p.IsHuman {
 		s.Phase = "skill"
-		s.SkillPrompt = &SkillPrompt{Type: "fenggong", Source: p.ID, Picks: []int{}}
+		s.SkillPrompt = &SkillPrompt{Type: "fenggong", Source: p.ID, When: when, Picks: []int{}}
 		return s
 	}
-	return e.finishPrepare(e.applyFenggong(s, p.ID, []int{1, 3}))
+	e.applyFenggong(s, p.ID, []int{1, 3})
+	if atPlay {
+		return s
+	}
+	return e.finishPrepare(s)
 }
 func (e *Engine) applyFenggong(s *State, pid int, picks []int) *State {
 	p := s.Players[pid]
 	p.LP.Awakened = true
+	atPlay := e.fenggongAtPlay(s, pid)
 	if includes(picks, 1) {
 		p.LP.Weian = 2
+		if atPlay {
+			p.LP.Xigu = false
+		}
 	}
 	if includes(picks, 2) {
 		p.LP.Xigu = false
@@ -441,7 +465,10 @@ func (e *Engine) applyFenggong(s *State, pid int, picks []int) *State {
 		p.MaxHP++
 		p.HP = min(p.MaxHP, p.HP+1)
 	}
-	names := map[int]string{1: "强化【危安】", 2: "失去【戏骨】获得【乱权】", 3: "体力上限 +1 并回复 1 点体力"}
+	names := map[int]string{1: "失去【戏骨】，强化【危安】", 2: "失去【戏骨】，获得【乱权】", 3: "体力上限 +1 并回复 1 点体力"}
+	if !atPlay {
+		names[1], names[2] = "强化【危安】", "失去【戏骨】获得【乱权】"
+	}
 	parts := []string{}
 	for _, k := range picks {
 		parts = append(parts, names[k])

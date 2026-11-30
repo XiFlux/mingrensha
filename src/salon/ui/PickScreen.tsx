@@ -1,6 +1,7 @@
 import { UiIcon } from './UiIcon';
 import '../styles/collection-controls.css';
 import { SkillText } from './SkillText';
+import { SkillVoiceButton } from './SkillVoiceButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHARACTERS, charOf, startingHealth } from '../game/characters';
 import { candidates, HUMAN, rollIdentity } from '../game/reducer';
@@ -89,7 +90,7 @@ export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (
 }
 
 function DetailSkill({ skill }: { skill: SkillDef }) {
-  return <li className={skill.derived ? 'derived' : ''}><h4>{skill.name}<em>{skill.tag}</em></h4><SkillText skill={skill} /></li>;
+  return <li className={skill.derived ? 'derived' : ''}><h4>{skill.name}<SkillVoiceButton skill={skill.id} /><em>{skill.tag}</em></h4><SkillText skill={skill} /></li>;
 }
 
 /** 仅记录原生滚动的位置来显示渐隐，不接管滚轮、拖动或键盘滚动。 */

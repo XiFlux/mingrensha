@@ -64,8 +64,12 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 
 ## PR 交付
 
+隐恻演出可在构建本次 Wasm 并启动开发服务后运行 `node scripts/yince-duel-ui-check.mjs http://localhost:5180`，覆盖胜、负、平、减少动态与第三方回复。蒋介石跨轮语音、伤害与技能失去体力的回归在 `scripts/salon/skill-audio-check.ts`，随 `check:salon` 执行。
+
 版本 PR 按[贡献规范的标签流程](../../../../CONTRIBUTING.md#版本-pr-与标签)逐版填写更新说明、验证提交和已有部署包的构建提交。维护者合并后核对远端标签实际指向的提交 SHA，并在 PR 中记录结果。
 
 使用 `.github/pull_request_template.md`，描述具体触发条件、结果、范围、适用命令与结果、截图和兼容性风险。AI 辅助时补充已读取的项目技能及适用参考、关键约束如何落实、未验证项；不需要提交模型推理过程或完整对话。
 
 提交前检查 `git diff --check` 和完整工作区差异，确认没有真实凭据、玩家数据、无关工具和缓存；新文件也要检查。更改架构、规则依据、协议、生成链路或测试入口时，同步更新本技能受影响段落。不要将此次新写文档声称为已启用的 CI 或分支保护。
+
+修改内置角色包后运行 `npm run export:backend` 和 `npm run content:check`，用上个发布版已初始化的测试库复测升级、重复 seed 与既有目录引用。宝塔的源码构建和 ZIP 打包均按本次角色包清单收录文件；核对产物时可在构建缓存中放入一份已淘汰的包，确认它未进入发布目录。

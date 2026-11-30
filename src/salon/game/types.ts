@@ -287,7 +287,7 @@ export type SkillPrompt =
   /** 宋美龄【挽尊】（本人）：可选角色多于两名时，选至多两名 */
   | { type: 'wanzunpick'; source: number; picks: number[] }
   /** 逢共觉醒：本人从三项中选择两项 */
-  | { type: 'fenggong'; source: number; picks: (1 | 2 | 3)[] }
+  | { type: 'fenggong'; source: number; when?: 'play'; picks: (1 | 2 | 3)[] }
   /** 王亚樵【受袭】：即将受到伤害时是否判定 */
   | { type: 'shouxi'; target: number; source: number | null; amount: number; bySha: boolean; fromSkill?: KatsuragiSkill }
   /** 王亚樵使用【暗杀】指定目标时，是否移去目标的所有“奸”令伤害增加 */
@@ -356,14 +356,19 @@ export interface FxHurt {
 export type TakeArea = 'hand' | keyof Equips;
 /** 私有位置映射只留在规则层，面板只能接收经过过滤的 TakeView。 */
 export interface TakeRequest { id: number; revision: number; source: number; target: number; mode: 'chai' | 'shun'; context?: TakeContext; handIds: string[]; equipment: Partial<Record<keyof Equips, string>> }
+export type SkillVoiceKey = `jiang/${string}` | `lanping/${string}`;
 export type BoardEffect =
+  | { kind: 'skill-activation'; pid: number; skill: string }
+  | { kind: 'skill-voice'; pid: number; key: SkillVoiceKey }
   | {kind: 'bingjian'; pid: number}
   | {kind: 'trick'; pid: number; mode: 'chai' | 'shun'; requestId: number}
   | {kind: 'armor'; pid: number; amount: number}
   | {kind: 'ink'; pid: number}
   | {kind: 'seal'; pid: number}
   | {kind: 'place-jian'; source: number; pid: number; amount: number}
-  | {kind: 'yince'; pid:number; suit:Suit; own:number; opposing:number}
+  | {kind: 'yince'; pid:number; suit:Suit; own:number; opposing:number; contest?: {
+      cai:number; opponent:number; ownCards:Pick<Card,'kind'|'rank'>[]; opponentCards:Pick<Card,'kind'|'rank'>[];
+    }}
   | {kind: 'flood'; pid: number; amount: number}
   | {kind: 'aftermath'; pid: number; normal: number; actual: number};
 export type BoardCue = BoardEffect & {id: number};
@@ -432,6 +437,7 @@ export interface GameState {
   log: LogEntry[];
   logSeq: number;
   hurt: FxHurt | null;
+  healthLossCues?: {id: number; event: number; pid: number; amount: number; cause: 'damage' | 'cost'}[];
   dodge?: { playerId: number; key: number };
   /** 兼容既有摸牌记录；飞牌仅消费有明确来源的 cardMoves */
   lastDraw: { pid: number; count: number; key: number } | null;

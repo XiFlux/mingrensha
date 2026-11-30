@@ -66,7 +66,7 @@ import { SkillCutinLayer } from './SkillCutin';
 import {useLocalSkillCutin} from '../local-engine/useLocalSkillCutin';
 
 function phaseLabel(s: GameState) {
-  if (s.phase === 'skill' && s.skillPrompt?.type === 'fenggong') return '逢共 · 准备阶段';
+  if (s.phase === 'skill' && s.skillPrompt?.type === 'fenggong') return s.skillPrompt.when === 'play' ? '逢共 · 出牌阶段' : '逢共 · 准备阶段';
   if (s.phase === 'skill' && s.skillPrompt?.type === 'shouxi') return '受袭 · 是否判定';
   if (s.phase === 'skill' && s.skillPrompt?.type === 'guilu') return '归路 · 准备阶段';
   if (s.phase === 'skill' && s.skillPrompt?.type === 'kaige') return '慨歌 · 是否发动';
@@ -716,14 +716,14 @@ function GameScreenBody({ config, reduced, setReducedPref, onRestart, onMenu }: 
         {state.phase === 'skill' && skill?.type === 'fenggong' && skill.source === HUMAN && (
           <section className="fenggong-panel" role="dialog" aria-label="逢共觉醒">
             <header className="fenggong-head">
-              <span className="fenggong-tag">觉醒技 · 准备阶段</span>
+              <span className="fenggong-tag">觉醒技 · {skill.when === 'play' ? '出牌阶段' : '准备阶段'}</span>
               <h2>逢共</h2>
               <p>蓝萍更名为“江青”，从以下三项中选择两项</p>
             </header>
             <div className="fenggong-options">
               {(
                 [
-                  [1, '壹', '强化危安', '危安升为二级', '被杀指定时，弃置来源的一张牌令此杀无效；之后失去危安，直至你的下个回合开始。'],
+                  [1, '壹', '危安·二', skill.when === 'play' ? '失去戏骨，强化危安' : '强化危安', '被杀指定时，弃置来源的一张牌令此杀无效；之后失去危安，直至你的下个回合开始。'],
                   [2, '贰', '乱权', '失去戏骨，获得乱权', '跳过弃牌阶段；摸牌阶段额外摸 2 张；杀的次数 +1；没有危安时，受到的伤害 +1。'],
                   [3, '叁', '体力', '体力上限 +1', '增加 1 点体力上限，并回复 1 点体力。'],
                 ] as const

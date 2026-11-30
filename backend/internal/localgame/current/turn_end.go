@@ -83,6 +83,9 @@ func endTurn(args ...V) V {
 	if truth(and(binary("!==", field(vnext, "xiongbo"), nil), func() V { return binary("!==", field(vnext, "xiongbo"), undef) })) {
 		vnext = xiongboSpread(vnext)
 	}
+	if truth(field(cur, "alive")) && truth(field(field(cur, "lp"), "luanquan")) && len(items(realHand(cur))) > int(number(handLimit(vnext, field(cur, "id")))) {
+		vnext = skillActivationCue(vnext, field(cur, "id"), "luanquan")
+	}
 	var need V = discardNeed(vnext, field(cur, "id"))
 	if truth(and(and(!truth(discardIds), func() V { return binary(">", need, float64(0)) }), func() V { return !truth(field(cur, "isHuman")) })) {
 		vnext = discardCards(vnext, field(cur, "id"), aiDiscardPick(cur, need))

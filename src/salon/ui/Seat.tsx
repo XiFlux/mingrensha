@@ -2,7 +2,7 @@ import type { Member } from '../online/types';
 import { TEAM_NAMES } from '../game/modes';
 import { UiIcon } from './UiIcon';
 import { SeatMarks, publicSeatMarks, romanCount, seatMarkName, type SeatMark } from './SeatMarks';
-import { RoleInstrument, roleFlashStyle } from './SkillStudio';
+import { RoleInstrument } from './SkillStudio';
 import { SeatTurnFrame } from './SeatTurnFrame';
 import { SkillText } from './SkillText';
 import { createPortal } from 'react-dom';
@@ -13,7 +13,6 @@ import { charOf, displayOf, formOf, SEAT_LABEL, type Form } from '../game/charac
 import type { FxHurt, Player, GameState } from '../game/types';
 import { currentSkills, JIANG_SKILLS, KATSURAGI_OPTIONS } from '../game/skills';
 import { HealthRail } from './HealthRail';
-import { CUTIN_MS } from './skillTimeline';
 import type { BadgeRole } from './RoleBadge';
 import { SeatInsignia } from './SeatInsignia';
 import { LuxunTypeStatus } from './RevisionSkillPanels';
@@ -88,20 +87,7 @@ interface SeatProps {
 export function Seat({ player, tableState, member, host, connected = true, incomingArmor=0, isTurn, phaseText, targetable, allowInspect = true, targeted, aimedAt, hurt, dodgeKey, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [], dimmed = false, onBlockedClick, flash, arrivingEquipIds, buildingCount=0,buildingThreshold=0,buildingParticipants=[] }: SeatProps) {
   // 立绘形态：觉醒（蓝萍）或任务结局（汪精卫）
   const awakened = player.lp || player.wjw ? formOf(player) : false;
-  // 立绘的变化已在三秒全屏演出中完成；回桌后不再重复翻牌。
-  const [shownAwake, setShownAwake] = useState(awakened);
-  useEffect(() => {
-    if (awakened === shownAwake) return;
-    if (reduced) {
-      setShownAwake(awakened);
-      return;
-    }
-    // 本人选定觉醒选项后直接落位；电脑等待全屏演出结束后接上新立绘。
-    const wait = player.isHuman ? 0 : CUTIN_MS;
-    const timer = window.setTimeout(() => setShownAwake(awakened), wait);
-    return () => window.clearTimeout(timer);
-  }, [awakened, shownAwake, reduced, player.isHuman]);
-  const ch = useMemo(() => displayOf(player.charId, shownAwake), [player.charId, shownAwake]);
+  const ch = useMemo(() => displayOf(player.charId, awakened), [player.charId, awakened]);
   // GameScreen 统一控制事件寿命；角色框只展示本次有效的受伤反馈。
   const activeHurt = hurt?.playerId === player.id ? hurt : null;
   const turnDescription = useId();
@@ -119,6 +105,7 @@ export function Seat({ player, tableState, member, host, connected = true, incom
     aimedAt ? 'is-aimed' : '',
     player.alive ? '' : 'is-dead',
     activeHurt ? 'is-hurt' : '',
+    flash ? 'is-invoking' : '',
     dying ? 'is-dying' : '',
   ]
     .filter(Boolean)
@@ -162,7 +149,7 @@ export function Seat({ player, tableState, member, host, connected = true, incom
   return (
     <div className={cls} aria-label={label} ref={rootRef}>
       <div className="seat-frame">
-        <Portrait charId={player.charId} dead={!player.alive} awakened={shownAwake} />
+        <Portrait charId={player.charId} dead={!player.alive} awakened={awakened} />
         <span className="deco-corner tl" />
         <span className="deco-corner tr" />
         {!badge && <span className="seat-index" role="img" aria-label={SEAT_LABEL[player.id]} title={SEAT_LABEL[player.id]}>
@@ -215,8 +202,15 @@ export function Seat({ player, tableState, member, host, connected = true, incom
       {targeted && !targetable && <div className="target-tag">目标</div>}
       {note && <div className="seat-under"><div className="seat-note">{note}</div></div>}
       {flash && (
-        <div className="skill-flash" key={flash.key} aria-hidden style={roleFlashStyle(player.charId)}>
-          {flash.name}
+        <div className="skill-flash" key={flash.key} aria-hidden="true" data-reduced={reduced || undefined}>
+          <svg className="skill-flash-frame" viewBox="0 0 132 48" preserveAspectRatio="none" aria-hidden="true">
+            <path className="skill-frame-metal" d="M1 24 13 14l5-8h34l5-3h18l5 3h34l5 8 12 10-12 10-5 8H80l-5 3H57l-5-3H18l-5-8Z"/>
+            <path className="skill-frame-enamel" d="m5 24 10-8 5-8h33l5-3h16l5 3h33l5 8 10 8-10 8-5 8H79l-5 3H58l-5-3H20l-5-8Z"/>
+            <path className="skill-frame-wire" d="M20 11h30l5-2m22 0 5 2h30M20 37h30l5 2m22 0 5-2h30"/>
+            <path className="skill-flash-wing wing-left" d="m6 24 10-7-4 7 4 7Zm11 0 4-3 3 3-3 3Z"/>
+            <path className="skill-flash-wing wing-right" d="m126 24-10-7 4 7-4 7Zm-11 0-4-3-3 3 3 3Z"/>
+          </svg>
+          <strong>{flash.name}</strong>
         </div>
       )}
     </div>

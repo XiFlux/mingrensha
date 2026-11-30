@@ -67,7 +67,6 @@
 .huang-materials .huang-material[aria-pressed=true] {outline-color:#89593a;}
 .fenggong-panel .skill-plate {min-height:90px;margin-bottom:0;}
 .fenggong-panel .skill-plate .plate-copy h2 {font-size:26px;}
-.stage .skill-flash {padding-left:34px;background:linear-gradient(90deg,#25282000,#27231df5 43%),var(--skill-illustration) left center/58px auto no-repeat,#27231d;color:#f6dcab;border-block:1px solid #bc9c68;}
 @media(max-height:780px){.skill-workbench .skill-plate{min-height:88px;margin-bottom:12px;}.skill-plate .plate-copy{padding-block:9px;}.dock .compact-plate{min-height:52px;}.fenggong-panel .skill-plate{min-height:70px;}}
 @media(max-width:700px){.skill-plate {grid-template-columns:30% 1fr;}.skill-plate .plate-art{width:38%;}.skill-workbench.card-choice-panel{min-width:min(360px,calc(100vw - 32px));}.plate-copy {padding-right:10px;}}
 

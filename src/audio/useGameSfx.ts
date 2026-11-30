@@ -48,6 +48,8 @@ export function useGameSfx(s: GameState) {
     s.players.forEach((pl, i) => {
       const before = p.players[i];
       if (!before) return;
+      if (pl.huidiUsed && !before.huidiUsed) playSfx('huidi', {seat: pl.seat});
+      if (pl.lp?.awakened && !before.lp?.awakened) playSfx('fenggong', {seat: pl.seat});
       if (pl.alive && pl.hp > before.hp) playSfx('heal', { seat: pl.seat, delay: 120 });
       if (before.alive && !pl.alive) playSfx('death', { seat: pl.seat, delay: 250 });
     });

@@ -92,6 +92,10 @@ func boardCue(args ...V) V {
 func recordMove(args ...V) V {
 	var vs V = argument(args, 0)
 	var event V = argument(args, 1)
+	from, reason := field(event, "from"), field(event, "reason")
+	if field(from, "area") == "building" && (reason == "use" || reason == "equip") {
+		vs = skillActivationCue(vs, field(from, "pid"), "heishou")
+	}
 	if truth(and(binary("===", field(field(event, "to"), "area"), "hand"), func() V { return binary("!==", field(field(event, "to"), "pid"), undef) })) {
 		var entered V = method(field(field(field(vs, "players"), field(field(event, "to"), "pid")), "hand"), "find", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
@@ -397,7 +401,7 @@ func createGame(args ...V) V {
 			var vp V = argument(args, 0)
 			return field(vp, "id")
 		}))
-	}, func() V { return undef })}, pair{"round", float64(1)}, pair{"phase", "play"}, pair{"pending", nil}, pair{"effectQueue", array()}, pair{"skillPrompt", nil}, pair{"huidi", nil}, pair{"rescueReturn", nil}, pair{"dying", nil}, pair{"ask", nil}, pair{"shaUsed", false}, pair{"table", array()}, pair{"seq", float64(0)}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"discardSel", array()}, pair{"log", array()}, pair{"logSeq", float64(0)}, pair{"hurt", nil}, pair{"lastDraw", nil}, pair{"aim", nil}, pair{"discardFx", nil}, pair{"takeRequest", nil}, pair{"takeSeq", float64(0)}, pair{"cardMoves", array()}, pair{"cardMoveSeq", float64(0)}, pair{"juntongMode", false}, pair{"rng", field(sh, "seed")}, pair{"result", nil})
+	}, func() V { return undef })}, pair{"round", float64(1)}, pair{"phase", "play"}, pair{"pending", nil}, pair{"effectQueue", array()}, pair{"skillPrompt", nil}, pair{"huidi", nil}, pair{"rescueReturn", nil}, pair{"dying", nil}, pair{"ask", nil}, pair{"shaUsed", false}, pair{"table", array()}, pair{"seq", float64(0)}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"discardSel", array()}, pair{"log", array()}, pair{"logSeq", float64(0)}, pair{"hurt", nil}, pair{"healthLossCues", array()}, pair{"lastDraw", nil}, pair{"aim", nil}, pair{"discardFx", nil}, pair{"takeRequest", nil}, pair{"takeSeq", float64(0)}, pair{"cardMoves", array()}, pair{"cardMoveSeq", float64(0)}, pair{"juntongMode", false}, pair{"rng", field(sh, "seed")}, pair{"result", nil})
 	if truth(isIdentityMode(field(config, "mode"))) {
 		var me V = field(players, vHUMAN)
 		vs = pushLog(vs, concat("身份场开局：司令 ", nameOf(vs, vfirst), "（体力 ", field(field(players, vfirst), "hp"), "/", field(field(players, vfirst), "maxHp"), "）。", choose(field(vs, "online"), func() V { return "" }, func() V { return concat("你的身份是【", roleName(field(me, "role")), "】。") }), ""), "system")
@@ -449,6 +453,7 @@ func startFirstTurn(args ...V) V {
 		var vp V = tmp28
 		if truth(field(field(anliu, field(vp, "id")), "length")) {
 			var mixed V = shuffle(array(spread{field(vs, "deck")}, spread{field(anliu, field(vp, "id"))}), field(vs, "rng"))
+			vs = skillActivationCue(vs, field(vp, "id"), "anliu")
 			vs = pushLog(object(spread{vs}, pair{"deck", field(mixed, "out")}, pair{"rng", field(mixed, "seed")}), concat("", nameOf(vs, field(vp, "id")), " 发动【暗流】，将3张【暗杀】洗入牌堆。"), "system")
 		}
 	}
@@ -457,6 +462,7 @@ func startFirstTurn(args ...V) V {
 		if truth(and(binary("===", field(vp, "charId"), "songml"), func() V { return !truth(field(vp, "skillsDisabled")) })) {
 			var before V = field(field(field(field(vs, "players"), field(vp, "id")), "hand"), "length")
 			vs = draw(vs, field(vp, "id"), float64(2))
+			vs = skillActivationCue(vs, field(vp, "id"), "lizhi")
 			vs = pushLog(vs, concat("", nameOf(vs, field(vp, "id")), " 发动【丽质】，游戏开始时额外摸 ", binary("-", field(field(field(field(vs, "players"), field(vp, "id")), "hand"), "length"), before), " 张牌，手牌上限始终+2。"), "system")
 		}
 	}

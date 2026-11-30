@@ -2,10 +2,10 @@ package current
 
 /** 每次响应前重判存活角色当前体力，并列最高也生效。 */
 func wangweiBlocked(args ...V) V {
-	var vs V = argument(args, 0)
-	var responder V = argument(args, 1)
-	var user V = argument(args, 2)
-	var effectTarget V = argument(args, 3)
+	return wangweiBlocker(argument(args, 0), argument(args, 1), argument(args, 2), argument(args, 3)) != nil
+}
+
+func wangweiBlocker(vs, responder, user, effectTarget V) V {
 	var highest V = fn(func(args ...V) V {
 		var vid V = argument(args, 0)
 		var vp V = field(field(vs, "players"), vid)
@@ -19,9 +19,13 @@ func wangweiBlocked(args ...V) V {
 			}))
 		})
 	})
-	return and(binary("!==", responder, user), func() V {
-		return or(call(highest, user), func() V {
-			return and(binary("===", responder, effectTarget), func() V { return call(highest, responder) })
-		})
-	})
+	if truth(binary("!==", responder, user)) {
+		if truth(call(highest, user)) {
+			return user
+		}
+		if truth(binary("===", responder, effectTarget)) && truth(call(highest, responder)) {
+			return responder
+		}
+	}
+	return nil
 }

@@ -307,7 +307,7 @@ func (e *Engine) reduce(s *State, a Action) *State {
 		}
 		return e.useWeian(s, HUMAN, s.Pending.Source)
 	case "FENGGONG_TOGGLE":
-		if s.Phase != "skill" || pr == nil || pr.Type != "fenggong" || pr.Source != HUMAN {
+		if s.Phase != "skill" || pr == nil || pr.Type != "fenggong" || pr.Source != HUMAN || a.Pick < 1 || a.Pick > 3 {
 			return s
 		}
 		on := includes(pr.Picks, a.Pick)
@@ -326,7 +326,11 @@ func (e *Engine) reduce(s *State, a Action) *State {
 		}
 		picks := slices.Clone(pr.Picks)
 		slices.Sort(picks)
-		return e.finishPrepare(e.applyFenggong(s, HUMAN, picks))
+		e.applyFenggong(s, HUMAN, picks)
+		if pr.When == "play" {
+			return s
+		}
+		return e.finishPrepare(s)
 	case "GUILU":
 		if s.Phase != "skill" || pr == nil || pr.Type != "guilu" || pr.Source != HUMAN {
 			return s

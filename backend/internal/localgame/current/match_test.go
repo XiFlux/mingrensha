@@ -49,6 +49,34 @@ func localSelectionMatch(t *testing.T) *Match {
 	return m
 }
 
+func TestRoomProjectionKeepsNewSkillEventsOutOfLegacyBoardCues(t *testing.T) {
+	m := localSelectionMatch(t)
+	setField(field(field(m.state, "players"), 0), "charId", "jiang")
+	m.state = boardCue(m.state, object(pair{"kind", "armor"}, pair{"pid", float64(1)}, pair{"amount", float64(1)})).(*record)
+	if err := m.Act(0, json.RawMessage(`{"type":"USE_HUIDI","playerId":0}`)); err != nil {
+		t.Fatal(err)
+	}
+	for _, seat := range []int{0, 1} {
+		v := fromWire(m.PlayerView(seat))
+		board := items(field(v, "boardCues"))
+		skills := items(field(v, "skillCues"))
+		if len(skills) != 2 || field(skills[0], "kind") != "skill-voice" || field(skills[1], "kind") != "skill-activation" || field(skills[1], "skill") != "huidi" {
+			t.Fatal("wrong public skill cues", seat, plain(v))
+		}
+		if len(board) == 0 || field(board[len(board)-1], "kind") != "armor" {
+			t.Fatal("lost original board cue")
+		}
+		for _, event := range board {
+			if field(event, "kind") == "skill-voice" || field(event, "kind") == "skill-activation" {
+				t.Fatal("legacy client received skill cue")
+			}
+		}
+		if idx(field(board[len(board)-1], "id")) >= idx(field(skills[0], "id")) || idx(field(skills[0], "id")) >= idx(field(skills[1], "id")) {
+			t.Fatal("lost cue order")
+		}
+	}
+}
+
 func TestLocalSelectionMatchesSequentialActions(t *testing.T) {
 	for _, tc := range []struct {
 		name, card, action string

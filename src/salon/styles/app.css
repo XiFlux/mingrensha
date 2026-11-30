@@ -921,6 +921,11 @@ button.seat:focus-visible,
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+@media (max-width: 600px) and (orientation: portrait) {
+  .stage .skill-dock { left: var(--gutter); bottom: calc(var(--self-h) + 2 * var(--gutter)); }
+  .log:not(.open) { width: max-content; }
+  .log:not(.open) .log-last { display: none; }
+}
 .log-panel {
   order: 1;
   position: absolute;

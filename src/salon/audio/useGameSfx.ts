@@ -3,9 +3,25 @@ import type { GameState } from '../game/types';
 import { charOf } from '../game/characters';
 import { afterCardVoices, clearCardVoices } from './cardVoice';
 import { setMusicScene, type MusicScene } from './music';
-import { cardSfx, getSfxPrefs, playCardVoice, playSfx, setSfxPrefs, subscribeSfx } from './sfx';
+import { cardSfx, getSfxPrefs, playCardVoice, playSfx, playVoice, setSfxPrefs, subscribeSfx } from './sfx';
 
-
+type HitSnapshot = Pick<GameState, 'hurt' | 'healthLossCues'>;
+export function hitFeedback(previous: HitSnapshot, current: HitSnapshot) {
+  if (!current.healthLossCues) {
+    const h = current.hurt;
+    return h && h.key !== previous.hurt?.key ? [{pid:h.playerId,sound:'hurt' as const,amount:h.amount}] : [];
+  }
+  const history = previous.healthLossCues;
+  const last = history?.[history.length - 1]?.id ?? -1;
+  const hits = new Map<number, {pid:number; sound:'hurt'|'hp-loss'; amount:number}>();
+  for (const cue of current.healthLossCues) {
+    if (cue.id <= last) continue;
+    const hit = hits.get(cue.event);
+    if (hit) hit.amount += cue.amount;
+    else hits.set(cue.event, {pid:cue.pid, sound:cue.cause === 'damage' ? 'hurt' : 'hp-loss', amount:cue.amount});
+  }
+  return [...hits.values()];
+}
 
 /** 当前需要本人做的决定：返回一个能区分“新请求”的键，没有则为 null */
 function decisionKey(g: GameState): string | null {
@@ -36,6 +52,22 @@ export function useGameSfx(s: GameState, connected = true) {
   const dying = Boolean(s.dying) || s.phase === 'dying';
   useEffect(() => { setMusicScene(scene, dying); }, [scene, dying]);
   const resultSound = useRef<AbortController | null>(null);
+  const hitPlayback = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!connected) return;
+    const controller = new AbortController();
+    hitPlayback.current = controller;
+    return () => { controller.abort(); };
+  }, [connected]);
+  const opening = useRef(s);
+  useEffect(() => {
+    const first = opening.current;
+    if (first.online || first.round !== 1 || first.turnSerial !== 1) return;
+    const cue = first.boardCues?.find(c => c.kind === 'skill-voice');
+    if (cue?.kind !== 'skill-voice') return;
+    const timer = window.setTimeout(() => playVoice(cue.key, first.players[cue.pid]?.seat), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   useEffect(() => () => {
     resultSound.current?.abort();
     clearCardVoices();
@@ -73,13 +105,16 @@ export function useGameSfx(s: GameState, connected = true) {
     });
 
     // 受伤
-    if (s.hurt && s.hurt.key !== p.hurt?.key) playSfx('hurt', { seat: seatOf(s.hurt.playerId), n: s.hurt.amount, delay: 60 });
+    hitFeedback(p, s).forEach((hit, i) => {
+      const brokeThrough = (p.players[hit.pid]?.armorPoints ?? 0) > (s.players[hit.pid]?.armorPoints ?? 0);
+      playSfx(hit.sound, {seat:seatOf(hit.pid), n:hit.amount, delay:(brokeThrough ? 65 : 25) + i * 75, signal:hitPlayback.current?.signal});
+    });
 
     // 回复体力 / 阵亡
     s.players.forEach((pl, i) => {
       const before = p.players[i];
       if (!before) return;
-      if ((pl.armorPoints ?? 0) < (before.armorPoints ?? 0)) playSfx('armor', { seat: pl.seat, delay: 45 });
+      if ((pl.armorPoints ?? 0) < (before.armorPoints ?? 0)) playSfx('armor', { seat: pl.seat, delay: 15 });
       if (pl.alive && pl.hp > before.hp) playSfx('heal', { seat: pl.seat, delay: 120 });
       if (before.alive && !pl.alive) playSfx('death', { seat: pl.seat, delay: 250 });
     });
@@ -110,7 +145,15 @@ export function useGameSfx(s: GameState, connected = true) {
     const lastCue = p.boardCues?.[p.boardCues.length - 1]?.id ?? 0;
     const trickRequests = new Set<number>();
     for (const cue of s.boardCues ?? []) {
-      if (cue.id <= lastCue || cue.kind !== 'trick') continue;
+      if (cue.id <= lastCue) continue;
+      if (cue.kind === 'skill-voice') playVoice(cue.key, seatOf(cue.pid));
+      if (cue.kind === 'skill-activation') {
+        if (cue.skill === 'huidi' || cue.skill === 'fenggong') playSfx(cue.skill, {seat: seatOf(cue.pid)});
+        if (cue.skill === 'xiongbo' && !p.players[cue.pid]?.xiongboUsed && s.players[cue.pid]?.xiongboUsed) {
+          playSfx('ink-boil', {seat: seatOf(cue.pid)});
+        }
+      }
+      if (cue.kind !== 'trick') continue;
       trickRequests.add(cue.requestId);
       playSfx(cue.mode === 'chai' ? 'bridge-break' : 'sleeve-slip', { seat: seatOf(cue.pid) });
     }

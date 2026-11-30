@@ -51,4 +51,13 @@ const index=JSON.stringify({formatVersion:1,packages},null,2)+'\n';collection.pu
 put('output/character-packages/collection.json',index);
 put('output/character-packages/builtin-characters.mrs-collection.zip',zip(collection));
 put('src/content/generated-characters.json',JSON.stringify({formatVersion:1,characters},null,2)+'\n');
+if(check){
+ const {id,...definitions}=json(readFileSync(join(root,'backend/seed/catalog.json')));
+ const seedChecksums=new Map(definitions.characters.map(c=>[c.id,c.packageRef?.checksum]));
+ const packagesMatch=definitions.characters.length===characters.length &&
+  characters.every(c=>seedChecksums.get(c.id)===c.packageRef.checksum);
+ if(!packagesMatch || id!==`baseline-${sha(JSON.stringify(definitions)).slice(0,16)}`){
+  throw new Error('Seed catalog is stale. Run npm run export:backend after updating character packages.');
+ }
+}
 console.log(JSON.stringify({check,characters:characters.length,individualPackages:packages.length,collection:'output/character-packages/builtin-characters.mrs-collection.zip'}));

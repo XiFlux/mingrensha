@@ -43,7 +43,7 @@ func TestTypeScriptParity(t *testing.T) {
 	if token, err := dec.Token(); err != nil || token != json.Delim('{') {
 		t.Fatalf("invalid fixture header: %v %v", token, err)
 	}
-	engine := NewEngine(content.Templates().Characters)
+	engine := frozenTypeScriptEngine()
 	count, compared, failed := 0, 0, 0
 	byAPI, bySuite, byDifference := map[string]int{}, map[string]int{}, map[string]int{}
 	type mismatch struct {
@@ -145,6 +145,26 @@ func TestTypeScriptParity(t *testing.T) {
 	if failed > limit {
 		t.Errorf("%d additional mismatches omitted after first %d", failed-limit, limit)
 	}
+}
+
+// The recorded v0.1.5.8 runs used the original preparation-phase ability.
+// Keep that historical binding while the shipping template advances to v2.
+func frozenTypeScriptEngine() *Engine {
+	chars := content.Templates().Characters
+	for _, ch := range chars {
+		if ch.ID != "lanping" {
+			continue
+		}
+		for i := range ch.Skills {
+			if ch.Skills[i].ID == "fenggong" {
+				ch.Skills[i].Implementation = &content.SkillImplementation{Type: "native", Handler: "builtin/fenggong@1"}
+				ch.Skills[i].Text = "准备阶段，若你已存活 2 回合，你更名为“江青”，并从以下三项中选择两项：1. 强化【危安】；2. 失去【戏骨】，获得【乱权】；3. 加 1 点体力上限并回复 1 点体力。"
+				break
+			}
+		}
+		break
+	}
+	return NewEngine(chars)
 }
 
 func parityCall(engine *Engine, api string, args []json.RawMessage) (result any, err error) {

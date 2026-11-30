@@ -72,6 +72,9 @@ func directPlay(args ...V) V {
 			vnext = object(spread{vnext}, pair{"shaUsed", choose(hengmeiUnlimited(vs, pid, vc), func() V { return field(vs, "shaUsed") }, func() V { return true })}, pair{"shaTimes", choose(hengmeiUnlimited(vs, pid, vc), func() V { return field(vs, "shaTimes") }, func() V {
 				return binary("+", coalesce(field(vs, "shaTimes"), func() V { return float64(0) }), float64(1))
 			})}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})})
+			if truth(field(field(field(field(vs, "players"), pid), "lp"), "luanquan")) && !truth(hengmeiUnlimited(vs, pid, vc)) && number(field(vnext, "shaTimes")) == number(shaLimit(vs, pid)) {
+				vnext = skillActivationCue(vnext, pid, "luanquan")
+			}
 			return playCard(vnext, pid, field(vc, "id"), object(pair{"type", "sha"}, pair{"source", pid}, pair{"target", target}, pair{"dmg", dmg}, pair{"black", !truth(isRed(field(vc, "suit")))}), concat("→ ", nameOf(vs, target), ""))
 		}
 	case "jiu":
@@ -156,6 +159,7 @@ func playJuntong(args ...V) V {
 		}))})
 	}))
 	vnext = recordMove(object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, cost)}, pair{"discardFx", object(pair{"pid", pid}, pair{"cards", array(cost)}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}), object(pair{"reason", "discard"}, pair{"from", object(pair{"pid", pid}, pair{"area", "hand"})}, pair{"to", object(pair{"area", "discard"})}, pair{"card", cost}))
+	vnext = skillActivationCue(vnext, pid, "juntong")
 	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【军统】，弃置", cardLabel(cost), "。"), "system")
 	return object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "juntong"}, pair{"source", pid}, pair{"targets", picked})}, pair{"juntongMode", false}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"aim", nil})
 }
@@ -233,6 +237,24 @@ func playAnsha(args ...V) V {
 		var vt V = argument(args, 0)
 		return nameOf(vs, vt)
 	})), "join", "、")
+	actor := field(field(vs, "players"), pid)
+	character := field(actor, "charId")
+	if (character == "daili" && !truth(field(actor, "skillsDisabled"))) || character == "wangyq" {
+		usesException := len(items(picked)) > 1
+		for _, target := range items(picked) {
+			if number(field(field(field(vs, "players"), target), "hp")) < number(field(actor, "hp")) {
+				usesException = true
+				break
+			}
+		}
+		if usesException {
+			if character == "daili" {
+				vs = skillActivationCue(vs, pid, "anliu")
+			} else {
+				vs = skillActivationCue(vs, pid, "chujian")
+			}
+		}
+	}
 	var vnext V = pushLog(vs, concat("", who, " 对 ", names, " 使用【暗杀】。"))
 	vnext = object(spread{vnext}, pair{"aim", object(pair{"source", pid}, pair{"target", field(picked, float64(0))}, pair{"targets", picked}, pair{"key", field(vnext, "seq")})})
 	var tmp77 V = method(picked, "map", fn(func(args ...V) V {

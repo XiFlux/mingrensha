@@ -26,6 +26,7 @@ func doDuBangzhu(args ...V) V {
 		var vid V = tmp86
 		vnext = draw(vnext, vid, float64(1))
 	}
+	vnext = skillActivationCue(vnext, pid, "du_bangzhu")
 	vnext = pushLog(vnext, "杜月笙 发动【帮主】，所有存活角色各摸一张牌。", "system")
 	return scheduleKatsuragi(object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "bangzhu"}, pair{"source", pid})}, pair{"selectedTargets", array()}, pair{"selectedCardId", nil}, pair{"aim", nil}))
 }
@@ -42,6 +43,7 @@ func decideDuZetu(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"maxHp", maxHp}, pair{"hp", method(vMath, "min", field(vp, "hp"), maxHp)}, pair{"duJiuhuLost", binary("===", choice, "yanli")}, pair{"duYanliLost", binary("===", choice, "jiuhu")}, pair{"duDouble", choose(restore, func() V { return undef }, func() V { return choice })})
 	}), "择途")
+	vnext = skillActivationCue(vnext, field(du, "id"), "zetu")
 	vnext = pushLog(vnext, choose(restore, func() V { return "杜月笙减1点体力上限，重获【救护】与【烟利】。" }, func() V {
 		return concat("杜月笙失去【择途】，重获并强化【", choose(binary("===", choice, "jiuhu"), func() V { return "救护" }, func() V { return "烟利" }), "】。")
 	}), "system")
@@ -132,6 +134,7 @@ func finishDuJiuhu(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"hp", method(vMath, "min", binary("+", field(vp, "hp"), float64(1)), field(vp, "maxHp"))})
 	}), "救护")
+	vnext = skillActivationCue(vnext, field(pr, "source"), "jiuhu")
 	vnext = pushLog(vnext, concat("杜月笙 发动【救护】，弃置", cardLabel(card), "，", nameOf(vnext, target), "回复1点体力。"), "heal")
 	return vnext
 }
@@ -167,6 +170,7 @@ func finishDuYanli(args ...V) V {
 	if truth(binary("===", target, undef)) {
 		return vnext
 	}
+	vnext = skillActivationCue(vnext, field(pr, "source"), "yanli")
 	return stepTake(pushLog(vnext, concat("杜月笙 发动【烟利】，向", nameOf(vs, target), "取牌。"), "system"), object(pair{"type", "take"}, pair{"mode", "shun"}, pair{"source", field(pr, "source")}, pair{"target", target}, pair{"context", "yanli"}))
 }
 func answerDu(args ...V) V {

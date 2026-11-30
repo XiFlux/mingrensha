@@ -118,7 +118,8 @@ func resolve(args ...V) V {
 			if truth(and(binary("===", field(armor, "kind"), "vest"), func() V { return field(pd, "black") })) {
 				return pushLog(vnext, concat("", nameOf(vnext, field(pd, "target")), " 的【防弹衣】令黑色【杀】无效。"))
 			}
-			if truth(wangweiBlocked(vnext, field(pd, "target"), field(pd, "source"), field(pd, "target"))) {
+			if owner := wangweiBlocker(vnext, field(pd, "target"), field(pd, "source"), field(pd, "target")); owner != nil {
+				vnext = skillActivationCue(vnext, owner, "wangwei")
 				vnext = pushLog(vnext, concat("【妄为】生效：", nameOf(vnext, field(pd, "target")), " 不能响应 ", nameOf(vnext, field(pd, "source")), " 的【杀】。"), "system")
 				return damage(vnext, field(pd, "target"), field(pd, "dmg"), field(pd, "source"), true)
 			}
@@ -252,7 +253,8 @@ func stepAoe(args ...V) V {
 				return w
 			}
 		}
-		if truth(wangweiBlocked(vnext, vt, field(pd, "source"), vt)) {
+		if owner := wangweiBlocker(vnext, vt, field(pd, "source"), vt); owner != nil {
+			vnext = skillActivationCue(vnext, owner, "wangwei")
 			vnext = pushLog(vnext, concat("【妄为】生效：", nameOf(vnext, vt), " 不能响应 ", nameOf(vnext, field(pd, "source")), " 的【", cardName, "】。"), "system")
 			var dying V = and(binary("!==", field(vnext, "mode"), "demo6"), func() V {
 				return binary("<=", binary("-", field(tp, "hp"), method(vMath, "max", float64(0), binary("-", float64(1), coalesce(field(tp, "armorPoints"), func() V { return float64(0) })))), float64(0))
@@ -323,7 +325,8 @@ func stepDuel(args ...V) V {
 			if truth(or(!truth(field(vp, "alive")), func() V { return !truth(field(field(field(vnext, "players"), call(other, cur)), "alive")) })) {
 				break
 			}
-			if truth(wangweiBlocked(vnext, cur, field(pd, "source"), field(pd, "target"))) {
+			if owner := wangweiBlocker(vnext, cur, field(pd, "source"), field(pd, "target")); owner != nil {
+				vnext = skillActivationCue(vnext, owner, "wangwei")
 				vnext = pushLog(vnext, concat("【妄为】生效：", nameOf(vnext, cur), " 不能响应此【决斗】。"), "system")
 				return damage(object(spread{vnext}, pair{"pending", nil}), cur, float64(1), call(other, cur))
 			}
