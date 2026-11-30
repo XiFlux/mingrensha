@@ -16,6 +16,20 @@ try {
   await page.goto(new URL('?mode=codex',url).href);
   await page.getByRole('heading',{name:'名人图鉴'}).waitFor();
   assert.equal(await page.locator('.codex-card').count(),18);
+  const gallery=await context.newPage();
+  await gallery.goto(new URL('?mode=codex',url).href);
+  await gallery.getByRole('button',{name:'9-314',exact:true}).click();
+  await gallery.getByRole('button',{name:'查看高雨·豪斯',exact:true}).click();
+  const framing=locator=>locator.evaluate(img=>getComputedStyle(img).objectViewBox);
+  for(const selector of ['.codex-card.selected .portrait img','.codex-hero .portrait img']){
+    assert.equal(await framing(gallery.locator(selector)),'inset(5% 25.7% 16% 40.3%)');
+  }
+  await gallery.getByRole('button',{name:'查看高雨·豪斯完整立绘'}).click();
+  assert.equal(await framing(gallery.locator('.print-art')),'none');
+  await gallery.getByRole('button',{name:'关闭立绘'}).click();
+  await gallery.getByRole('button',{name:'高雨·豪斯技能试演'}).click();
+  assert.equal(await framing(gallery.locator('[data-pid="0"] [data-character="gaoyu_haosi"] img')),'inset(5% 24% 16% 42%)');
+  await gallery.close();
   await page.getByRole('button',{name:'查看蓝萍',exact:true}).click();
   const portrait=page.locator('.codex-hero .portrait img'),original=await portrait.getAttribute('src');
   await page.getByLabel('蓝萍外观').selectOption('stage');

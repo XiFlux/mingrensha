@@ -21,7 +21,7 @@ import { LuxunTypeStatus } from './RevisionSkillPanels';
 import {HandLimitInfo,type LimitBreakdown} from './HandLimitInfo';
 
 /** 立绘：加载失败时明确标注缺失，不用占位图冒充 */
-export const Portrait = memo(function Portrait({ charId, dead = false, awakened = false }: { charId: string; dead?: boolean; awakened?: Form }) {
+export const Portrait = memo(function Portrait({ charId, dead = false, awakened = false, gallery = false }: { charId: string; dead?: boolean; awakened?: Form; gallery?: boolean }) {
   const revision=usePackageRevision();
   const ch = useMemo(() => ({ ...charOf(charId), ...displayOf(charId, awakened) }), [charId, awakened,revision]);
   const [failed,setFailed]=useState<string[]>([]);
@@ -43,7 +43,7 @@ export const Portrait = memo(function Portrait({ charId, dead = false, awakened 
   }
   return (
     <div className="portrait" data-character={charId}>
-      <img src={portrait} alt={`${ch.name}立绘`} style={ch.frameStyle} onError={() => {if(portrait)setFailed(v=>[...v,portrait]);}} draggable={false} />
+      <img src={portrait} alt={`${ch.name}立绘`} style={gallery ? ch.galleryStyle : ch.frameStyle} onError={() => {if(portrait)setFailed(v=>[...v,portrait]);}} draggable={false} />
     </div>
   );
 });

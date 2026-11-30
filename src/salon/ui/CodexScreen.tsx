@@ -47,7 +47,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
           </div>
           <div className="codex-grid" aria-label="名人立绘列表">
             {listed.map(c => <button type="button" key={c.id} className={`codex-card ${selected === c.id ? 'selected' : ''}`} aria-pressed={selected === c.id} aria-label={`查看${c.name}`} onClick={() => setSelected(c.id)}>
-              <Portrait charId={c.id} />
+              <Portrait charId={c.id} gallery />
               <img className="codex-frame" src="assets/ui/deco-portrait-frame.png" alt="" aria-hidden />
               <span className="codex-card-caption"><strong>{c.name}</strong><small>{c.faction}</small></span>
               {selected === c.id && <span className="codex-selected-mark" aria-hidden><UiIcon name="check" size={16} /></span>}
@@ -61,7 +61,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
           <div className="codex-dossier-inner">
             <div className="codex-hero">
               <button type="button" className="codex-hero-portrait print-trigger" aria-label={`查看${ch.name}完整立绘`} title="查看完整立绘" onClick={() => setShowPortrait(true)}>
-                <Portrait charId={ch.id} /><span className="gallery-expand"><UiIcon name="expand" size={15} /></span>
+                <Portrait charId={ch.id} gallery /><span className="gallery-expand"><UiIcon name="expand" size={15} /></span>
               </button>
               <div className="codex-identity">
                 <h2>{ch.name}</h2><p className="codex-affiliation">{ch.faction}<span> / </span>{ch.female ? '女' : '男'}</p>

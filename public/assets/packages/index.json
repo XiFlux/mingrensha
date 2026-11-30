@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "id": "official-5880708ca367811b",
+  "id": "official-eb9cc36ec3d3ced0",
   "rulesDigest": "f83bdf472bc15f159589597605af3ca03884345941eb7e513ded23e7402cea78",
   "packages": [
     {
@@ -142,10 +142,10 @@
     {
       "kind": "character",
       "id": "org.neutrdice.character.gaoyu_haosi",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "characterId": "gaoyu_haosi",
-      "filename": "org.neutrdice.character.gaoyu_haosi-1.0.0.mrs-character.zip",
-      "sha256": "95c1720aa272242f3b46af7df4722f73a0abcee658719f4c9190eb040bc61f7f"
+      "filename": "org.neutrdice.character.gaoyu_haosi-1.0.1.mrs-character.zip",
+      "sha256": "0ee2d4af9e7aeb90b451421933dca31388328b8cd08ca2cb225f89c5822a743a"
     },
     {
       "kind": "skin",
@@ -2334,7 +2334,8 @@
             24,
             16,
             42
-          ]
+          ],
+          "galleryOffsetX": 5
         }
       ],
       "voices": [],
@@ -2353,8 +2354,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.gaoyu_haosi",
-        "version": "1.0.0",
-        "checksum": "95c1720aa272242f3b46af7df4722f73a0abcee658719f4c9190eb040bc61f7f"
+        "version": "1.0.1",
+        "checksum": "0ee2d4af9e7aeb90b451421933dca31388328b8cd08ca2cb225f89c5822a743a"
       }
     }
   ]

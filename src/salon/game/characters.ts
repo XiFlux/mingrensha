@@ -13,7 +13,8 @@ export function charOf(id:string) {
   const c=packageCharacter(id);
   if(c)return {...c,...portraitFor(c)};
   const legacy=legacyCharacter(id);
-  return {...legacy,frameStyle:{objectPosition:legacy.focus}};
+  const frameStyle={objectPosition:legacy.focus};
+  return {...legacy,frameStyle,galleryStyle:frameStyle};
 }
 export type { Form } from './characters.contract';
 const legacyDisplay = nativeRule<typeof API.displayOf>("displayOf");
@@ -21,7 +22,8 @@ export function displayOf(id:string,form:API.Form=false) {
   const c=packageCharacter(id);
   if(c)return portraitFor(c,form===true?'awakened':form||'default');
   const focus=legacyCharacter(id).focus;
-  return {...legacyDisplay(id,form),fallbacks:[] as string[],focus,frameStyle:{objectPosition:focus}};
+  const frameStyle={objectPosition:focus};
+  return {...legacyDisplay(id,form),fallbacks:[] as string[],focus,frameStyle,galleryStyle:frameStyle};
 }
 export const formOf = nativeRule<typeof API.formOf>("formOf");
 export const startingHealth = nativeRule<typeof API.startingHealth>("startingHealth");

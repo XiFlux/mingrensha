@@ -9,7 +9,7 @@ export interface PackageVoice { id:string; skill:string; text:string; asset:stri
 interface Fingerprint {id:string;version:string;checksum:string}
 export interface PackageSkin {
   packageRef?:Fingerprint;
-  id:string; name:string; portrait?:string; focus?:string; portraitInset?:number[];
+  id:string; name:string; portrait?:string; focus?:string; portraitInset?:number[]; galleryOffsetX?:number;
   forms?:Record<string,{portrait?:string;focus?:string}>;
   voices?:Record<string,string>; effects?:Record<string,string>;
 }
@@ -82,8 +82,15 @@ export function portraitFor(c:PackageCharacter,form='default',skin=chosenSkin(c)
   const focus=skin?.forms?.[form]?.focus ?? (form==='default'?skin?.focus:undefined) ?? base?.forms?.[form]?.focus ?? c.focus;
   const frameSkin=skin?.portrait===portraits[0]?skin:base?.portrait===portraits[0]?base:undefined;
   const inset=form==='default'?frameSkin?.portraitInset:undefined;
-  const frameStyle=inset ? {objectPosition:focus,objectViewBox:'inset('+inset.map(v=>v+'%').join(' ')+')'} : {objectPosition:focus};
-  return {name:original?.name??c.name,portrait:portraits[0]??'',fallbacks:portraits.slice(1),focus,frameStyle};
+  const framed=(edges:number[])=>({objectPosition:focus,objectViewBox:'inset('+edges.map(v=>v+'%').join(' ')+')'});
+  const frameStyle=inset ? framed(inset) : {objectPosition:focus};
+  let galleryStyle=frameStyle;
+  if (inset && frameSkin?.galleryOffsetX) {
+    const [top,right,bottom,left]=inset;
+    const dx=Math.max(-right,Math.min(left,(100-left-right)*frameSkin.galleryOffsetX/100));
+    galleryStyle=framed([top,right+dx,bottom,left-dx]);
+  }
+  return {name:original?.name??c.name,portrait:portraits[0]??'',fallbacks:portraits.slice(1),focus,frameStyle,galleryStyle};
 }
 export function voiceAssets(key:string) {
   const split = key.indexOf('/');
