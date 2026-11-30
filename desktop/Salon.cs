@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("名人杀 · 海上暗局")]
 [assembly: System.Reflection.AssemblyProduct("名人杀 · 海上暗局")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.5.15")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.5.16")]
 
 internal sealed class Salon : Form
 {
