@@ -12,7 +12,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 await page.goto('http://localhost:5180/?mode=lanping');
 await page.waitForTimeout(2500);
 await page.screenshot({ path: `${OUT}/${W}x${H}-1-lanping.png` });
-// lpturns=2：本回合即为蓝萍的第 3 个回合，准备阶段觉醒
+// lpturns=2：本回合即为蓝萍的第 3 个回合，正常摸牌后、出牌阶段开始时觉醒
 await page.goto('http://localhost:5180/?mode=lanping&lpturns=2');
 await page.waitForTimeout(2500);
 await page.getByRole('button', { name: '设置' }).click();
@@ -37,6 +37,7 @@ for (let i = 0; i < 400 && !found; i++) {
   await page.waitForTimeout(150);
 }
 await page.screenshot({ path: `${OUT}/${W}x${H}-2-fenggong.png` });
+if (!found || !(await page.locator('.fenggong-option').first().innerText()).includes('失去戏骨，强化危安')) throw new Error('缺少新版逢共选项');
 await page.locator('.fenggong-option').nth(1).click();
 await page.locator('.fenggong-option').nth(2).click();
 await page.waitForTimeout(300);

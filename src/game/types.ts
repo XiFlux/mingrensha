@@ -168,7 +168,7 @@ export type SkillPrompt =
   | { type: 'target'; source: number; queue: number[]; card: Card; targets: number[]; original: Pending; operation: 'add' | 'remove'; candidate: number | null }
   | { type: 'chongyan'; playerId: number; keepHand: string | null; keepEquip: string | null }
   /** 逢共觉醒：本人从三项中选择两项 */
-  | { type: 'fenggong'; source: number; picks: (1 | 2 | 3)[] }
+  | { type: 'fenggong'; source: number; when?: 'play'; picks: (1 | 2 | 3)[] }
   /** 王亚樵【受袭】：即将受到伤害时是否判定 */
   | { type: 'shouxi'; target: number; source: number; amount: number; bySha: boolean }
   /** 王亚樵使用【暗杀】指定目标时，是否移去目标的所有“奸”令伤害增加 */

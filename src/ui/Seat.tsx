@@ -3,7 +3,6 @@ import { charOf, displayOf, SEAT_LABEL, type Form } from '../game/characters';
 import type { FxHurt, Player } from '../game/types';
 import type {SkillDef} from '../game/skills';
 import { HealthRail } from './HealthRail';
-import { CUTIN_MS } from './skillTimeline';
 import { RoleBadge, type BadgeRole } from './RoleBadge';
 import {CharacterSkillCard} from './CharacterSkillCard';
 import {SeatEquipment,SeatFrame,SeatIndicators} from './SeatChrome';
@@ -60,20 +59,7 @@ interface SeatProps {
 export function Seat({ player, skillView, isTurn, phaseText, targetable, targeted, aimedAt, hurt, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [] }: SeatProps) {
   // 立绘形态：觉醒（蓝萍）或任务结局（汪精卫）
   const awakened = skillView.form;
-  // 立绘的变化已在三秒全屏演出中完成；回桌后不再重复翻牌。
-  const [shownAwake, setShownAwake] = useState(awakened);
-  useEffect(() => {
-    if (awakened === shownAwake) return;
-    if (reduced) {
-      setShownAwake(awakened);
-      return;
-    }
-    // 本人选定觉醒选项后直接落位；电脑等待全屏演出结束后接上新立绘。
-    const wait = player.isHuman ? 0 : CUTIN_MS;
-    const timer = window.setTimeout(() => setShownAwake(awakened), wait);
-    return () => window.clearTimeout(timer);
-  }, [awakened, shownAwake, reduced, player.isHuman]);
-  const ch = { ...charOf(player.charId), ...displayOf(player.charId, shownAwake) };
+  const ch = { ...charOf(player.charId), ...displayOf(player.charId, awakened) };
   const [hurtKey, setHurtKey] = useState<number | null>(null);
   useEffect(() => {
     if (!hurt || hurt.playerId !== player.id) {
@@ -134,7 +120,7 @@ export function Seat({ player, skillView, isTurn, phaseText, targetable, targete
 
   return (
     <div className={cls} aria-label={label} ref={rootRef}>
-      <SeatFrame name={ch.name} number={badge?undefined:SEAT_LABEL[player.id]} portrait={<Portrait charId={player.charId} dead={!player.alive} awakened={shownAwake} />}>
+      <SeatFrame name={ch.name} number={badge?undefined:SEAT_LABEL[player.id]} portrait={<Portrait charId={player.charId} dead={!player.alive} awakened={awakened} />}>
         {(!!marks.length || (!big && !!derived.length)) && (
           <div className="seat-marks">
             {player.meng && (

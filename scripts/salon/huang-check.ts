@@ -16,6 +16,17 @@ function settle(s:GameState){for(let i=0;i<100&&s.phase==='resolving';i++)s=step
 function cost(s:GameState,ids:string[],declared?:CardKind){return step(s,{type:'HUANG_BANGZHU',playerId:0,cardIds:ids,declared});}
 function noCost(s:GameState,ids:string[]){const n=cost(s,ids);assert.equal(n.players[0].hand.length,s.players[0].hand.length);assert.equal(n.players[0].huangBangzhuUsed,false);assert.equal(n.discard.length,s.discard.length);}
 
+test('妄为生效时归属于黄金荣，查询不能响应不触发演出',()=>{
+ for (const [source,target] of [[0,1],[1,0]]) {
+   const s=fixture();
+   const activations=(state:GameState)=>(state.boardCues??[]).flatMap(c=>c.kind==='skill-activation'&&c.skill==='wangwei'?[c.pid]:[]);
+   assert.equal(wangweiBlocked(s,target,source,target),true);
+   assert.deepEqual(activations(s),[]);
+   const after=step({...s,phase:'resolving',pending:{type:'sha',source,target,dmg:1,black:false,wx:true}},{type:'RESOLVE'});
+   assert.deepEqual(activations(after),[0]);
+ }
+});
+
 test('H1 两张同名手牌组成一次全体群攻，保留两素材关系与合法牌面',()=>{let s=fixture();const cards=[give(s,0,'sha'),give(s,0,'sha')];s=cost(s,cards.map(c=>c.id));assert.equal(s.players[0].huangBangzhuUsed,true);assert.equal(s.players[0].hand.length,0);assert.equal(s.discard.length,2);assert.equal(s.table.length,1);assert.equal(s.table[0].card.kind,'nanman');assert.equal(s.table[0].card.materials?.length,2);assert.equal(s.table[0].card.suit,'heart');assert.equal(s.table[0].card.rank,3);assert.equal(s.table[0].card.virtual,true);assert.deepEqual(s.pending?.type==='aoe'?s.pending.queue:[],[1,2,3,4]);s=settle(s);assert.deepEqual(s.players.map(p=>p.hp),[6,3,3,3,3]);assert.equal(cost(s,[]).players[0].huangBangzhuUsed,true);});
 test('H1 同类不同名、重复 ID、非手牌、虚拟牌提交不扣牌也不占次数',()=>{let s=fixture();const sha=give(s,0,'sha'),tao=give(s,0,'tao');noCost(s,[sha.id,tao.id]);noCost(s,[sha.id,sha.id]);const eq=give(s,0,'tommy');s.players[0].hand=s.players[0].hand.filter(c=>c.id!==eq.id);s.players[0].equips.weapon=eq;const handEq=give(s,0,'tommy');noCost(s,[eq.id,handEq.id]);const v={...sha,id:'virtual-material',virtual:true};s.players[0].hand.push(v);noCost(s,[sha.id,v.id]);const other=give(s,1,'sha');noCost(s,[sha.id,other.id]);});
 test('H1 两张同名装备仍在手里可以作为素材',()=>{let s=fixture();const a=give(s,0,'tommy'),b=give(s,0,'tommy');s=cost(s,[a.id,b.id]);assert.equal(s.discard.length,2);assert.equal(s.pending?.type,'aoe');assert.equal(s.players[0].huangBangzhuUsed,true);});

@@ -355,6 +355,7 @@ func damage(args ...V) V {
 	var tl V = field(field(field(vnext, "players"), target), "lp")
 	if truth(and(field(tl, "luanquan"), func() V { return field(tl, "weianLost") })) {
 		_ = func() V { var tmp34 V = binary("+", amount, float64(1)); amount = tmp34; return tmp34 }()
+		vnext = skillActivationCue(vnext, target, "luanquan")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, target), " 的【乱权】：没有【危安】，受到的伤害 +1。"))
 	}
 	var juq V = field(field(vnext, "players"), target)
@@ -363,6 +364,7 @@ func damage(args ...V) V {
 		return binary(">", field(realHand(src), "length"), field(realHand(juq), "length"))
 	})) {
 		_ = func() V { var tmp35 V = binary("+", amount, float64(1)); amount = tmp35; return tmp35 }()
+		vnext = skillActivationCue(vnext, target, "juqiang")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, target), " 的【惧强】：", nameOf(vnext, field(src, "id")), " 的体力与手牌都多于他，伤害 +1。"))
 	}
 	var tp V = field(field(vnext, "players"), target)
@@ -413,7 +415,8 @@ func startShouxi(args ...V) V {
 	if truth(!truth(field(vj, "card"))) {
 		return applyDamage(field(vj, "state"), target, amount, source, bySha, fromSkill)
 	}
-	var vnext V = pushLog(field(vj, "state"), concat("", nameOf(vs, target), " 发动【受袭】，判定牌为", cardLabel(field(vj, "card")), "（", choose(isRed(field(field(vj, "card"), "suit")), func() V { return "红" }, func() V { return "黑" }), "色）。"))
+	var vnext V = skillActivationCue(field(vj, "state"), target, "shouxi")
+	vnext = pushLog(vnext, concat("", nameOf(vs, target), " 发动【受袭】，判定牌为", cardLabel(field(vj, "card")), "（", choose(isRed(field(field(vj, "card"), "suit")), func() V { return "红" }, func() V { return "黑" }), "色）。"))
 	var vn V = field(field(vs, "players"), "length")
 	var queue V = method(method(vArray, "from", object(pair{"length", binary("-", vn, float64(1))}), fn(func(args ...V) V {
 		var v_ V = argument(args, 0)
@@ -563,6 +566,7 @@ func continueDamage(args ...V) V {
 			}
 			var amount V = field(ctx, "yuxueX")
 			vnext = object(spread{vnext}, pair{"damageContext", object(spread{ctx}, pair{"yuxueX", undef})})
+			vnext = skillActivationCue(vnext, field(vp, "id"), "yuxue")
 			vnext = gainArmor(vnext, field(vp, "id"), field(vp, "id"), amount)
 			continue
 		}
@@ -575,6 +579,9 @@ func continueDamage(args ...V) V {
 				var pl V = argument(args, 0)
 				return object(spread{pl}, pair{"armorPoints", method(vMath, "max", float64(0), binary("-", coalesce(field(pl, "armorPoints"), func() V { return float64(0) }), float64(1)))})
 			})), vnext)
+			if field(vp, "charId") == "tokugawa_gashuin" && !truth(field(vp, "skillsDisabled")) && number(field(vp, "armorPoints")) == 1 {
+				vnext = skillActivationCue(vnext, field(vp, "id"), "xuehai")
+			}
 			vnext = pushLog(vnext, concat("", nameOf(vnext, field(vp, "id")), " 的护甲抵挡第 ", field(step, "point"), "/", field(ctx, "total"), " 点伤害，护甲 −1。"), "system")
 			continue
 		}
@@ -758,5 +765,6 @@ func dodgeSha(args ...V) V {
 	if truth(or(or(binary("!==", field(attacker, "charId"), "zhang"), func() V { return !truth(field(attacker, "alive")) }), func() V { return field(attacker, "skillsDisabled") })) {
 		return vnext
 	}
+	vnext = skillActivationCue(vnext, source, "zhengjun")
 	return pushLog(draw(vnext, source, float64(1)), concat("", nameOf(vs, source), " 发动【整军】，摸一张牌。"), "system")
 }

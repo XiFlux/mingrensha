@@ -1,14 +1,14 @@
 {
   "formatVersion": 1,
   "packageId": "org.neutrdice.character.lanping",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "characterId": "lanping",
   "entry": "character.json",
   "requires": {
     "engineCapabilities": [
       "builtin/xigu@1",
       "builtin/weian@1",
-      "builtin/fenggong@1",
+      "builtin/fenggong@2",
       "builtin/luanquan@1"
     ],
     "uiCapabilities": []

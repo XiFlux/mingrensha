@@ -70,14 +70,21 @@ function shaAtLanping(s: GameState) {
   s = shaAtLanping(s);
   check('危安 1 级：没有手牌时不能发动', s.phase === 'respond' && !s.ask?.weian, s.ask);
 }
-// 4. 逢共：第 3 个回合准备阶段觉醒（摸牌前），三选二
+// 4. 逢共：第 3 个回合出牌阶段开始觉醒，三选二
 {
   let s = fixture();
   s.players[0].turns = 2;
   s.turn = 4;
   s = step(s, { type: 'END_TURN' });
-  check('逢共：第 3 个回合准备阶段触发觉醒，尚未摸牌', s.phase === 'skill' && s.skillPrompt?.type === 'fenggong' && s.players[0].hand.length === 0, { phase: s.phase, prompt: s.skillPrompt?.type, hand: s.players[0].hand.length });
+  check('逢共：第 3 个回合摸牌后、出牌前触发觉醒', s.phase === 'skill' && s.skillPrompt?.type === 'fenggong' && s.skillPrompt.when === 'play' && s.players[0].hand.length === 2, { phase: s.phase, prompt: s.skillPrompt?.type, hand: s.players[0].hand.length });
   check('逢共：觉醒时播一句', voiceCount(s, 'fenggong-') === 1);
+  const draft = step(s, { type: 'FENGGONG_TOGGLE', pick: 1 });
+  const cancelled = step(draft, { type: 'FENGGONG_TOGGLE', pick: 1 });
+  const unconfirmed = step(cancelled, { type: 'FENGGONG_CONFIRM' });
+  check('逢共：撤选和无效确认保留戏骨与原危安', unconfirmed.players[0].lp!.xigu && unconfirmed.players[0].lp!.weian === 1 && !unconfirmed.players[0].lp!.awakened);
+  const both = step(step(draft, { type: 'FENGGONG_TOGGLE', pick: 2 }), { type: 'FENGGONG_CONFIRM' });
+  check('逢共：强化危安与乱权可同时选择', !both.players[0].lp!.xigu && both.players[0].lp!.weian === 2 && both.players[0].lp!.luanquan && both.players[0].maxHp === 3 && both.players[0].hand.length === 2);
+  s = unconfirmed;
   s = step(s, { type: 'FENGGONG_TOGGLE', pick: 2 });
   s = step(s, { type: 'FENGGONG_TOGGLE', pick: 3 });
   const blocked = step(s, { type: 'FENGGONG_TOGGLE', pick: 1 });
@@ -85,8 +92,8 @@ function shaAtLanping(s: GameState) {
   const hpBefore = s.players[0].hp;
   s = step(s, { type: 'FENGGONG_CONFIRM' });
   const p = s.players[0];
-  check('逢共：确认后进入摸牌，乱权摸 4 张', s.phase === 'play' && s.players[0].hand.length === 4, { phase: s.phase, hand: s.players[0].hand.length });
-  check('乱权：额外摸牌播一句，不重复觉醒语音', voiceCount(s, 'luanquan-') === 1 && voiceCount(s, 'fenggong-') === 1);
+  check('逢共：确认后直接出牌，本回合仍为两张', s.phase === 'play' && s.players[0].hand.length === 2, { phase: s.phase, hand: s.players[0].hand.length });
+  check('乱权：尚未开始下个摸牌阶段，不提前播报', voiceCount(s, 'luanquan-') === 0 && voiceCount(s, 'fenggong-') === 1);
   check('逢共：更名江青，乱权替代戏骨，体力上限 +1', nameOf(s, 0) === '江青' && p.lp!.awakened && p.lp!.luanquan && !p.lp!.xigu && p.maxHp === 4 && p.hp === Math.min(4, hpBefore + 1), { name: nameOf(s, 0), lp: p.lp, hp: p.hp, maxHp: p.maxHp });
   check('乱权：跳过弃牌阶段', (() => { s.players[0].hand = s.deck.slice(0, 9); return discardNeed(s, 0) === 0; })());
 }
@@ -148,7 +155,7 @@ function shaAtLanping(s: GameState) {
   s.turn = 4;
   s = step(s, { type: 'END_TURN' });
   const lp = s.players[0].lp!;
-  check('电脑：自动觉醒，强化危安 + 体力上限', lp.awakened && lp.weian === 2 && s.players[0].maxHp === 4, lp);
+  check('电脑：自动觉醒，强化危安 + 体力上限', lp.awakened && !lp.xigu && !lp.luanquan && lp.weian === 2 && s.players[0].maxHp === 4 && s.players[0].hand.length === 2, lp);
 }
 
 {

@@ -48,6 +48,7 @@ func huobi(args ...V) V {
 			var pl V = argument(args, 0)
 			return object(spread{pl}, pair{"hengmeiUnlimitedTypes", array(spread{coalesce(field(pl, "hengmeiUnlimitedTypes"), func() V { return array() })}, vtype)})
 		}))
+		vnext = skillActivationCue(vnext, pid, "hengmei")
 		return pushLog(vnext, concat("", nameOf(vs, pid), " 的【横眉】：", vtype, "本回合无次数限制。"), "system")
 	}
 	if truth(method(method(vObject, "values", field(vp, "equips")), "some", fn(func(args ...V) V {
@@ -65,6 +66,7 @@ func huobi(args ...V) V {
 		return object(spread{pl}, pair{"huobiTriggeredTypes", array(spread{coalesce(field(pl, "huobiTriggeredTypes"), func() V { return array() })}, vtype)})
 	}))
 	var vnext V = receiveCards(marked, pid, array(vcopy))
+	vnext = skillActivationCue(vnext, pid, "huobi")
 	return pushLog(vnext, concat("", nameOf(vs, pid), " 的【活笔】：", vtype, "首次使用，获得一张虚拟", cardLabel(card), "。"), "system")
 }
 

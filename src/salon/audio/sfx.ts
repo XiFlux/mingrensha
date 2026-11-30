@@ -443,7 +443,7 @@ const voices: Record<SfxName, (o: Out, n: number) => void> = {
     bellish(o, 0, 784, 0.16, 0.5, [1, 2.4, 3.9]);
     tone(o, 0, { f: 98, f2: 70, peak: 0.35, a: 0.004, d: 0.3 });
   },
-  // 【毁堤】三节点：蓄势（水声渐涨）→ 冲击（低频轰响）→ 退水（滤波噪声下沉），与 3 秒演出同步
+  // 【毁堤】三节点：蓄势（水声渐涨）→ 冲击（低频轰响）→ 退水（滤波噪声下沉）
   huidi: (o) => {
     noise(o, 0, { type: 'lowpass', f: 300, f2: 1600, q: 0.7, peak: 0.35, a: 0.55, d: 0.15, sweep: 0.62 });
     tone(o, 0.05, { f: 55, f2: 82, peak: 0.25, a: 0.5, d: 0.2, sweep: 0.6 });
@@ -483,7 +483,7 @@ export function playVoice(key: VoiceKey, seat?: SeatPos) {
 }
 
 const SEND: Partial<Record<SfxName, number>> = { 'bridge-break': 0.09, 'sleeve-slip': 0.04, ui: 0.05, select: 0.05, deselect: 0.05, target: 0.15, shot: 0.25, slap: .10, draw: .07, dodge: .14, hurt: .075, 'hp-loss': .07, volley: 0.45, burst: 0.55, death: 0.7, bell: 0.45, win: 0.08, lose: 0.12, heal: 0.4, glass: 0.4, drum: 0.5 };
-const GAIN: Partial<Record<SfxName, number>> = { 'bridge-break': 0.83, 'sleeve-slip': 0.92, shot: 0.45, volley: 0.62, burst: 0.7, ui: 0.8, 'hp-loss': .43, hurt: .90, huidi: 0.85 };
+const GAIN: Partial<Record<SfxName, number>> = { 'bridge-break': 0.83, 'sleeve-slip': 0.92, shot: 0.45, volley: 0.62, burst: 0.7, ui: 0.8, 'hp-loss': .43, hurt: .90, huidi: .44, fenggong: .48 };
 
 /** 优先级：本人决策提醒 > 濒死/伤亡/伤害 > 卡牌动作 > 普通点击。高优先级声音响起后的短时间内，低优先级的点击类声音让路 */
 const PRIORITY: Partial<Record<SfxName, number>> = { 'flood-wash': 3, 'shield-forge': 3, 'cai-mercy': 4, alert: 4, bell: 4, death: 3, hurt: 3, win: 3, lose: 3, huidi: 3, fenggong: 3, ui: 0, select: 0, deselect: 0, target: 0, chip: 0, lift: 1, land: 1 };

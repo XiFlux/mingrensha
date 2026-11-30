@@ -45,6 +45,9 @@ try {
     await actions.getByRole('button',{name:'确认弃置'}).click();
     const duel=page.locator('.yince-duel');
     await duel.waitFor();
+    const invokingSeat=page.locator('[data-pid="0"] .skill-flash strong');
+    await invokingSeat.filter({hasText:/^隐恻$/}).waitFor();
+    assert.equal(await page.locator('[data-pid="1"] .skill-flash, [data-pid="3"] .skill-flash').count(),0);
     assert.equal(await duel.locator('h3').first().textContent(),'蔡元培');
     if (!reduced) assert.equal(await duel.locator('.yince-card').count(),0);
     await duel.locator('.yince-card').first().waitFor();

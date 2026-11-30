@@ -45,6 +45,13 @@ func (m *Match) UnmarshalJSON(b []byte) error {
 	}
 	// Client-only reconciliation facts never belong to an authoritative match.
 	delField(m.state, "viewerAttackRange")
+	for _, player := range items(field(m.state, "players")) {
+		lp := field(player, "lp")
+		if truth(field(lp, "awakened")) && truth(field(lp, "xigu")) {
+			setField(lp, "xigu", false)
+		}
+	}
+	m.state = resumeLegacyFenggong(m.state).(*record)
 	return nil
 }
 func fromWire(x any) V {

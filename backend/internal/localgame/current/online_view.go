@@ -281,6 +281,7 @@ func playerView(args ...V) V {
 	if truth(field(vv, "mulligan")) {
 		_ = delField(field(vv, "mulligan"), "anliu")
 	}
+	_ = delField(vv, "legacyFenggongDraft")
 	_ = delField(vv, "caiGains")
 	_ = delField(vv, "caiResume")
 	_ = delField(vv, "caiEnd")

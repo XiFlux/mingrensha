@@ -75,6 +75,7 @@ func beginTurn(args ...V) V {
 			return object(spread{vp}, pair{"modePrepareDone", true})
 		}))
 		vnext = draw(vnext, field(vnext, "turn"), field(field(vMODE_BALANCE, "landlord3"), "prepareDraw"))
+		vnext = skillActivationCue(vnext, field(vs, "turn"), "bahu")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vnext, "turn")), " 发动模式技能【跋扈】，准备阶段摸一张牌。"), "system")
 	}
 	if truth(field(field(vnext, "caiGains"), "length")) {
@@ -97,12 +98,15 @@ func finishBeginTurn(args ...V) V {
 		}))
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vnext, "turn")), " 重新获得【危安】。"), "system")
 	}
-	var fg V = checkFenggong(vnext)
-	if truth(binary("===", field(fg, "phase"), "skill")) {
-		return fg
+	return continueTurnPrepare(vnext)
+}
+
+func continueTurnPrepare(state V) V {
+	paused := pauseTurnForKatsuragi(state, "prepare")
+	if paused != state {
+		return paused
 	}
-	var paused V = pauseTurnForKatsuragi(fg, "prepare")
-	return choose(binary("===", paused, fg), func() V { return finishPrepare(fg) }, func() V { return paused })
+	return finishPrepare(state)
 }
 
 /** 准备阶段的其余结算（冲淹），然后进入摸牌阶段 */
@@ -213,6 +217,7 @@ func floodDiscard(args ...V) V {
 			vnext = recordMove(vnext, object(pair{"reason", "flood"}, pair{"card", card}, pair{"from", object(pair{"pid", pid}, pair{"area", area})}, pair{"to", object(pair{"area", "discard"})}))
 		}
 	}
+	vnext = skillActivationCue(vnext, pid, "chongyan")
 	vnext = pushLog(vnext, concat("", nameOf(vnext, pid), " 的【冲淹】生效，弃置 ", field(dropped, "length"), " 张牌", choose(field(vp, "meng"), func() V { return concat("（有盟：保留装备，手牌留 ", field(hand, "length"), " 张）") }, func() V { return concat("（手牌留 ", field(hand, "length"), " 张）") }), "。"), "system")
 	return choose(method(dropped, "some", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
@@ -229,6 +234,7 @@ func beginDraw(args ...V) V {
 		var pl V = argument(args, 0)
 		return choose(field(pl, "meng"), func() V { return object(spread{pl}, pair{"meng", false}) }, func() V { return pl })
 	}))})
+	vnext = skillActivationCue(vnext, field(vp, "id"), "lianmou")
 	vnext = pushLog(vnext, concat("", nameOf(vnext, field(vp, "id")), " 的摸牌阶段开始，清除所有“盟”标记，发动【联谋】。"), "system")
 	vnext = skillVoiceCue(vnext, field(vp, "id"), jiangTake("lianmou", int(number(coalesce(field(vp, "turns"), func() V { return field(vs, "round") })))))
 	return processOffers(object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "lianmou"}, pair{"source", field(vp, "id")}, pair{"queue", seatSequence(vnext, field(vp, "id"))}, pair{"bonus", float64(0)})}))
@@ -245,9 +251,10 @@ func finishDraw(args ...V) V {
 	var before V = field(field(vp, "hand"), "length")
 	var vnext V = draw(object(spread{vs}, pair{"skillPrompt", nil}, pair{"phase", "play"}), field(vp, "id"), vn)
 	if truth(field(field(vp, "lp"), "luanquan")) {
-		vnext = lanpingVoice(vnext, field(vp, "id"), "luanquan-1", "luanquan-2")
+		vnext = lanpingVoice(vnext, field(vp, "id"), "luanquan", "luanquan-1", "luanquan-2")
 	}
 	if truth(and(field(vp, "yuhuo"), func() V { return binary("!==", count, vn) })) {
+		vnext = skillActivationCue(vnext, field(vp, "id"), "yuhuo")
 		vnext = boardCue(vnext, object(pair{"kind", "aftermath"}, pair{"pid", field(vp, "id")}, pair{"normal", count}, pair{"actual", vn}))
 	}
 	vnext = updatePlayer(vnext, field(vp, "id"), fn(func(args ...V) V {
@@ -264,6 +271,10 @@ func beginPlay(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"bingjianBan", choose(binary("===", field(vp, "bingjianBan"), "next"), func() V { return "active" }, func() V { return field(vp, "bingjianBan") })}, pair{"juntongUsed", false}, pair{"bangzhuUsed", false}, pair{"huangBangzhuUsed", false}, pair{"shuluUsed", false}, pair{"jinfuUsed", false})
 	}))
+	vnext = checkFenggong(vnext)
+	if field(field(vnext, "skillPrompt"), "type") == "fenggong" {
+		return vnext
+	}
 	return startChoujian(vnext, field(vs, "turn"))
 }
 

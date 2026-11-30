@@ -1,0 +1,81 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { CHARACTERS } from '../game/characters';
+import { skillsOf } from '../game/skills';
+import type { BoardCue } from '../game/types';
+
+let names: Map<string, string> | undefined;
+function skillName(id: string) {
+  if (!names) {
+    names = new Map([['bahu', '跋扈']]);
+    for (const character of CHARACTERS) {
+      for (const skill of skillsOf(character.id)) names.set(skill.id, skill.name);
+    }
+  }
+  return names.get(id);
+}
+
+interface Flash { name: string; key: number }
+interface TimedFlash extends Flash { pid: number; until: number }
+const displayMs = 1200;
+
+export function useSkillActivations(history: BoardCue[] | undefined, connected: boolean, freshGame: boolean) {
+  const latest = history?.[history.length - 1]?.id ?? 0;
+  const seen = useRef(freshGame ? 0 : latest);
+  const wasConnected = useRef(connected);
+  const [pending, setPending] = useState<TimedFlash[]>([]);
+
+  useLayoutEffect(() => {
+    const previous = seen.current;
+    const resumed = !wasConnected.current;
+    wasConnected.current = connected;
+    if (!connected || resumed || document.hidden) {
+      seen.current = latest;
+      setPending(old => old.length ? [] : old);
+      return;
+    }
+    if (latest <= previous) return;
+    seen.current = latest;
+    const added: (Flash & { pid: number })[] = [];
+    const lastSkill = new Map<number, string>();
+    for (const cue of history ?? []) {
+      if (cue.id <= previous || cue.kind !== 'skill-activation') continue;
+      // A single area attack can apply the same passive to several targets.
+      if (lastSkill.get(cue.pid) === cue.skill) continue;
+      lastSkill.set(cue.pid, cue.skill);
+      const name = skillName(cue.skill);
+      if (name) added.push({pid: cue.pid, key: cue.id, name});
+    }
+    if (!added.length) return;
+    const now = performance.now();
+    setPending(old => {
+      const queue = old.filter(flash => flash.until > now);
+      const endBySeat = new Map(queue.map(flash => [flash.pid, flash.until]));
+      for (const flash of added) {
+        const until = (endBySeat.get(flash.pid) ?? now) + displayMs;
+        queue.push({...flash, until});
+        endBySeat.set(flash.pid, until);
+      }
+      return queue;
+    });
+  }, [history, latest, connected]);
+
+  useEffect(() => {
+    if (!pending.length) return;
+    const next = Math.min(...pending.map(flash => flash.until));
+    const timer = window.setTimeout(() => {
+      const now = performance.now();
+      setPending(old => old.filter(flash => flash.until > now));
+    }, Math.max(1, Math.ceil(next - performance.now())));
+    return () => window.clearTimeout(timer);
+  }, [pending]);
+
+  useEffect(() => {
+    const onVisibility = () => { if (document.hidden) setPending([]); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  const active: Record<number, Flash> = {};
+  for (const flash of pending) active[flash.pid] ??= flash;
+  return active;
+}

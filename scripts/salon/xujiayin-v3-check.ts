@@ -90,6 +90,16 @@ test('V3-18 楼隐私/第三方AI/拆顺匿名视图不回退，墨水揭示不�
  let s=fx(['du','xujiayin','zhang','hudie','ruan']);const c=put(s,1,'tao');put(s,1,'sha','hand');s.phase='resolving';s.pending={type:'take',source:0,target:1,mode:'chai'};s=settle(s);assert.ok(!JSON.stringify(takeView(s)).includes(c.id));for(const t of [0,.5,1])assert.notEqual(transferPresentation({id:1,reason:'building',from:{pid:1,area:'hand'},to:{pid:2,area:'building'},card:c},t,false),'face');s=fx();s.players.forEach(p=>p.isHuman=false);s.turn=2;put(s,0,'sha');put(s,2,'sha','hand');const action=JSON.stringify(aiDecide(s));for(const kind of ['tao','shan','wuxie','vest']as CardKind[]){const n=structuredClone(s);n.players[0].buildings![0].kind=kind;assert.equal(JSON.stringify(aiDecide(n)),action);}assert.ok(playableCards(s,0).length);
 });
 test('V3-19 黑手楼闪、桃、酒、无懈均走正常来源消费；楼杀仍受次数限制',()=>{
+ for (const area of ['hand','building'] as const) {
+   const room=fx();
+   const card=put(room,0,'tommy',area);
+   const activations=(s:GameState)=>(s.boardCues??[]).flatMap(c=>c.kind==='skill-activation'&&c.skill==='heishou'?[c.pid]:[]);
+   assert.deepEqual(activations(step(room,{type:'SELECT_CARD',cardId:card.id})),[]);
+   assert.deepEqual(activations(play(room,card)),area==='building'?[0]:[]);
+   const dying=fx();const peach=put(dying,0,'tao',area);
+   dying.players[0].hp=0;dying.phase='dying';dying.dying={victim:0,source:2,queue:[0]};
+   assert.deepEqual(activations(step(dying,{type:'DYING_SAVE',cardId:peach.id})),area==='building'?[0]:[]);
+ }
  {let s=fx();const c=put(s,0,'shan');s.phase='resolving';s.pending={type:'sha',source:2,target:0,dmg:1,black:false};s=settle(s);s=step(s,{type:'RESPOND',cardId:c.id});s=settle(s);assert.equal(s.players[0].hp,3);assert.equal(s.players[0].buildings?.length,0);assert.equal(s.players[0].hand.length,0);}
  for(const kind of ['tao','jiu']as const){let s=fx();const c=put(s,0,kind);s.players[0].hp=0;s.phase='dying';s.dying={victim:0,source:2,queue:[0]};s=step(s,{type:kind==='tao'?'DYING_SAVE':'DYING_JIU',cardId:c.id});assert.equal(s.players[0].hp,1);assert.equal(s.players[0].buildings?.length,0);assert.equal(s.players[0].hand.length,0);}
  {let s=fx();const c=put(s,0,'wuxie'),duel=put(s,2,'juedou','hand');s.players.forEach((p,i)=>p.isHuman=i===0);s.turn=2;s=step(s,{type:'AI_PLAY',playerId:2,cardId:duel.id,target:0});s=settle(s);assert.equal(s.skillPrompt?.type,'wuxie');s=step(s,{type:'WUXIE',use:true,cardId:c.id,method:'normal'});s=settle(s);assert.equal(s.players[0].hp,3);assert.equal(s.players[0].buildings?.length,0);}

@@ -42,7 +42,7 @@ func useWeian(args ...V) V {
 	var who V = nameOf(vs, pid)
 	var vnext V = object(spread{vs}, pair{"ask", nil}, pair{"selectedCardId", nil})
 	if truth(binary("===", lv, float64(1))) {
-		vnext = lanpingVoice(vnext, pid, "weian-1a", "weian-1b")
+		vnext = lanpingVoice(vnext, pid, "weian", "weian-1a", "weian-1b")
 		var vp V = field(field(vnext, "players"), pid)
 		var all V = realHand(vp)
 		vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
@@ -56,7 +56,7 @@ func useWeian(args ...V) V {
 		vnext = pushLog(vnext, concat("", who, " 发动【危安】，弃置所有 ", field(all, "length"), " 张手牌，", nameOf(vnext, source), " 的【杀】对其无效。"), "system")
 		return object(spread{vnext}, pair{"pending", nil}, pair{"phase", "play"})
 	}
-	vnext = lanpingVoice(vnext, pid, "weian-2a", "weian-2b")
+	vnext = lanpingVoice(vnext, pid, "weian", "weian-2a", "weian-2b")
 	vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
 		var pl V = argument(args, 0)
 		return object(spread{pl}, pair{"lp", object(spread{field(pl, "lp")}, pair{"weianLost", true})})
@@ -66,27 +66,47 @@ func useWeian(args ...V) V {
 	return stepTake(object(spread{vnext}, pair{"pending", take}), take)
 }
 
-/** 觉醒条件：已存活 2 回合（本回合为自己的第 3 个回合或之后），在准备阶段触发 */
+// The third personal play phase starts after that turn's normal draw.
 func checkFenggong(args ...V) V {
-	var vs V = argument(args, 0)
-	var vp V = field(field(vs, "players"), field(vs, "turn"))
-	if truth(or(or(or(!truth(field(vp, "lp")), func() V { return field(field(vp, "lp"), "awakened") }), func() V { return binary("<", coalesce(field(vp, "turns"), func() V { return float64(0) }), float64(3)) }), func() V { return !truth(field(vp, "alive")) })) {
-		return vs
+	state := argument(args, 0)
+	pid := field(state, "turn")
+	player := field(field(state, "players"), pid)
+	lp := field(player, "lp")
+	if !truth(lp) || truth(field(lp, "awakened")) || truth(field(player, "skillsDisabled")) || !truth(field(player, "alive")) || number(field(player, "turns")) < 3 {
+		return state
 	}
-	var vnext V = pushLog(vs, concat("", nameOf(vs, field(vp, "id")), " 已存活 2 回合，觉醒技【逢共】触发：更名为“江青”。"), "system")
-	vnext = lanpingVoice(vnext, field(vp, "id"), "fenggong-1", "fenggong-2")
-	if truth(field(vp, "isHuman")) {
-		return object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "fenggong"}, pair{"source", field(vp, "id")}, pair{"picks", array()})})
+	draft := field(state, "legacyFenggongDraft")
+	if missing(draft) {
+		state = pushLog(state, concat(nameOf(state, pid), " 已存活 2 回合，出牌阶段开始，发动【逢共】。"), "system")
+		state = lanpingVoice(state, pid, "fenggong", "fenggong-1", "fenggong-2")
+		draft = array()
+	} else {
+		state = object(spread{state}, pair{"legacyFenggongDraft", undef})
 	}
-	return finishPrepare(applyFenggong(vnext, field(vp, "id"), array(float64(1), float64(3))))
+	if truth(field(player, "isHuman")) {
+		return object(spread{state}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "fenggong"}, pair{"when", "play"}, pair{"source", pid}, pair{"picks", draft})})
+	}
+	return applyFenggong(state, pid, array(float64(1), float64(3)))
 }
+
+// Old rooms could be saved while choosing before the normal draw. Preserve
+// those unconfirmed picks and resume the interrupted preparation exactly once.
+func resumeLegacyFenggong(state V) V {
+	pr := field(state, "skillPrompt")
+	if field(state, "phase") != "skill" || field(pr, "type") != "fenggong" || field(pr, "when") == "play" {
+		return state
+	}
+	state = object(spread{state}, pair{"legacyFenggongDraft", field(pr, "picks")}, pair{"phase", "play"}, pair{"skillPrompt", nil})
+	return continueTurnPrepare(state)
+}
+
 func applyFenggong(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vpicks V = argument(args, 2)
 	var vnext V = updatePlayer(vs, pid, fn(func(args ...V) V {
 		var pl V = argument(args, 0)
-		var lp V = object(spread{field(pl, "lp")}, pair{"awakened", true})
+		var lp V = object(spread{field(pl, "lp")}, pair{"awakened", true}, pair{"xigu", false})
 		var tmp70 V = pl
 		var hp V = field(tmp70, "hp")
 		var maxHp V = field(tmp70, "maxHp")
@@ -95,7 +115,6 @@ func applyFenggong(args ...V) V {
 			setField(lp, "weian", float64(2))
 		}
 		if truth(method(vpicks, "includes", float64(2))) {
-			setField(lp, "xigu", false)
 			setField(lp, "luanquan", true)
 		}
 		if truth(method(vpicks, "includes", float64(3))) {
@@ -104,7 +123,7 @@ func applyFenggong(args ...V) V {
 		}
 		return object(spread{pl}, pair{"lp", lp}, pair{"hp", hp}, pair{"maxHp", maxHp})
 	}))
-	var names V = object(pair{"1", "强化【危安】"}, pair{"2", "失去【戏骨】获得【乱权】"}, pair{"3", "体力上限 +1 并回复 1 点体力"})
+	var names V = object(pair{"1", "失去【戏骨】，强化【危安】"}, pair{"2", "失去【戏骨】，获得【乱权】"}, pair{"3", "体力上限 +1 并回复 1 点体力"})
 	vnext = pushLog(vnext, concat("江青选择：", method(method(vpicks, "map", fn(func(args ...V) V {
 		var vk V = argument(args, 0)
 		return field(names, vk)
@@ -192,7 +211,7 @@ func skillTargetOptions(args ...V) V {
 		if truth(or(binary("===", vk, "tao"), func() V { return binary("===", field(field(pr, "original"), "type"), "rescue") })) {
 			return binary("<", field(vp, "hp"), field(vp, "maxHp"))
 		}
-		if truth(and(or(binary("===", vk, "nanman"), func() V { return binary("===", vk, "wanjian") }), func() V { return field(field(vp, "lp"), "xigu") })) {
+		if truth(and(or(binary("===", vk, "nanman"), func() V { return binary("===", vk, "wanjian") }), func() V { return xiguActive(vp) })) {
 			return false
 		}
 		if truth(or(binary("===", vk, "wuzhong"), func() V { return binary("===", vk, "jiu") })) {
@@ -243,6 +262,7 @@ func modifiedTargets(args ...V) V {
 				return binary("!==", vid, target)
 			}))
 		})
+		vnext = skillActivationCue(vnext, actor, "lianmou")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, actor), " 的“盟”令", cardLabel(field(pr, "card")), "", choose(binary("===", field(pr, "operation"), "add"), func() V { return "增加" }, func() V { return "移除" }), "目标 ", nameOf(vnext, target), "。"), "system")
 		var tag V = concat(" · ", nameOf(vnext, actor), " 盟：", choose(binary("===", field(pr, "operation"), "add"), func() V { return "加入" }, func() V { return "移除" }), " ", nameOf(vnext, target), "")
 		vnext = object(spread{vnext}, pair{"aim", object(pair{"source", actor}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}, pair{"table", method(field(vnext, "table"), "map", fn(func(args ...V) V {

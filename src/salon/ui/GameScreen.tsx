@@ -16,7 +16,7 @@ import { CARD_DEFS, RANK_TEXT, SUIT_SYMBOL } from '../game/cards';
 import { ROLES } from '../game/roles';
 import { isTeamMode, modeGoal, TEAM_NAMES } from '../game/modes';
 import { ModeRules } from './ModeRules';
-import { KATSURAGI_OPTIONS, skillsOf } from '../game/skills';
+import { KATSURAGI_OPTIONS } from '../game/skills';
 import { SkillDock, SkillAction, SkillChoices } from './SkillDock';
 import {
   aiDecide,
@@ -76,6 +76,7 @@ import { CodexScreen } from './CodexScreen';
 import { CardGallery } from './CardGallery';
 import { TutorialCoach } from './TutorialCoach';
 import { RoleGuessMenu } from './RoleGuessMenu';
+import { useSkillActivations } from './useSkillActivations';
 import { useGameSfx } from '../audio/useGameSfx';
 import { clearCardVoices } from '../audio/cardVoice';
 import { SkillCutinLayer, useSkillCutin } from './SkillCutin';
@@ -155,6 +156,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     if (state.phase === 'over') rememberExperiment();
   }, [state.phase, rememberExperiment]);
   const [skillActionRoot, setSkillActionRoot] = useState<HTMLDivElement | null>(null);
+  const skillFlash = useSkillActivations(state.boardCues, online?.connected ?? true, !online && !initialState);
   useGameSfx(state, online?.connected ?? true);
   const boardCues = useBoardEffects(state, reduced, online?.connected ?? true);
   const inkStarted = boardCues.filter(c => c.kind === 'ink').slice(-1)[0]?.started;
@@ -319,36 +321,6 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     }
     return `${who} 不是【${CARD_DEFS[sel.kind].name}】的合法目标`;
   };
-  // 技能发动：在发动者姓名牌上方浮现技能名 1.2 秒
-  const [skillFlash, setSkillFlash] = useState<Record<number, { name: string; key: number }>>({});
-  const seenLog = useRef(state.logSeq);
-  const flashTimers = useRef(new Map<number,number>());
-  useEffect(()=>()=>{flashTimers.current.forEach(timer=>clearTimeout(timer));flashTimers.current.clear();},[]);
-  useEffect(() => {
-    const fresh = state.log.filter((l) => l.id >= seenLog.current);
-    seenLog.current = state.logSeq;
-    const add: Record<number, { name: string; key: number }> = {};
-    for (const l of fresh) {
-      const m = l.text.match(/^(\S+?) (?:发动|的)(?:限定技|觉醒技|任务)?【([^】]+)】/);
-      if (!m) continue;
-      const p = state.players.find((x) => nameOf(state, x.id) === m[1]);
-      if (!p || !skillsOf(p.charId).some((sk) => sk.name === m[2])) continue;
-      add[p.id] = { name: m[2], key: l.id };
-    }
-    if (!Object.keys(add).length) return;
-    setSkillFlash((old) => ({ ...old, ...add }));
-    for (const [key,flash] of Object.entries(add)) {
-      const pid=Number(key);
-      clearTimeout(flashTimers.current.get(pid));
-      flashTimers.current.set(pid,window.setTimeout(()=>{
-        flashTimers.current.delete(pid);
-        setSkillFlash(old=>{
-          if(old[pid]?.key!==flash.key)return old;
-          const next={...old};delete next[pid];return next;
-        });
-      },1200));
-    }
-  }, [state.logSeq]); // eslint-disable-line react-hooks/exhaustive-deps
   // 进入响应：自动预选第一张可用的响应牌（墨水牌除外）
   const respondKey = responding ? `${online?.clock?.clock.id ?? ''}|${state.ask?.text}|${JSON.stringify(state.pending)}` : null;
   const lastRespondKey = useRef<string | null>(null);
@@ -913,7 +885,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             <div className="fenggong-options">
               {(
                 [
-                  [1, '壹', '强化危安', '危安升为二级', '被杀指定时，弃置来源的一张牌令此杀无效；之后失去危安，直至你的下个回合开始。'],
+                  [1, '壹', '危安·二', '失去戏骨，强化危安', '被杀指定时，弃置来源的一张牌令此杀无效；之后失去危安，直至你的下个回合开始。'],
                   [2, '贰', '乱权', '失去戏骨，获得乱权', '跳过弃牌阶段；摸牌阶段额外摸 2 张；杀的次数 +1；没有危安时，受到的伤害 +1。'],
                   [3, '叁', '体力', '体力上限 +1', '增加 1 点体力上限，并回复 1 点体力。'],
                 ] as const

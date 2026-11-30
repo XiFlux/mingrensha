@@ -14,7 +14,7 @@ export function turnPhaseLabel(state: GameState): string {
   let prompt: SkillPrompt | null = state.skillPrompt;
   while (prompt?.type === 'ciyou') prompt = prompt.resume.skillPrompt;
   if (prompt?.type === 'lianmou') return '摸牌阶段';
-  if (prompt?.type === 'duZetu' || prompt?.type === 'chongyan' || prompt?.type === 'guilu' || prompt?.type === 'fenggong' || (prompt?.type === 'huomo' && prompt.when === 'prepare')) return '准备阶段';
+  if (prompt?.type === 'duZetu' || prompt?.type === 'chongyan' || prompt?.type === 'guilu' || (prompt?.type === 'huomo' && prompt.when === 'prepare')) return '准备阶段';
   if (prompt?.type === 'buildingpay' || prompt?.type === 'buildingreward') return '结束阶段';
   return '出牌阶段';
 }

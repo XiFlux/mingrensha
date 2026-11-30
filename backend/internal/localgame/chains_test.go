@@ -10,8 +10,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"mingrensha/backend/internal/content"
 )
 
 type chainStep struct {
@@ -53,7 +51,7 @@ func TestTypeScriptLongChains(t *testing.T) {
 			continue
 		}
 		t.Run(fixture.Name, func(t *testing.T) {
-			engine := NewEngine(content.Templates().Characters)
+			engine := frozenTypeScriptEngine()
 			s, err := engine.createGame(fixture.Config)
 			if err != nil {
 				t.Fatal(err)

@@ -92,6 +92,10 @@ func boardCue(args ...V) V {
 func recordMove(args ...V) V {
 	var vs V = argument(args, 0)
 	var event V = argument(args, 1)
+	from, reason := field(event, "from"), field(event, "reason")
+	if field(from, "area") == "building" && (reason == "use" || reason == "equip") {
+		vs = skillActivationCue(vs, field(from, "pid"), "heishou")
+	}
 	if truth(and(binary("===", field(field(event, "to"), "area"), "hand"), func() V { return binary("!==", field(field(event, "to"), "pid"), undef) })) {
 		var entered V = method(field(field(field(vs, "players"), field(field(event, "to"), "pid")), "hand"), "find", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
@@ -449,6 +453,7 @@ func startFirstTurn(args ...V) V {
 		var vp V = tmp28
 		if truth(field(field(anliu, field(vp, "id")), "length")) {
 			var mixed V = shuffle(array(spread{field(vs, "deck")}, spread{field(anliu, field(vp, "id"))}), field(vs, "rng"))
+			vs = skillActivationCue(vs, field(vp, "id"), "anliu")
 			vs = pushLog(object(spread{vs}, pair{"deck", field(mixed, "out")}, pair{"rng", field(mixed, "seed")}), concat("", nameOf(vs, field(vp, "id")), " 发动【暗流】，将3张【暗杀】洗入牌堆。"), "system")
 		}
 	}
@@ -457,6 +462,7 @@ func startFirstTurn(args ...V) V {
 		if truth(and(binary("===", field(vp, "charId"), "songml"), func() V { return !truth(field(vp, "skillsDisabled")) })) {
 			var before V = field(field(field(field(vs, "players"), field(vp, "id")), "hand"), "length")
 			vs = draw(vs, field(vp, "id"), float64(2))
+			vs = skillActivationCue(vs, field(vp, "id"), "lizhi")
 			vs = pushLog(vs, concat("", nameOf(vs, field(vp, "id")), " 发动【丽质】，游戏开始时额外摸 ", binary("-", field(field(field(field(vs, "players"), field(vp, "id")), "hand"), "length"), before), " 张牌，手牌上限始终+2。"), "system")
 		}
 	}

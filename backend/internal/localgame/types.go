@@ -208,6 +208,9 @@ func (p SkillPrompt) MarshalJSON() ([]byte, error) {
 		m["keepHand"] = nullable(p.KeepHand)
 		m["keepEquip"] = nullable(p.KeepEquip)
 	case "fenggong":
+		if p.When != "" {
+			m["when"] = p.When
+		}
 		m["source"] = p.Source
 		m["picks"] = ints(p.Picks)
 	case "shouxi", "jianswap":

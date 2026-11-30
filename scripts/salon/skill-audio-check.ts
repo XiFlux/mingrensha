@@ -11,6 +11,7 @@ function table() {
   return {...s,players,turn:0,phase:'play' as const,ask:null,pending:null,skillPrompt:null,effectQueue:[]};
 }
 const lines=(s:GameState)=>(s.boardCues??[]).flatMap(c=>c.kind==='skill-voice'?[c.key]:[]);
+const activations=(s:GameState,skill:string)=>(s.boardCues??[]).flatMap(c=>c.kind==='skill-activation'&&c.skill===skill?[c.pid]:[]);
 function nextTurn(s:GameState,turn:number) {
   return reducer({...s,turn,phase:'play',skillPrompt:null,players:s.players.map(p=>({...p,hand:[]}))},{type:'END_TURN'});
 }
@@ -20,10 +21,13 @@ function nextTurn(s:GameState,turn:number) {
   opening.players[0].charId='jiang';
   let s=reducer(opening,{type:'USE_HUIDI',playerId:0});
   assert.deepEqual(lines(s),['jiang/huidi-1']);
+  assert.deepEqual(activations(s,'huidi'),[0]);
+  assert.deepEqual(activations(reducer(s,{type:'USE_HUIDI',playerId:0}),'huidi'),[0]);
   assert.deepEqual(lines(reducer(s,{type:'USE_HUIDI',playerId:0})),lines(s));
   assert.deepEqual(lines(nextTurn(s,3)),lines(s));
   s=nextTurn(s,4);
   assert.deepEqual(lines(s).slice(-2),['jiang/chongyan','jiang/lianmou-2']);
+  assert.deepEqual(activations(s,'lianmou'),[0]);
   s=nextTurn(s,4);
   assert.deepEqual(lines(s).slice(-2),['jiang/yuhuo','jiang/lianmou-1']);
   s=nextTurn(s,4);
@@ -56,6 +60,8 @@ for (const [damage,armor,lost] of [[1,0,1],[2,0,2],[2,1,1],[2,2,0]]) {
   before.turn=1;
   delete before.healthLossCues; // persisted pre-cue room
   const after=reducer(before,{type:'SHULU',playerId:1,target:0});
+  for (const p of after.players) assert.deepEqual(activations(playerView(after,p.id),'shulu'),[1]);
+  assert.deepEqual(activations(reducer(after,{type:'SHULU',playerId:1,target:0}),'shulu'),[1]);
   assert.equal(after.players[0].hp,5);
   assert.equal(after.players[0].armorPoints,3);
   assert.deepEqual(hitFeedback(before,after),[{pid:0,sound:'hp-loss',amount:1}]);

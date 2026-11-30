@@ -147,6 +147,12 @@ export function useGameSfx(s: GameState, connected = true) {
     for (const cue of s.boardCues ?? []) {
       if (cue.id <= lastCue) continue;
       if (cue.kind === 'skill-voice') playVoice(cue.key, seatOf(cue.pid));
+      if (cue.kind === 'skill-activation') {
+        if (cue.skill === 'huidi' || cue.skill === 'fenggong') playSfx(cue.skill, {seat: seatOf(cue.pid)});
+        if (cue.skill === 'xiongbo' && !p.players[cue.pid]?.xiongboUsed && s.players[cue.pid]?.xiongboUsed) {
+          playSfx('ink-boil', {seat: seatOf(cue.pid)});
+        }
+      }
       if (cue.kind !== 'trick') continue;
       trickRequests.add(cue.requestId);
       playSfx(cue.mode === 'chai' ? 'bridge-break' : 'sleeve-slip', { seat: seatOf(cue.pid) });

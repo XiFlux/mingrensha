@@ -1,4 +1,4 @@
-/** 视觉时钟独立于规则结算；两段演出均为 3 秒。 */
+/** 视觉时钟独立于规则结算；任务结局演出持续 3 秒。 */
 export const CUTIN_MS = 3000;
 export const SWEEP_START_MS = 620;
 export const SWEEP_END_MS = 2170;

@@ -82,7 +82,11 @@ test('平局、放弃、无伤害来源、自身为伤害来源',()=>{
   const tie=reducer(entered,{type:'YINCE',suit:'spade'});assert.equal(tie.players[3].hp,0);assert.equal(tie.phase,'dying');
   const cue=tie.boardCues?.at(-1);
   assert.ok(cue?.kind==='yince' && cue.pid===3 && cue.contest?.cai===0 && cue.contest.opponent===1 && cue.own===cue.opposing);
+  const activations=(s:GameState)=>(s.boardCues??[]).filter(c=>c.kind==='skill-activation'&&c.skill==='yince');
+  assert.deepEqual(activations(entered),[]);
+  for (const p of tie.players) assert.deepEqual(activations(playerView(tie,p.id)),[{kind:'skill-activation',id:cue.id-1,pid:0,skill:'yince'}]);
   const skipped=reducer(entered,pass);assert.equal(skipped.phase,'dying');assert.equal(skipped.players[0].yinceRound,undefined);
+  assert.deepEqual(activations(skipped),[]);
   assert.notEqual(hit(s,0,3).skillPrompt?.type,'yince');
   const dying={...entered,skillPrompt:null,phase:'dying' as const,dying:{victim:3,source:null,queue:[0,1]}};
   assert.notEqual(reducer(dying,{type:'DYING_PASS'}).skillPrompt?.type,'yince');

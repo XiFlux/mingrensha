@@ -29,9 +29,6 @@
   0% { opacity: 0; }
   12%, 100% { opacity: 1; }
 }
-.cutin-huidi .cutin-dim {
-  background: radial-gradient(ellipse at 50% 48%, rgba(4, 12, 14, 0.5), rgba(2, 6, 8, 0.82));
-}
 
 /* 上下阴影带 */
 .cutin-shade {
@@ -75,10 +72,6 @@
   box-shadow: 0 0 40px rgba(0, 0, 0, 0.7);
   transform-origin: 50% 50%;
   animation: band-in 3000ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-.cutin-huidi .cutin-band {
-  --band-color: #13312f;
-  --band-color-2: #0a1c1c;
 }
 @keyframes band-in {
   0% { transform: scaleY(0); }
@@ -243,34 +236,18 @@
   animation-delay: 120ms;
 }
 
-/* 实际 LibTV 透明素材；位置与遮罩、冲击共用同一前沿。 */
-.skill-cutin { --sweep-front: -25vw; --water-cover: 0%; --exit-push:0px; }
 .cutin-card { z-index: 12; }
 .cutin-title { z-index: 13; }
-.cutin-fenggong .art-after,
-.cutin-fenggong .name-before,
-.cutin-fenggong .name-after { animation: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; }
-.cutin-fenggong .art-after,
-.cutin-fenggong .name-after { -webkit-mask-image: linear-gradient(transparent,transparent); mask-image: linear-gradient(transparent,transparent); }
-.cutin-fx-actor { position:absolute; z-index:30; inset:0 auto 0 0; width:125vw; height:100vh; pointer-events:none; transform:translateX(calc(var(--sweep-front) - 93.75vw)); }
-.cutin-fx-actor > img,.cutin-fx-actor > video { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
-.cutin-fx-actor.fx-petals { width:100vw; transform:translateX(calc(var(--sweep-front) - 90vw + var(--exit-push))); }
-.cutin-fx-actor.fx-wave { -webkit-mask-image:linear-gradient(90deg,transparent,#000 8%,#000 87%,transparent); mask-image:linear-gradient(90deg,transparent,#000 8%,#000 87%,transparent); animation:wave-media-fade 3000ms linear both; }
-@keyframes wave-media-fade { 0%,67% { opacity:1; } 80%,100% { opacity:0; } }
-.cutin-water-wake { position:absolute; z-index:20; inset:0; -webkit-mask-image:linear-gradient(90deg,#000 calc(var(--water-cover) - 10%),transparent calc(var(--water-cover) + 8%)); mask-image:linear-gradient(90deg,#000 calc(var(--water-cover) - 10%),transparent calc(var(--water-cover) + 8%)); background:linear-gradient(180deg,#071c2090,#06171cc9); }
-.cutin-huidi .cutin-card { animation:card-in 3000ms cubic-bezier(.18,.9,.25,1.08) both; }
+.cutin-transform .art-after,
+.cutin-transform .name-before,
+.cutin-transform .name-after { animation: none; -webkit-mask-size: 100% 100%; mask-size: 100% 100%; -webkit-mask-position: 0 0; mask-position: 0 0; }
+.cutin-transform .art-after,
+.cutin-transform .name-after { -webkit-mask-image: linear-gradient(transparent,transparent); mask-image: linear-gradient(transparent,transparent); }
 .app.reduced .skill-cutin { display:none; }
 @media (max-width:1100px) { .cutin-card { left:23%; width:min(27vw,45vh); } .cutin-title { left:43%; } .cutin-name { font-size:clamp(64px,15vh,160px); } .cutin-sub { letter-spacing:.06em; font-size:clamp(13px,1.9vh,20px); } }
 
 .cutin-scene-art {position:absolute;inset:0 0 0 26%;background-size:cover;background-position:50% 43%;opacity:.46;
   mask-image:linear-gradient(90deg,transparent,#0009 25%,#000 69%);filter:saturate(.82);}
-.cutin-xiongbo .cutin-band {--band-color:#27272b;--band-color-2:#091018;}
-.cutin-xiongbo .cutin-title {z-index:3;}
-.cutin-ink-bloom {position:absolute;top:var(--band-top);height:var(--band-h);left:28%;right:0;overflow:hidden;pointer-events:none;}
-.cutin-ink-bloom i {position:absolute;top:var(--top);left:var(--left);width:var(--size);height:var(--size);border-radius:42% 58% 51% 49%/56% 39% 61% 44%;
-  background:radial-gradient(ellipse at 32% 25%,#bdc4b056 0 1%,#74878050 3%,#17252bcc 12%,#050913ed 65%,#15222bb8);
-  box-shadow:inset 0 0 7px #929f8033;animation: ink-develop 2200ms calc(150ms + var(--i)*38ms) cubic-bezier(.2,.45,.3,1) both;}
-@keyframes ink-develop {0%{transform:translateY(6vh) scale(.08);opacity:0;}25%{opacity:.95;}67%{transform:translateY(-2vh) scale(1.12);opacity:1;}100%{transform:translateY(-4vh) scale(1.37);opacity:0;}}
 .cutin-chaocuo-success .cutin-band {--band-color:#604032;--band-color-2:#30231c;}
 .cutin-chaocuo-fail .cutin-band {--band-color:#3b4140;--band-color-2:#20282a;}
 .cutin-verdict {position:absolute;right:12%;top:40%;padding:8px;border:4px double #cf7661;color:#df8871;border-radius:4px;font:900 clamp(32px,6vw,96px)/1.1 var(--serif);text-shadow:1px 0 #4e2723;opacity:0;animation: mission-stamp 3000ms ease-out both;}

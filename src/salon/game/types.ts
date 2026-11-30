@@ -287,7 +287,7 @@ export type SkillPrompt =
   /** 宋美龄【挽尊】（本人）：可选角色多于两名时，选至多两名 */
   | { type: 'wanzunpick'; source: number; picks: number[] }
   /** 逢共觉醒：本人从三项中选择两项 */
-  | { type: 'fenggong'; source: number; picks: (1 | 2 | 3)[] }
+  | { type: 'fenggong'; source: number; when?: 'play'; picks: (1 | 2 | 3)[] }
   /** 王亚樵【受袭】：即将受到伤害时是否判定 */
   | { type: 'shouxi'; target: number; source: number | null; amount: number; bySha: boolean; fromSkill?: KatsuragiSkill }
   /** 王亚樵使用【暗杀】指定目标时，是否移去目标的所有“奸”令伤害增加 */
@@ -358,6 +358,7 @@ export type TakeArea = 'hand' | keyof Equips;
 export interface TakeRequest { id: number; revision: number; source: number; target: number; mode: 'chai' | 'shun'; context?: TakeContext; handIds: string[]; equipment: Partial<Record<keyof Equips, string>> }
 export type SkillVoiceKey = `jiang/${string}` | `lanping/${string}`;
 export type BoardEffect =
+  | { kind: 'skill-activation'; pid: number; skill: string }
   | { kind: 'skill-voice'; pid: number; key: SkillVoiceKey }
   | {kind: 'bingjian'; pid: number}
   | {kind: 'trick'; pid: number; mode: 'chai' | 'shun'; requestId: number}

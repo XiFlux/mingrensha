@@ -31,7 +31,7 @@ func reducer(args ...V) V {
 func reduceState(args ...V) V {
 	var vs V = argument(args, 0)
 	var va V = argument(args, 1)
-	vs = clearAlliedYuhuo(normalizeRoleState(vs))
+	vs = resumeLegacyFenggong(clearAlliedYuhuo(normalizeRoleState(vs)))
 	if truth(binary("===", field(va, "type"), "AUTO_FINISH")) {
 		return autoFinish(vs)
 	}
@@ -361,6 +361,7 @@ func reduce(args ...V) V {
 			}
 			var vnext V = object(spread{vs}, pair{"skillPrompt", nil}, pair{"phase", "play"}, pair{"damageContext", object(spread{ctx}, pair{"yuxueX", undef})})
 			if truth(binary("===", field(va, "type"), "YUXUE_CONFIRM")) {
+				vnext = skillActivationCue(vnext, field(pr, "source"), "yuxue")
 				vnext = gainArmor(vnext, field(pr, "source"), field(pr, "target"), field(pr, "amount"))
 			}
 			return continueDamage(vnext, true)
@@ -500,6 +501,7 @@ func reduce(args ...V) V {
 			}))
 			pid := field(va, "playerId")
 			vnext = skillVoiceCue(vnext, pid, jiangTake("huidi", int(number(field(vs, "round"))+number(pid))))
+			vnext = skillActivationCue(vnext, pid, "huidi")
 			return pushLog(object(spread{vnext}, pair{"huidi", object(pair{"source", field(va, "playerId")}, pair{"floodRound", binary("+", field(vs, "round"), float64(1))}, pair{"aftermathRound", binary("+", field(vs, "round"), float64(2))})}), concat("", nameOf(vs, field(va, "playerId")), " 发动限定技【毁堤】：第 ", binary("+", field(vs, "round"), float64(1)), " 轮【冲淹】，第 ", binary("+", field(vs, "round"), float64(2)), " 轮【余祸】。"), "system")
 		}
 	case "LIANMOU_OFFER":
@@ -687,7 +689,11 @@ func reduce(args ...V) V {
 			if truth(or(or(binary("!==", field(vs, "phase"), "skill"), func() V { return binary("!==", field(pr, "type"), "fenggong") }), func() V { return binary("!==", field(pr, "source"), call(humanId, vs)) })) {
 				return vs
 			}
-			var on V = method(field(pr, "picks"), "includes", field(va, "pick"))
+			pick := field(va, "pick")
+			if pick != float64(1) && pick != float64(2) && pick != float64(3) {
+				return vs
+			}
+			var on V = method(field(pr, "picks"), "includes", pick)
 			if truth(and(!truth(on), func() V { return binary(">=", field(field(pr, "picks"), "length"), float64(2)) })) {
 				return vs
 			}
@@ -704,7 +710,7 @@ func reduce(args ...V) V {
 			if truth(or(or(or(binary("!==", field(vs, "phase"), "skill"), func() V { return binary("!==", field(pr, "type"), "fenggong") }), func() V { return binary("!==", field(pr, "source"), call(humanId, vs)) }), func() V { return binary("!==", field(field(pr, "picks"), "length"), float64(2)) })) {
 				return vs
 			}
-			return finishPrepare(applyFenggong(vs, call(humanId, vs), method(array(spread{field(pr, "picks")}), "sort")))
+			return startChoujian(applyFenggong(vs, field(pr, "source"), field(pr, "picks")), field(pr, "source"))
 		}
 	case "GUILU":
 
@@ -849,6 +855,7 @@ func reduce(args ...V) V {
 				}))
 			} else {
 				if truth(binary("!==", field(pr, "target"), nil)) {
+					vnext = skillActivationCue(vnext, field(pr, "source"), "huomo")
 					vnext = pushLog(vnext, concat("", nameOf(vs, field(pr, "source")), " 发动【活墨】，查看了 ", nameOf(vs, field(pr, "target")), " 的手牌。"), "system")
 				}
 			}
@@ -976,6 +983,7 @@ func reduce(args ...V) V {
 				var vp V = argument(args, 0)
 				return object(spread{vp}, pair{"xiongboUsed", true})
 			}))
+			vnext = skillActivationCue(vnext, field(va, "playerId"), "xiongbo")
 			return pushLog(object(spread{vnext}, pair{"xiongbo", field(va, "playerId")}), concat("", nameOf(vs, field(va, "playerId")), " 发动限定技【雄㚖】：此后每名角色的回合结束时，牌堆中的墨水牌各污染一张牌。"), "system")
 		}
 	case "WUXIE":
@@ -1196,8 +1204,8 @@ func reduce(args ...V) V {
 			if truth(or(or(binary("!==", field(vs, "phase"), "respond"), func() V { return !truth(pd) }), func() V { return !truth(field(vs, "ask")) })) {
 				return vs
 			}
-			if truth(wangweiBlocked(vs, call(humanId, vs), field(pd, "source"), choose(binary("===", field(pd, "type"), "duel"), func() V { return field(pd, "target") }, func() V { return call(humanId, vs) }))) {
-				return reduce(vs, object(pair{"type", "GIVE_UP"}))
+			if owner := wangweiBlocker(vs, call(humanId, vs), field(pd, "source"), choose(binary("===", field(pd, "type"), "duel"), func() V { return field(pd, "target") }, func() V { return call(humanId, vs) })); owner != nil {
+				return reduce(skillActivationCue(vs, owner, "wangwei"), object(pair{"type", "GIVE_UP"}))
 			}
 			var vc V = playableCard(vs, call(humanId, vs), field(va, "cardId"))
 			if truth(!truth(vc)) {
@@ -1274,8 +1282,8 @@ func reduce(args ...V) V {
 			if truth(or(or(binary("!==", field(vs, "phase"), "respond"), func() V { return !truth(pd) }), func() V { return !truth(field(field(vs, "ask"), "mirror")) })) {
 				return vs
 			}
-			if truth(wangweiBlocked(vs, call(humanId, vs), field(pd, "source"), choose(binary("===", field(pd, "type"), "duel"), func() V { return field(pd, "target") }, func() V { return call(humanId, vs) }))) {
-				return reduce(vs, object(pair{"type", "GIVE_UP"}))
+			if owner := wangweiBlocker(vs, call(humanId, vs), field(pd, "source"), choose(binary("===", field(pd, "type"), "duel"), func() V { return field(pd, "target") }, func() V { return call(humanId, vs) })); owner != nil {
+				return reduce(skillActivationCue(vs, owner, "wangwei"), object(pair{"type", "GIVE_UP"}))
 			}
 			var vj V = judge(vs, call(humanId, vs), "护心镜")
 			var vnext V = field(vj, "state")

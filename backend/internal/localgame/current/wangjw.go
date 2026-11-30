@@ -30,6 +30,7 @@ func playConverted(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"wjw", object(spread{field(vp, "wjw")}, pair{"converted", binary("+", field(field(vp, "wjw"), "converted"), float64(1))})})
 	}))
+	vnext = skillActivationCue(vnext, pid, "guilu")
 	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 的【归路】：将", cardLabel(real), "当作", cardLabel(virt), "对 ", nameOf(vs, target), " 使用。"))
 	vnext = object(spread{vnext}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"selectedTargets", array()})
 	var pd V = choose(binary("===", vkind, "ansha"), func() V { return object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", target}) }, func() V {
@@ -54,6 +55,7 @@ func chaocuoHit(args ...V) V {
 	if truth(binary(">=", hitStreak, float64(2))) {
 		return chaocuoEnd(vnext, pid, "success", "连续两回合达成")
 	}
+	vnext = skillActivationCue(vnext, pid, "chaocuo")
 	return pushLog(vnext, concat("", nameOf(vs, pid), " 的【朝措】：本回合已造成 ", field(w, "dealt"), " 点伤害，达成 ", hitStreak, "/2。"), "system")
 }
 
@@ -88,6 +90,7 @@ func chaocuoEnd(args ...V) V {
 	if truth(binary("===", vresult, "success")) {
 		vnext = draw(vnext, pid, float64(2))
 	}
+	vnext = skillActivationCue(vnext, pid, "chaocuo")
 	vnext = pushLog(vnext, choose(binary("===", vresult, "success"), func() V {
 		return concat("", nameOf(vs, pid), " 的任务【朝措】成功（", why, "）：减1点体力上限并摸两张牌，获得【慨歌】。")
 	}, func() V {
@@ -161,6 +164,7 @@ func maybeKaige(args ...V) V {
 				var vp V = argument(args, 0)
 				return object(spread{vp}, pair{"wjw", object(spread{field(vp, "wjw")}, pair{"kaigeUsed", true})})
 			}))
+			vnext = skillActivationCue(vnext, field(w, "id"), "kaige")
 			var card V = method(field(vnext, "deck"), "find", fn(func(args ...V) V {
 				var vc V = argument(args, 0)
 				return binary("===", field(vc, "kind"), field(use, "kind"))
@@ -281,6 +285,7 @@ func doKaige(args ...V) V {
 			return object(spread{vp}, pair{"wjw", object(spread{field(vp, "wjw")}, pair{"kaigeShaUsed", binary("+", coalesce(field(field(vp, "wjw"), "kaigeShaUsed"), func() V { return float64(0) }), float64(1))})})
 		}))
 	}
+	vnext = skillActivationCue(vnext, wid, "kaige")
 	return pushLog(vnext, concat("", nameOf(vs, wid), " 发动【慨歌】：", nameOf(vs, user), " 的牌结算结束后，使用【", field(field(vCARD_DEFS, vkind), "name"), "】。"), "system")
 }
 

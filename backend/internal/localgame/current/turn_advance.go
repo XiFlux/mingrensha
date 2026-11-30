@@ -21,6 +21,7 @@ func advanceTurn(args ...V) V {
 				var vp V = argument(args, 0)
 				return choose(vused, func() V { return object(spread{vp}, pair{"duJiuhuLost", true}) }, func() V { return object(spread{vp}, pair{"duYanliLost", true}) })
 			}))
+			vnext = skillActivationCue(vnext, field(cur, "id"), "zetu")
 			vnext = pushLog(vnext, concat("杜月笙 的【择途】令其失去【", choose(vused, func() V { return "救护" }, func() V { return "烟利" }), "】。"), "system")
 		}
 	}

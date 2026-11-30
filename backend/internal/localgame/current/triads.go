@@ -73,6 +73,7 @@ func doBangzhu(args ...V) V {
 		return object(spread{vp}, pair{"bangzhuUsed", true}, pair{"hp", binary("-", field(vp, "hp"), float64(1))})
 	}), "帮主")
 	vnext = healthLossFx(vnext, pid, float64(1), "cost", undef)
+	vnext = skillActivationCue(vnext, pid, "bangzhu")
 	vnext = pushLog(object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "bangzhu"}, pair{"source", pid})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"skillPrompt", nil}, pair{"aim", nil}), concat("", nameOf(vs, pid), " 发动【帮主】，失去1点体力。"), "hurt")
 	if truth(binary(">", field(field(field(vnext, "players"), pid), "hp"), float64(0))) {
 		return vnext
@@ -209,6 +210,7 @@ func doHuangBangzhu(args ...V) V {
 			return !truth(method(vids, "includes", field(vc, "id")))
 		}))})
 	}))
+	vnext = skillActivationCue(vnext, pid, "huang_bangzhu")
 	if truth(!truth(correct)) {
 		vnext = object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, spread{cards})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
 		return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【帮主】，声明两张墨水素材同为【", field(field(vCARD_DEFS, declared), "name"), "】，明示为", method(method(cards, "map", cardLabel), "join", "、"), "，不符，两张均弃置，本阶段次数已消耗。"), "system")
@@ -274,6 +276,7 @@ func doShulu(args ...V) V {
 		return object(spread{vp}, pair{"hp", binary("-", field(vp, "hp"), float64(1))})
 	}), "赎路")
 	vnext = healthLossFx(vnext, target, float64(1), "cost", undef)
+	vnext = skillActivationCue(vnext, pid, "shulu")
 	vnext = pushLog(object(spread{vnext}, pair{"shuluReturn", object(pair{"target", target})}), concat("", nameOf(vs, pid), " 发动司令技【赎路】，令 ", nameOf(vs, target), " 失去1点体力（不抵扣护甲）。"), "hurt")
 	if truth(binary(">", field(field(field(vnext, "players"), target), "hp"), float64(0))) {
 		return finishShulu(vnext)
@@ -437,5 +440,6 @@ func doFudi(args ...V) V {
 			return !truth(and(binary("===", field(ve, "pid"), target), func() V { return binary("===", field(ve, "type"), vtype) }))
 		}))}, object(pair{"pid", target}, pair{"type", vtype}))})
 	}))
+	vnext = skillActivationCue(vnext, pid, "fudi")
 	return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【附敌】，将", choose(slot, func() V { return cardLabel(card) }, func() V { return "一张手牌" }), "交给 ", nameOf(vs, target), "：直至 ", nameOf(vs, pid), " 的下个结束阶段，", nameOf(vs, target), " 不能对其使用或响应", vtype, "。"), "system")
 }

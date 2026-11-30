@@ -229,6 +229,7 @@ func executeKatsuragi(args ...V) V {
 	var effect V = choose(binary("===", option, float64(1)), func() V { return concat("对 ", who, " 造成1点伤害") }, func() V {
 		return choose(binary("===", option, float64(2)), func() V { return "摸1张牌" }, func() V { return concat("弃置 ", who, " 的1张牌") })
 	})
+	vs = skillActivationCue(vs, source, str(skill))
 	var vnext V = pushLog(vs, concat("", nameOf(vs, source), " 发动【", title, "】，", effect, "。"), "system")
 	if truth(binary("===", option, float64(2))) {
 		return scheduleKatsuragi(setKatsuragiOption(draw(vnext, source, float64(1), skill), source, float64(2), true))
@@ -260,6 +261,9 @@ func setKatsuragiOption(args ...V) V {
 		var item V = argument(args, 0)
 		return binary("===", field(item, "id"), option)
 	})), "label")
+	if !truth(lock) {
+		vnext = skillActivationCue(vnext, source, "baoxi")
+	}
 	var text V = choose(lock, func() V { return concat("的【连击】选项「", label, "」失效") }, func() V { return concat("发动【暴袭】，复原「", label, "」选项") })
 	return pushLog(vnext, concat("", nameOf(vs, source), " ", text, "。"), "system")
 }

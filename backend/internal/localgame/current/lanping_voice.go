@@ -1,7 +1,8 @@
 package current
 
-// Reuse the last public cue to alternate performances without advancing game RNG.
-func lanpingVoice(state, pid V, first, second string) V {
+// Emit one activation, then reuse the last voice cue to alternate performances without advancing game RNG.
+func lanpingVoice(state, pid V, skill, first, second string) V {
+	state = skillActivationCue(state, pid, skill)
 	first, second = "lanping/"+first, "lanping/"+second
 	history := items(field(state, "boardCues"))
 	for i := len(history) - 1; i >= 0; i-- {
@@ -23,17 +24,22 @@ func lanpingVoice(state, pid V, first, second string) V {
 	return skillVoiceCue(state, pid, first)
 }
 
+func xiguActive(player V) bool {
+	lp := field(player, "lp")
+	return truth(field(lp, "xigu")) && !truth(field(lp, "awakened")) && !truth(field(player, "skillsDisabled"))
+}
+
 func xiguVoices(state, source, kind V) V {
 	if kind != "nanman" && kind != "wanjian" {
 		return state
 	}
 	for _, player := range items(field(state, "players")) {
 		pid := field(player, "id")
-		if pid == source || !truth(field(player, "alive")) || truth(field(player, "skillsDisabled")) || !truth(field(field(player, "lp"), "xigu")) {
+		if pid == source || !truth(field(player, "alive")) || !xiguActive(player) {
 			continue
 		}
 		if !truth(fudiBlocked(state, source, pid, kind)) {
-			state = lanpingVoice(state, pid, "xigu-1", "xigu-2")
+			state = lanpingVoice(state, pid, "xigu", "xigu-1", "xigu-2")
 		}
 	}
 	return state

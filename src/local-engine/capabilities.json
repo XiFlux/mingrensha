@@ -28,6 +28,7 @@
     "builtin/chaocuo@1",
     "builtin/guilu@1",
     "builtin/kaige@1",
+    "builtin/fenggong@2",
     "template/start_draw@1",
     "template/hand_limit@1",
     "template/immune_sha@1",

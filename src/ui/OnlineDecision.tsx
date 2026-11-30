@@ -33,7 +33,7 @@ export function OnlineDecision({view,busy,connected,onCommand}:{view:RoomView;bu
   {(d.kind==='response'||d.kind==='save')&&<p>需要【{CARD_DEFS[(d.required??'tao') as OnlineCard['kind']]?.name}】{d.kind==='save'?'，濒死角色体力必须恢复至1以上。':'，或放弃并承受结算。'}</p>}
 
   {d.kind==='guilu'&&<label>失去体力（0—{d.count}）<input aria-label="归路体力" type="number" min={0} max={d.count} value={number} onChange={e=>setNumber(Number(e.target.value))}/></label>}
-  {d.kind==='fenggong'&&<fieldset><legend>选择两项</legend>{[['1','强化危安'],['2','失去戏骨，获得乱权'],['3','体力上限+1并回复1']].map(([id,label])=><label key={id}><input type="checkbox" checked={picks.includes(id)} onChange={()=>setPicks(p=>p.includes(id)?p.filter(x=>x!==id):p.length<2?[...p,id]:p)}/>{label}</label>)}</fieldset>}
+  {d.kind==='fenggong'&&<fieldset><legend>选择两项</legend>{[['1',d.required==='play'?'失去戏骨，强化危安':'强化危安'],['2','失去戏骨，获得乱权'],['3','体力上限+1并回复1']].map(([id,label])=><label key={id}><input type="checkbox" checked={picks.includes(id)} onChange={()=>setPicks(p=>p.includes(id)?p.filter(x=>x!==id):p.length<2?[...p,id]:p)}/>{label}</label>)}</fieldset>}
   {d.kind==='targets'&&<label>调整方式<select aria-label="联谋调整方式" value={choice} onChange={e=>setChoice(e.target.value)}><option value="add">增加一个合法目标</option><option value="remove">移除一个原目标</option></select></label>}
   {needsTarget&&<label>选择目标<select aria-label="技能目标" value={target} onChange={e=>setTarget(e.target.value)}><option value="">请选择</option>{targets.map(t=><option key={t} value={t}>{view.members.find(p=>p.seat===t)?.nickname}</option>)}</select></label>}
   {d.kind==='huomo-pool'&&<small>先选择一张墨水牌；攻击或拆取牌还需指定合法目标。选择目标只影响本次使用。</small>}

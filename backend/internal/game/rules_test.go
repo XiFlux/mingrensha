@@ -230,6 +230,9 @@ func TestSkillsLanpingAwakeningWeianAndXigu(t *testing.T) {
 	r.Members[1].Skills.Turns = 2
 	r.prepend(Step{Kind: "begin", Source: 1})
 	r.runRules(rulesNow)
+	if r.Rules.Phase != "play" || len(r.Members[1].Hand) != 2 {
+		t.Fatal("new package must finish its normal draw before awakening")
+	}
 	decision(t, r, "fenggong", Command{Order: []string{"1", "2"}})
 	if r.has(1, "xigu") || !r.has(1, "luanquan") || !r.Members[1].Skills.Flags["weianUp"] {
 		t.Fatal("awakening flags")
@@ -246,6 +249,34 @@ func TestSkillsLanpingAwakeningWeianAndXigu(t *testing.T) {
 	r.runRules(rulesNow)
 	if r.Members[1].HP != 2 {
 		t.Fatal("luanquan lost-weian damage +1")
+	}
+}
+func TestFenggongPinnedVersions(t *testing.T) {
+	for _, version := range []string{"1", "2"} {
+		t.Run("v"+version, func(t *testing.T) {
+			r := rulesFixture(t)
+			clearRules(r)
+			skillCharacter(t, r, 1, "lanping")
+			for i := range r.character(1).Skills {
+				s := &r.character(1).Skills[i]
+				if s.ID == "fenggong" {
+					s.Implementation.Handler = "builtin/fenggong@" + version
+				}
+			}
+			p := r.Members[1]
+			p.Skills.Turns = 2
+			r.prepend(Step{Kind: "begin", Source: 1})
+			r.runRules(rulesNow)
+			atPlay := version == "2"
+			if (r.Rules.Phase == "play") != atPlay || (len(p.Hand) == 2) != atPlay {
+				t.Fatal("wrong awakening phase for pinned package")
+			}
+			hp, maxHP := p.HP, p.MaxHP
+			decision(t, r, "fenggong", Command{Order: []string{"1", "3"}})
+			if r.has(1, "xigu") == atPlay || !p.Skills.Flags["weianUp"] || p.Skills.Flags["luanquan"] || p.HP != hp+1 || p.MaxHP != maxHP+1 {
+				t.Fatal("wrong awakening effects for pinned package")
+			}
+		})
 	}
 }
 func containsInt(xs []int, n int) bool {

@@ -25,6 +25,7 @@ func giveQianru(args ...V) V {
 		var card V = tmp49
 		vnext = recordMove(vnext, object(pair{"card", card}, pair{"reason", "gain"}, pair{"from", object(pair{"pid", field(giver, "id")}, pair{"area", "hand"})}, pair{"to", object(pair{"pid", target}, pair{"area", "hand"})}))
 	}
+	vnext = skillActivationCue(vnext, field(giver, "id"), "qianru")
 	return pushLog(vnext, concat("", nameOf(vs, field(giver, "id")), " 发动【谦儒】，交给 ", nameOf(vs, target), " ", field(cards, "length"), " 张手牌。"), "system")
 }
 func settleCai(args ...V) V {
@@ -86,6 +87,7 @@ func settleCai(args ...V) V {
 				if truth(binary(">", vn, float64(0))) {
 					var before V = field(realHand(vp), "length")
 					vnext = draw(vnext, field(vp, "id"), vn)
+					vnext = skillActivationCue(vnext, field(vp, "id"), "qianru")
 					vnext = pushLog(vnext, concat("", nameOf(vnext, field(vp, "id")), " 因【谦儒】补摸 ", binary("-", field(realHand(field(field(vnext, "players"), field(vp, "id"))), "length"), before), " 张牌。"), "system")
 				}
 			}
@@ -206,6 +208,7 @@ func resolveYince(args ...V) V {
 	}
 	contest := object(pair{"cai", field(pr, "source")}, pair{"opponent", field(pr, "attacker")},
 		pair{"ownCards", field(reveals, float64(0))}, pair{"opponentCards", field(reveals, float64(1))})
+	vnext = skillActivationCue(vnext, field(pr, "source"), "yince")
 	vnext = boardCue(vnext, object(pair{"kind", "yince"}, pair{"pid", field(pr, "victim")}, pair{"suit", suit}, pair{"own", field(counts, float64(0))}, pair{"opposing", field(counts, float64(1))}, pair{"contest", contest}))
 	vnext = pushLog(vnext, concat("【隐恻】", field(vSUIT_NAME, suit), "：", nameOf(vnext, field(pr, "source")), " 弃 ", field(counts, float64(0)), " 张，", nameOf(vnext, field(pr, "attacker")), " 弃 ", field(counts, float64(1)), " 张。", choose(healed, func() V { return binary("+", nameOf(vnext, field(pr, "victim")), " 回复1点体力。") }, func() V { return "此次未回复体力。" }), ""), choose(healed, func() V { return "heal" }, func() V { return "system" }))
 	vnext = dafen(vs, vnext)

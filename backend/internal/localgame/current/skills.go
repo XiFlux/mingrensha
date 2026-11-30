@@ -65,7 +65,7 @@ func currentSkills(args ...V) V {
 	}
 	var lp V = field(vp, "lp")
 	var vout V = array()
-	if truth(field(lp, "xigu")) {
+	if xiguActive(vp) {
 		_ = method(vout, "push", field(vLANPING_SKILLS, float64(0)))
 	}
 	if truth(!truth(field(lp, "weianLost"))) {

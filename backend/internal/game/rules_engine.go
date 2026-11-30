@@ -158,8 +158,12 @@ func (r *Room) stepRules(x Step, now time.Time) {
 		r.Rules.Phase = "prepare"
 		r.Deadline = 0
 		r.prepend(Step{Kind: "prepare-guilu", Source: x.Source}, Step{Kind: "prepare-qibi", Source: x.Source}, Step{Kind: "prepare-flood", Source: x.Source}, Step{Kind: "draw-phase", Source: x.Source, Count: 2})
-		if r.has(x.Source, "fenggong") && !p.Skills.Flags["awakened"] && p.Skills.Turns >= 3 {
+		if r.fenggongReady(x.Source) && !r.fenggongAtPlay(x.Source) {
 			r.ask(Step{Kind: "fenggong", Source: x.Source, Target: x.Source, Options: []string{"1", "2", "3"}, Count: 2}, now)
+		}
+	case "play-fenggong":
+		if r.fenggongReady(x.Source) && r.fenggongAtPlay(x.Source) {
+			r.ask(Step{Kind: "fenggong", Mode: "play", Source: x.Source, Target: x.Source, Options: []string{"1", "2", "3"}, Count: 2}, now)
 		}
 	case "prepare-guilu":
 		if r.living(x.Source) && r.has(x.Source, "guilu") {
@@ -287,6 +291,9 @@ func (r *Room) drawPhase(seat, n int) {
 	}
 	r.drawRules(seat, n)
 	r.Rules.Phase = "play"
+	if r.fenggongReady(seat) && r.fenggongAtPlay(seat) {
+		r.prepend(Step{Kind: "play-fenggong", Source: seat})
+	}
 }
 func (r *Room) handLimit(seat int) int {
 	p := r.Members[seat]

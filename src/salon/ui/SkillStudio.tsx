@@ -1,9 +1,9 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { CARD_DEFS, isRed } from '../game/cards';
 import { charOf, displayOf, formOf } from '../game/characters';
 import { buildingThreshold, guiluActive, humanId, nameOf, wanzunCandidates, type Action } from '../game/reducer';
 import {cardScene} from './CardFace';
-import { KATSURAGI_OPTIONS, skillsOf } from '../game/skills';
+import { KATSURAGI_OPTIONS } from '../game/skills';
 import type { GameState, Player } from '../game/types';
 import '../styles/skill-studio.css';
 
@@ -46,7 +46,7 @@ export function RoleInstrument({p,s}:{p:Player;s:GameState}) {
       <span className="paper-signature">联谋 · 现有 {s.players.filter(x=>x.alive&&x.meng).length} 盟</span>);
     case 'daili': return desk('军统',p.juntongUsed?'本阶段已调取':'弃一张手牌，调取暗杀',
       <span className="intel-route"><i/>手牌<span>→</span>暗杀<i/></span>);
-    case 'lanping': return desk('逢共',p.lp?.awakened?'已更名 · 江青':`自己的第 ${p.turns??0} 回合 · 第三回合准备阶段觉醒`,
+    case 'lanping': return desk('逢共',p.lp?.awakened?'已更名 · 江青':`自己的第 ${p.turns??0} 回合 · 第三回合出牌阶段开始时觉醒`,
       <Stamps items={[{text:p.lp?.weian===2?'危安·二':'危安',on:!!p.lp&&!p.lp.weianLost},{text:'戏骨',on:!!p.lp?.xigu},{text:'乱权',on:!!p.lp?.luanquan}]}/>);
     case 'wangyq': return desk('除奸',`全场扣置 ${s.players.reduce((n,x)=>n+(x.jian?.length??0),0)} 张“奸”`,
       <span className="paper-signature">{p.chujianUsed?'本回合已移奸':'移去两张可发动暗杀'}</span>);
@@ -122,12 +122,4 @@ export function tableSkillDesk(s:GameState,buildingView:boolean,dispatch:(a:Acti
   if(buildingView&&!s.selectedCardId)return desk('xujiayin','黑手','从楼中选牌使用。',<Blueprint count={p.buildings?.length??0} goal={buildingThreshold(s)}/>);
   if(!s.selectedCardId&&guiluActive(s,me))return desk('wangjw','归路',`本回合还有 ${Math.max(0,(p.wjw?.lost??0)-(p.wjw?.converted??0))} 张牌必须当作【决斗】。选一张手牌。`);
   return null;
-}
-
-export function roleFlashStyle(id:string):CSSProperties {
-  const art = id === 'du' || id === 'zhang' || !skillsOf(id).length
-    ? import.meta.env.BASE_URL + charOf(id).portrait
-    : plateArt(id);
-  // A URL in a custom property is resolved relative to the consuming stylesheet.
-  return {'--skill-illustration':`url("${new URL(art, document.baseURI).href}")`} as CSSProperties;
 }

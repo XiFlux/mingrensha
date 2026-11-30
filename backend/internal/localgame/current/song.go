@@ -67,6 +67,7 @@ func startWanzun(args ...V) V {
 		var vid V = argument(args, 0)
 		return method(chosen, "has", vid)
 	}))
+	vnext = skillActivationCue(vnext, source, "wanzun")
 	return processWanzun(pushLog(object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "wanzun"}, pair{"source", source}, pair{"queue", queue}, pair{"count", float64(0)}, pair{"selectedId", nil})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}), concat("", nameOf(vs, source), " 发动【挽尊】，令 ", method(method(queue, "map", fn(func(args ...V) V {
 		var vid V = argument(args, 0)
 		return nameOf(vs, vid)
@@ -221,6 +222,7 @@ func chooseCiyou(args ...V) V {
 	var vn V = method(vMath, "min", field(pr, "count"), field(field(vs, "deck"), "length"))
 	var cards V = choose(binary("===", end, "top"), func() V { return method(field(vs, "deck"), "slice", float64(0), vn) }, func() V { return method(method(field(vs, "deck"), "slice", -number(vn)), "reverse") })
 	var deck V = choose(binary("===", end, "top"), func() V { return method(field(vs, "deck"), "slice", vn) }, func() V { return method(field(vs, "deck"), "slice", float64(0), -number(vn)) })
+	vs = skillActivationCue(vs, field(pr, "source"), "ciyou")
 	return pushLog(object(spread{vs}, pair{"deck", deck}, pair{"skillPrompt", object(spread{pr}, pair{"stage", "order"}, pair{"end", end}, pair{"cards", cards})}), concat("", nameOf(vs, field(pr, "source")), " 发动【慈幼】，展示牌堆", choose(binary("===", end, "top"), func() V { return "顶" }, func() V { return "底" }), "的 ", vn, " 张牌：", method(method(cards, "map", cardLabel), "join", ""), "。"), "system")
 }
 func finishCiyou(args ...V) V {

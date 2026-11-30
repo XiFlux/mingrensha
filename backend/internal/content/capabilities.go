@@ -61,6 +61,7 @@ func buildCapabilities() []Capability {
 	for _, key := range nativeKeys {
 		out = append(out, Capability{Type: "native", Handler: "builtin/" + key + "@1", Modes: append([]string(nil), supportedModes...)})
 	}
+	out = append(out, Capability{Type: "native", Handler: "builtin/fenggong@2", Modes: append([]string(nil), supportedModes...)})
 	out = append(out, Capability{Type: "template", Handler: "template/start_draw@1", Modes: []string{"online.identity5"}, Params: map[string]ParameterRange{"amount": {0, 4, 1}}}, Capability{Type: "template", Handler: "template/hand_limit@1", Modes: []string{"online.identity5"}, Params: map[string]ParameterRange{"amount": {-3, 5, 1}}})
 	for _, key := range []string{"sha", "ansha", "juedou", "nanman", "wanjian"} {
 		out = append(out, Capability{Type: "template", Handler: "template/immune_" + key + "@1", Modes: []string{"online.identity5"}})
@@ -116,7 +117,8 @@ func SkillKey(s Skill) string {
 	if c.Type == "template" {
 		prefix = "template/"
 	}
-	return strings.TrimSuffix(strings.TrimPrefix(c.Handler, prefix), "@1")
+	key, _, _ := strings.Cut(strings.TrimPrefix(c.Handler, prefix), "@")
+	return key
 }
 func SkillParam(s Skill, key string) int {
 	c, ok := capability(s)

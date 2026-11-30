@@ -220,6 +220,38 @@ func (r *Room) judgeRules(seat int, name string) (Card, bool) {
 	return c, true
 }
 
+func (r *Room) fenggongReady(seat int) bool {
+	return r.living(seat) && r.has(seat, "fenggong") && !r.Members[seat].Skills.Flags["awakened"] && r.Members[seat].Skills.Turns >= 3
+}
+func (r *Room) fenggongAtPlay(seat int) bool {
+	for _, skill := range r.characterSkills(seat) {
+		if skill.Implementation != nil && skill.Implementation.Handler == "builtin/fenggong@2" {
+			return true
+		}
+	}
+	return false
+}
+func (r *Room) applyFenggong(actor int, picks []string) {
+	p := r.Members[actor]
+	p.Skills.Flags["awakened"] = true
+	for _, pick := range picks {
+		switch pick {
+		case "1":
+			p.Skills.Flags["weianUp"] = true
+			if r.fenggongAtPlay(actor) {
+				p.Skills.Flags["xiguLost"] = true
+			}
+		case "2":
+			p.Skills.Flags["xiguLost"] = true
+			p.Skills.Flags["luanquan"] = true
+		case "3":
+			p.MaxHP++
+			p.HP = min(p.MaxHP, p.HP+1)
+		}
+	}
+	r.emit("skill", actor, nil, 0, nil, "fenggong")
+}
+
 func (r *Room) decideRules(c Command, now time.Time) error {
 	d := r.Rules.Decision
 	if d == nil {
@@ -379,20 +411,7 @@ func (r *Room) decideRules(c Command, now time.Time) error {
 			}
 		}
 		clear()
-		p.Skills.Flags["awakened"] = true
-		for _, pick := range picks {
-			switch pick {
-			case "1":
-				p.Skills.Flags["weianUp"] = true
-			case "2":
-				p.Skills.Flags["xiguLost"] = true
-				p.Skills.Flags["luanquan"] = true
-			case "3":
-				p.MaxHP++
-				p.HP = min(p.MaxHP, p.HP+1)
-			}
-		}
-		r.emit("skill", actor, nil, 0, nil, "fenggong")
+		r.applyFenggong(actor, picks)
 	case "chongyan":
 		keep := c.CardIDs
 		if pass {

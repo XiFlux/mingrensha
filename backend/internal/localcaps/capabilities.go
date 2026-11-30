@@ -10,6 +10,7 @@ func Handlers() []string {
 	for _, key := range native {
 		out = append(out, "builtin/"+key+"@1")
 	}
+	out = append(out, "builtin/fenggong@2")
 	for _, key := range templates {
 		out = append(out, "template/"+key+"@1")
 	}

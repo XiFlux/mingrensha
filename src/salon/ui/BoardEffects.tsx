@@ -7,7 +7,7 @@ import { PlacedCards } from './PlacedCards';
 import { currentProgress, elementCenter, floodSource, INK_MS, SHIELD_MS, WAVE_LIFT_MS, WAVE_MS, type Point } from './boardTiming';
 import '../styles/board-effects.css';
 
-type VisualCue = Exclude<BoardCue, {kind:'trick'|'skill-voice'}>;
+type VisualCue = Exclude<BoardCue, {kind:'trick'|'skill-voice'|'skill-activation'}>;
 export type LiveCue = VisualCue & {started:number; ends:number; origin?:Point|null};
 let riverSprite:HTMLImageElement|undefined;
 function riverArt() {
@@ -38,7 +38,7 @@ export function useBoardEffects(s: GameState, reduced: boolean, connected = true
       return;
     }
     const fresh = (history ?? []).filter((c): c is VisualCue =>
-      c.id > previous && c.kind !== 'skill-voice' && c.kind !== 'trick' && (c.kind !== 'place-jian' || (!reduced && !document.hidden))
+      c.id > previous && c.kind !== 'skill-activation' && c.kind !== 'skill-voice' && c.kind !== 'trick' && (c.kind !== 'place-jian' || (!reduced && !document.hidden))
     );
     if (!fresh.length) return;
     const now = performance.now();
