@@ -54,7 +54,7 @@ writeFileSync(join(release, 'release.json'), JSON.stringify(metadata, null, 2) +
 mkdirSync(join(stage, 'run'), { recursive: true }); writeFileSync(join(stage, 'run/candidate'), releaseID + '\n');
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');
 writeFileSync(join(stage, 'SHA256SUMS'), files(stage).sort().map(f => `${sha(f)}  ${relative(stage, f).replaceAll('\\', '/')}`).join('\n') + '\n');
-if (process.platform === 'win32') run('tar.exe', ['-a', '-cf', zip, '-C', dirname(stage), label]);
+if (process.platform === 'win32') run('tar.exe', ['-a', '--options', 'zip:hdrcharset=UTF-8', '-cf', zip, '-C', dirname(stage), label]);
 else run('zip', ['-r', zip, label], { cwd: dirname(stage) });
 writeFileSync(`${zip}.sha256`, `${sha(zip)}  ${label}-baota-linux-amd64.zip\n`);
 console.log(JSON.stringify({ zip, sha256: sha(zip), stage, files: files(stage).length, commit, dirty, buildLog: logPath }, null, 2));

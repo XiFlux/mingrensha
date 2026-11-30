@@ -24,6 +24,9 @@ func packCardRule(p, card V, key string) float64 {
 }
 func packOpeningCards(p V) V {
 	out := array()
+	if truth(field(p, "skillsDisabled")) {
+		return out
+	}
 	for _, sk := range items(field(field(p, "packSheet"), "skills")) {
 		if !packSkillActive(p, sk) {
 			continue
@@ -35,16 +38,22 @@ func packOpeningCards(p V) V {
 	return out
 }
 func noteOpeningAdditions(s, p V, count int) V {
+	owner := field(p, "id")
+	announce := func(id, name string, n int) {
+		s = skillActivationCue(s, owner, id)
+		s = pushLog(s, concat(nameOf(s, owner), " 发动【", name, "】，将 ", float64(n), " 张牌洗入牌堆。"), "system")
+	}
 	if missing(field(p, "packSheet")) {
-		s = skillActivationCue(s, field(p, "id"), "anliu")
-	} else {
-		for _, sk := range items(field(field(p, "packSheet"), "skills")) {
-			if packSkillActive(p, sk) && len(items(field(field(sk, "program"), "deckAdditions"))) > 0 {
-				s = skillActivationCue(s, field(p, "id"), str(field(sk, "id")))
-			}
+		announce("anliu", "暗流", count)
+		return s
+	}
+	for _, sk := range items(field(field(p, "packSheet"), "skills")) {
+		n := len(items(field(field(sk, "program"), "deckAdditions")))
+		if n > 0 && packSkillActive(p, sk) {
+			announce(str(field(sk, "id")), str(field(sk, "name")), n)
 		}
 	}
-	return pushLog(s, concat(nameOf(s, field(p, "id")), " 将 ", float64(count), " 张牌洗入牌堆。"), "system")
+	return s
 }
 
 func canUseZone(p V, zone string) bool {
