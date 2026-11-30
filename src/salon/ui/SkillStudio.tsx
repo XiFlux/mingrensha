@@ -1,3 +1,5 @@
+import { usesMechanic,instrumentFor } from '../packages/mechanics';
+import { chosenSkin,packageCharacter } from '../packages/catalog';
 import type { ReactNode } from 'react';
 import { CARD_DEFS, isRed } from '../game/cards';
 import { charOf, displayOf, formOf } from '../game/characters';
@@ -7,7 +9,10 @@ import { KATSURAGI_OPTIONS } from '../game/skills';
 import type { GameState, Player } from '../game/types';
 import '../styles/skill-studio.css';
 
-export const plateArt = (id:string) => `${import.meta.env.BASE_URL}assets/skill-fx/plates/${id}.webp`;
+export function plateArt(id:string){
+  const c=packageCharacter(id);
+  return c ? chosenSkin(c)?.effects?.plate??c.presentation?.effects?.plate?.asset??c.portrait : import.meta.env.BASE_URL+'assets/skill-fx/plates/'+id+'.webp';
+}
 
 export function SkillPlate({character,title,note,children,compact=false,art=character,instruction=false}: {
   character:string;title:string;note?:string;children?:ReactNode;compact?:boolean;art?:string;instruction?:boolean
@@ -36,35 +41,35 @@ function Stamps({items}:{items:{text:string;on:boolean}[]}) {
 export function RoleInstrument({p,s}:{p:Player;s:GameState}) {
   if(p.skillsDisabled)return null;
   const desk=(title:string,note:string,control?:ReactNode)=><SkillPlate character={p.charId} title={title} note={note} compact>{control}</SkillPlate>;
-  switch(p.charId){
-    case 'caiyp': return desk('谦儒 · 隐恻',p.qianruTurn!==undefined&&p.qianruTurn===s.turnSerial?'本回合已赠牌，结束时补至体力上限':'本回合尚未赠牌',
+  switch(instrumentFor(p)){
+    case 'legacy-qianru': return desk('谦儒 · 隐恻',p.qianruTurn!==undefined&&p.qianruTurn===s.turnSerial?'本回合已赠牌，结束时补至体力上限':'本回合尚未赠牌',
       <Stamps items={[{text:p.yinceRound===s.round?'隐恻已用':'隐恻可用',on:p.yinceRound!==s.round}]}/>);
-    case 'songml': return desk('挽尊',p.wanzunUsed?'本回合已用':'可请至多两位体力较高的角色置底',
+    case 'deposit-bottom': return desk('挽尊',p.wanzunUsed?'本回合已用':'可请至多两位体力较高的角色置底',
       <span className="paper-signature">丽质 · 手牌上限 +2</span>);
-    case 'xujiayin': return desk('筹建',`本回合供楼 ${p.choujianParticipants?.length??0} 人`,<Blueprint count={p.buildings?.length??0} goal={buildingThreshold(s)}/>);
-    case 'jiang': return desk('毁堤',!s.huidi?'本局尚未决堤':`第 ${s.huidi.floodRound} 轮冲淹 · 第 ${s.huidi.aftermathRound} 轮余祸`,
+    case 'place-building': return desk('筹建',`本回合供楼 ${p.choujianParticipants?.length??0} 人`,<Blueprint count={p.buildings?.length??0} goal={buildingThreshold(s)}/>);
+    case 'delayed-flood': return desk('毁堤',!s.huidi?'本局尚未决堤':`第 ${s.huidi.floodRound} 轮冲淹 · 第 ${s.huidi.aftermathRound} 轮余祸`,
       <span className="paper-signature">联谋 · 现有 {s.players.filter(x=>x.alive&&x.meng).length} 盟</span>);
-    case 'daili': return desk('军统',p.juntongUsed?'本阶段已调取':'弃一张手牌，调取暗杀',
+    case 'search-and-play': return desk('军统',p.juntongUsed?'本阶段已调取':'弃一张手牌，调取暗杀',
       <span className="intel-route"><i/>手牌<span>→</span>暗杀<i/></span>);
-    case 'lanping': return desk('逢共',p.lp?.awakened?'已更名 · 江青':`自己的第 ${p.turns??0} 回合 · 第三回合出牌阶段开始时觉醒`,
+    case 'legacy-awakening': return desk('逢共',p.lp?.awakened?'已更名 · 江青':`自己的第 ${p.turns??0} 回合 · 第三回合出牌阶段开始时觉醒`,
       <Stamps items={[{text:p.lp?.weian===2?'危安·二':'危安',on:!!p.lp&&!p.lp.weianLost},{text:'戏骨',on:!!p.lp?.xigu},{text:'乱权',on:!!p.lp?.luanquan}]}/>);
-    case 'wangyq': return desk('除奸',`全场扣置 ${s.players.reduce((n,x)=>n+(x.jian?.length??0),0)} 张“奸”`,
+    case 'mark-prey': return desk('除奸',`全场扣置 ${s.players.reduce((n,x)=>n+(x.jian?.length??0),0)} 张“奸”`,
       <span className="paper-signature">{p.chujianUsed?'本回合已移奸':'移去两张可发动暗杀'}</span>);
-    case 'luxun': return desk('活笔',`本回合已复制 ${p.huobiTriggeredTypes?.length??0}/3 类`,
+    case 'copy-lost-kind': return desk('活笔',`本回合已复制 ${p.huobiTriggeredTypes?.length??0}/3 类`,
       <Stamps items={['基本牌','锦囊牌','装备牌'].map(t=>({text:t.slice(0,2),on:!!p.huobiTriggeredTypes?.includes(t)}))}/>);
-    case 'zhangxl':return desk('附敌',(p.fudi??[]).length ? p.fudi!.map(f=>`${nameOf(s,f.pid)} · ${f.type.slice(0,2)}`).join('、'):'当前无人受限',
+    case 'gift-type-truce':return desk('附敌',(p.fudi??[]).length ? p.fudi!.map(f=>`${nameOf(s,f.pid)} · ${f.type.slice(0,2)}`).join('、'):'当前无人受限',
       <span className="paper-signature">{p.bangzhuUsed?'帮主 · 本阶段已用':'帮主 · 失去 1 体力'}</span>);
-    case 'huang': {const highest=p.alive&&s.players.every(x=>!x.alive||x.hp<=p.hp);return desk('妄为',highest?'体力居首 · 双方无法响应':'当前可正常响应',
+    case 'highest-health-response-lock': {const highest=p.alive&&s.players.every(x=>!x.alive||x.hp<=p.hp);return desk('妄为',highest?'体力居首 · 双方无法响应':'当前可正常响应',
       <span className="ticket-pair"><i>同名</i><i>同名</i><b>{p.huangBangzhuUsed?'已使用':'合成火拼'}</b></span>);}
-    case 'tokugawa_gashuin': return desk('雪海',(p.armorPoints??0)>0?'有甲 · 墨水牌可读':'无甲 · 浴雪可在受伤后触发',
+    case 'armor-donation': return desk('雪海',(p.armorPoints??0)>0?'有甲 · 墨水牌可读':'无甲 · 浴雪可在受伤后触发',
       <span className="armor-readout"><img alt="" src="assets/ui/armor-shield-v1.png"/>{p.armorPoints??0} 护甲</span>);
-    case 'junpei': return desk('雄㚖',p.xiongboUsed?'墨水正在每回合结束时扩散':'限定技尚未发动',
+    case 'end-deck-poison': return desk('雄㚖',p.xiongboUsed?'墨水正在每回合结束时扩散':'限定技尚未发动',
       <span className="paper-signature">雪王 · 已转化 {p.xuewang?.length??0} 种牌名</span>);
-    case 'shinji': return desk('起笔',`可观看牌顶 ${Math.max(0,p.hp)} 张`,
+    case 'target-ink-arrange': return desk('起笔',`可观看牌顶 ${Math.max(0,p.hp)} 张`,
       <Stamps items={[{text:'准备 · 起笔',on:!!p.huomoPrep},{text:'出牌 · 活墨',on:!!p.huomoPlay}]}/>);
-    case 'wangjw': {const w=p.wjw;return desk('朝措',w?.mission==='success'?'任务成功 · 获得慨歌':w?.mission==='fail'?'任务失败 · 已失去归路':`连续达成 ${w?.hitStreak??0}/2 回合`,
+    case 'conversion-mission': {const w=p.wjw;return desk('朝措',w?.mission==='success'?'任务成功 · 获得慨歌':w?.mission==='fail'?'任务失败 · 已失去归路':`连续达成 ${w?.hitStreak??0}/2 回合`,
       w?.mission==='pending'?<span className="mission-marks"><i className={(w.hitStreak>0?'inked':'')}/><i className={(w.hitStreak>1?'inked':'')}/>连续无伤 {w.missStreak}/2</span>:undefined);}
-    case 'katsuragi_ren': return desk('连击',`当前可用 ${3-(p.katsuragi?.disabled.length??0)}/3 项`,
+    case 'chain-ambush': return desk('连击',`当前可用 ${3-(p.katsuragi?.disabled.length??0)}/3 项`,
       <Stamps items={KATSURAGI_OPTIONS.map(o=>({text:o.label,on:!p.katsuragi?.disabled.includes(o.id)}))}/>);
     default: return null;
   }
@@ -82,7 +87,7 @@ export function tableSkillDesk(s:GameState,buildingView:boolean,dispatch:(a:Acti
       case 'wuxie': {
         const w=s.wuxie;
         return w && <div className="trick-response">
-          <img src={import.meta.env.BASE_URL+cardScene(w.kind)} alt="" draggable={false}/>
+          <img src={cardScene(w.kind)} alt="" draggable={false}/>
           <p className="hint" aria-live="polite">{hint}</p>
         </div>;
       }
@@ -117,7 +122,7 @@ export function tableSkillDesk(s:GameState,buildingView:boolean,dispatch:(a:Acti
   if(s.wyq){const w=s.wyq;return desk('wangyq','除奸',w.mode==='zhijian'?`扣置 ${w.cards.length}/2 张 · ${name(w.target)}`:
     w.from===null?'选择一名至少有两张“奸”的角色':`从 ${name(w.from)} 移去两张“奸” → ${name(w.target)}`);}
   const selected=p.hand.find(c=>c.id===s.selectedCardId);
-  if(p.charId==='luxun'&&selected?.virtual)return desk('luxun','横眉',hint,
+  if(usesMechanic(p,'virtual-use-limit')&&selected?.virtual)return desk('luxun','横眉',hint,
     <span className="paper-signature">{CARD_DEFS[selected.kind].type} · 虚拟牌无距离限制</span>);
   if(buildingView&&!s.selectedCardId)return desk('xujiayin','黑手','从楼中选牌使用。',<Blueprint count={p.buildings?.length??0} goal={buildingThreshold(s)}/>);
   if(!s.selectedCardId&&guiluActive(s,me))return desk('wangjw','归路',`本回合还有 ${Math.max(0,(p.wjw?.lost??0)-(p.wjw?.converted??0))} 张牌必须当作【决斗】。选一张手牌。`);

@@ -7,6 +7,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { createCharacterUpdate } from './fixtures/character-package-update.mjs';
+import { checkPublishedPackages } from './official-packages.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.join(repo, 'dist');
@@ -47,14 +49,16 @@ const overrides = new Map();
 
 // Valid JPEG decoders ignore bytes after the end marker. The two fixtures therefore
 // have fresh hashes and can still be used by real browser image elements.
-function newJPEG(name, suffix) {
-  const plain = Buffer.concat([imageBytes, Buffer.from(suffix)]);
+function newObject(name, mime, plain) {
   const hash = sha256(plain);
   const iv = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', Buffer.from(manifest.key, 'base64'), iv);
   const packed = Buffer.concat([iv, cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
   overrides.set(blobPath(hash), packed);
-  return {path: name, mime: changed.mime, bytes: plain.length, hash};
+  return {path: name, mime, bytes: plain.length, hash};
+}
+function newJPEG(name, suffix) {
+  return newObject(name, changed.mime, Buffer.concat([imageBytes, Buffer.from(suffix)]));
 }
 
 const replacement = newJPEG(changed.path, 'changed');
@@ -66,6 +70,20 @@ const updatedBytes = Buffer.from(JSON.stringify(updated));
 const updatedPath = manifestPath(updatedBytes);
 overrides.set(updatedPath, updatedBytes);
 
+const indexURL = '/assets/packages/index.json';
+const oldIndex = await source(indexURL);
+const fixture = await createCharacterUpdate(repo, oldIndex, 'caiyp');
+const allPackages = checkPublishedPackages(oldIndex, manifest.files);
+const archivePrefix = '/assets/packages/';
+const newArchive = newObject(archivePrefix + fixture.pack.filename, 'application/zip', fixture.archive);
+const newIndex = newObject(indexURL, 'application/json', fixture.index);
+const oldArchive = archivePrefix + fixture.original.filename;
+const packageFiles = [...updated.files.filter(f => f.path !== oldArchive && f.path !== indexURL), newIndex, newArchive];
+assert.equal(checkPublishedPackages(fixture.index, packageFiles), allPackages);
+const packageBytes = Buffer.from(JSON.stringify({...manifest,files:packageFiles}));
+const packagePath = manifestPath(packageBytes);
+overrides.set(packagePath, packageBytes);
+let damagePackage = true;
 const requests = [];
 const mirrorLog = [];
 const privateHeadersSent = new Set();
@@ -96,11 +114,11 @@ const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
   if (!match) return res.writeHead(404).end();
   const [, version, file] = match;
   const manifestURL = '/_art/manifests/' + version + '.json';
-  if (manifestURL !== originalPath && manifestURL !== updatedPath) return res.writeHead(404).end();
+  if (manifestURL !== originalPath && !overrides.has(manifestURL)) return res.writeHead(404).end();
   try {
     if (file === 'manifest.json') {
       mirrorLog.push({name, event: 'probe'});
-      let bytes = manifestURL === originalPath ? manifestBytes : updatedBytes;
+      let bytes = manifestURL === originalPath ? manifestBytes : overrides.get(manifestURL);
       if (name === 'html') bytes = Buffer.from('<html>mirror landing page</html>');
       if (name === 'bad-digest') bytes = Buffer.concat([bytes, Buffer.from('\n')]);
       res.setHeader('Content-Type', name === 'html' ? 'text/html' : 'application/json');
@@ -123,7 +141,7 @@ const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
     if (resource === heldBlob) await lastObjectGate;
     if (name === 'fast' && resource === blobPath(replacement.hash)) return res.writeHead(404).end();
     let bytes = overrides.get(resource) ?? await readFile(path.join(dist, resource));
-    if (resource === blobPath(addition.hash) && (corrupt || name === 'fast')) {
+    if ((resource === blobPath(addition.hash) && (corrupt || name === 'fast')) || (resource === blobPath(newArchive.hash) && damagePackage)) {
       // Return a normal 200 of the expected length with a bad authentication tag.
       bytes = Buffer.from(bytes);
       bytes[bytes.length - 1] ^= 1;
@@ -325,6 +343,37 @@ try {
   await checkPlayback(next);
   report.upgrade = {newOrChanged: 2, retried: 1, removed: 1, oldMatchPreserved: true,
     oldReleaseOpenedBetweenRetries: true};
+  const changeStart = mirrorLog.length;
+  current = packagePath;
+  const changedPackTab = await context.newPage();
+  await changedPackTab.goto(gameURL, {waitUntil:'domcontentloaded'});
+  const retryPackage = changedPackTab.getByRole('button', {name:/重试|重新/});
+  await retryPackage.waitFor();
+  assert.equal(await changedPackTab.locator('.stage .seat').count(), 0);
+  assert.deepEqual([...new Set(blobRequestsSince(changeStart).map(r => r.resource))].sort(),
+    [newIndex.hash, newArchive.hash].map(blobPath).sort(), 'A character update requests only its index and one ZIP');
+  assert.equal(await digestAt(next, oldArchive), fixture.original.sha256, 'Running tabs retain their character after an interrupted update');
+  assert.equal(await digestAt(next,indexURL), sha256(oldIndex));
+  const resumeAt = mirrorLog.length;
+  damagePackage = false;
+  await retryPackage.click();
+  await gameReady(changedPackTab);
+  assert.deepEqual(blobRequestsSince(resumeAt).map(r => r.resource),[blobPath(newArchive.hash)],
+    'Retry reuses the verified catalog and the unchanged seventeen packages');
+  assert.equal(await digestAt(changedPackTab,newArchive.path),fixture.pack.sha256);
+  assert.equal(await digestAt(changedPackTab,indexURL),newIndex.hash);
+  assert.equal(await changedPackTab.evaluate(async url => (await fetch(url)).status,oldArchive),404);
+  const released = await changedPackTab.evaluate(async url => (await fetch(url)).json(),indexURL);
+  assert.equal(released.characters.find(c => c.id==='caiyp').packageRef.version,fixture.pack.version);
+  assert.equal(released.rulesDigest,JSON.parse(oldIndex).rulesDigest);
+  const warmPackageAt = mirrorLog.length;
+  await changedPackTab.reload({waitUntil:'domcontentloaded'});
+  await gameReady(changedPackTab);
+  assert.deepEqual(mirrorLog.slice(warmPackageAt),[], 'Reloading an installed character update needs no mirror');
+  report.characterUpdate = {character:'caiyp',previous:fixture.original.version,current:fixture.pack.version,
+    characters:released.characters.length,archives:allPackages,unchangedArchives:allPackages-1,
+    downloadedObjects:2, downloadedBytes:newIndex.bytes + newArchive.bytes + 56, resumeObjects:1,
+    warmObjects:0, oldTabPreserved:true, rulesDigestUnchanged:true};
   // A new HTML version can reach the site before its GitHub tag is available.
   const unavailableStart = mirrorLog.length;
   current = manifestPath(Buffer.from('unpublished release'));

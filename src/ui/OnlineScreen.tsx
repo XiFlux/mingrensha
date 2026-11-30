@@ -3,6 +3,8 @@ import type { Session } from '../../contracts/account';
 import type { RoomCommand, RoomMember, RoomMode, RoomView } from '../../contracts/room';
 import { roomPath } from '../net/roomLink';
 import { TableDialog, TeamPreparation } from '../salon/online/OnlineTable';
+import { pinRoomCatalog,restoreLocalCatalog } from '../salon/packages/catalog';
+import {loadLockedRoster,sameRoomCatalog} from '../salon/packages/roomCatalog';
 import { setMusicScene } from '../salon/audio/music';
 import { tableMember } from '../salon/online/types';
 import '../salon/styles/online.css';
@@ -46,6 +48,8 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     const [hallMode,setHallMode]=useState(initialMode);
     const [session, setSession] = useState<Session | null>(null), [auth, setAuth] = useState(false), [loaded, setLoaded] = useState(false);
     const [view, setView] = useState<RoomView | null>(null), [connected, setConnected] = useState(false);
+    const awaitingRoster=useRef<{latest:RoomView;loading:boolean}|null>(null);
+    const [rosterStatus,setRosterStatus]=useState<{error:string}|null>(null);
     const [busy, setBusy] = useState(false), [selected, setSelected] = useState(''), [target, setTarget] = useState<number | null>(null);
     const {notify}=useGameNotices();
     const setMessage=(text:string,error=false)=>notify(text,{key:'feedback',error});
@@ -86,7 +90,11 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         setBusy(false);
         clearPresentation();
     }
+    useEffect(()=>()=>{awaitingRoster.current=null;restoreLocalCatalog();},[]);
     function releaseSeat() {
+        awaitingRoster.current=null;
+        setRosterStatus(null);
+        restoreLocalCatalog();
         generation.current++;
         invalidateRequests();
         streamReady.current = false;
@@ -150,6 +158,40 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
             receipt.commandId === cmd.commandId && receipt.appliedVersion > cmd.expectedVersion && receipt.appliedVersion <= next.version;
         if (cmd?.kind === 'action' && matches) finishSalonCommand(next, receipt!.appliedVersion);
         if (previous?.code === next.code && next.version < previous.version) return;
+        if(next.engine==='salon-v4' && next.salonRulesDigest && !next.salonCharacters) {
+            if(previous?.salonCharacters && sameRoomCatalog(previous,next)) {
+                next={...next,salonCharacters:previous.salonCharacters,salonBaseRules:previous.salonBaseRules};
+            } else {
+                const old=awaitingRoster.current;
+                const wait=old && sameRoomCatalog(old.latest,next)?old:{latest:next,loading:false};
+                if(next.version>=wait.latest.version)wait.latest=next;
+                awaitingRoster.current=wait;
+                if(wait.loading)return;
+                wait.loading=true;setRosterStatus({error:''});
+                void loadLockedRoster(next).then(catalog=>{
+                    if(awaitingRoster.current!==wait)return;
+                    accept({...wait.latest,...catalog});
+                }).catch(error=>{
+                    if(awaitingRoster.current!==wait)return;
+                    wait.loading=false;setRosterStatus({error:error instanceof Error?error.message:'角色目录未能加载。'});
+                });
+                return;
+            }
+        }
+        if(awaitingRoster.current){
+            // A full frame can overtake the directory request after newer slim frames are buffered.
+            const held=awaitingRoster.current.latest;
+            awaitingRoster.current=null;setRosterStatus(null);
+            if(next.salonCharacters&&sameRoomCatalog(held,next)&&held.version>next.version)next={...held,salonCharacters:next.salonCharacters,salonBaseRules:next.salonBaseRules};
+        }
+        if(next.engine==='salon-v4' && next.salonCharacters){
+            try{pinRoomCatalog(JSON.stringify([next.code,next.catalogId,next.mode,next.salonRulesDigest]),next.salonCharacters,next.members,next.catalogId,next.salonRulesDigest,next.salonBaseRules);}
+            catch(error){
+                awaitingRoster.current={latest:next,loading:false};
+                setRosterStatus({error:'本桌需要更新角色规则接口。'+(error instanceof Error?error.message:'')});
+                return;
+            }
+        }
         if (!previous || !sameRoomVersion(previous,next)) next = reconcileSeatRange(next);
         if (previous?.code === next.code && cmd?.matchId === next.matchId && next.version > cmd.expectedVersion &&
             (cmd.kind === 'leave' || cmd.kind === 'escape') && (next.self < 0 || next.status === 'closed')) {
@@ -422,6 +464,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     const canDraftNext = !!view && connected && view.localSelection === true && view.salon?.phase === 'play' &&
         !!pendingPlayCardId && pending.current?.action?.type === 'PLAY' && compatiblePrediction(view);
     const retry=retryCommand&&!busy&&<button className="btn btn-secondary online-retry" onClick={()=>void run(()=>send(retryCommand))}>重试原操作</button>;
+    if (rosterStatus) return <div className="screen-loading" role={rosterStatus.error?'alert':'status'}>{rosterStatus.error||'正在读取本桌的名人目录…'}{rosterStatus.error&&<button type="button" className="btn" onClick={()=>{if(awaitingRoster.current)accept(awaitingRoster.current.latest);}}>重试</button>}<button type="button" className="btn" onClick={onBack}>返回</button></div>;
     const authDialog=auth && <AccountDialog session={session} onSession={s => {
         if(!s||s.user.id!==session?.user.id) {
             releaseSeat(); setTargets([]);
@@ -447,7 +490,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         return <Suspense fallback={<div className="screen-loading">布置牌桌…</div>}>
             <SalonTable key={view.code+'-'+view.matchId+'-'+view.self} config={{mode:view.salon.mode,seed:0,chars:view.members.map(p=>p.charId)}}
                 reduced={displayReduced} setReducedPref={propsReduced} onMenu={leaveSalon} onRestart={()=>issue('rematch')}
-                online={{
+                online={{ decisionScope:view.code+'/'+view.matchId+'/'+view.self,
                     state:salonState, connected, canAct:connected && !busy && !pending.current && view.salonActor===view.self,
                     pendingPlayCardId, pendingLabel, predictedRange:equipment?.attackRange, confirmedRange:view.predictionFacts?.attackRange, canDraftNext,
                     clock:salonClock, host:view.host, rematch:!!teamMode, onEscape:()=>setConfirm('escape'),

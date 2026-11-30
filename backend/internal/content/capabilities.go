@@ -29,6 +29,9 @@ type PresentationForm struct {
 	Portrait  string `json:"portrait"`
 }
 type Effect struct {
+	Anchor     string `json:"anchor,omitempty"`
+	ToAnchor   string `json:"toAnchor,omitempty"`
+	Fallback   string `json:"fallback,omitempty"`
 	Preset     string `json:"preset"`
 	Asset      string `json:"asset,omitempty"`
 	DurationMS int    `json:"durationMs,omitempty"`

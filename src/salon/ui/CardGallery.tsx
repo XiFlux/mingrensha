@@ -2,7 +2,8 @@ import { GalleryHeader, GallerySearch } from './GalleryControls';
 import { WindowRain } from './WindowRain';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildDeck, CARD_DEFS, isRed, SUIT_SYMBOL } from '../game/cards';
-import { CARD_RULES } from '../game/cardRules';
+import { cardRule } from '../game/cardRules';
+import { installedBaseRules, usePackageRevision } from '../packages/catalog';
 import { CHARACTERS } from '../game/characters';
 import { skillsOf } from '../game/skills';
 import type { Card, CardKind, Suit } from '../game/types';
@@ -11,20 +12,6 @@ import { SkillVoiceButton } from './SkillVoiceButton';
 
 type Filter = '全部' | '基本牌' | '锦囊牌' | '装备牌' | '术语';
 const FILTERS: Filter[] = ['全部', '基本牌', '锦囊牌', '装备牌', '术语'];
-
-/** 图鉴中的排列顺序：基本、锦囊、装备（武器按射程，再防具、座驾） */
-const ORDER: CardKind[] = ['sha', 'shan', 'tao', 'jiu', 'wuzhong', 'juedou', 'nanman', 'wanjian', 'chai', 'shun', 'ansha', 'wuxie', 'tommy', 'browning', 'mauser', 'sniper', 'vest', 'shinjibag', 'mirror', 'car', 'moto'];
-
-const SUBTYPE: Partial<Record<CardKind, string>> = {
-  wuzhong: '对自己',
-  juedou: '单体 · 无距离',
-  nanman: '群体 · 需出杀',
-  wanjian: '群体 · 需出闪',
-  chai: '单体 · 无距离',
-  shun: '单体 · 距离 1',
-  ansha: '单体 · 距离 1 · 不可闪避',
-  wuxie: '反制 · 抵消一张锦囊',
-};
 
 const GLOSSARY: { term: string; text: string }[] = [
   { term: '距离', text: '从你沿座次向左、向右分别数到对方经过的存活角色数，取较小者。−1 座驾令你计算的距离 −1，对方的 +1 座驾令距离 +1，最少为 1。六人演示局不计距离，技能另有说明的除外。' },
@@ -39,12 +26,13 @@ const GLOSSARY: { term: string; text: string }[] = [
 
 const SUITS: Suit[] = ['spade', 'heart', 'club', 'diamond'];
 
-function deckStats() {
-  const jz = buildDeck('junzheng');
-  const basic = buildDeck('basic');
+function deckStats(order:CardKind[]) {
+  const decks=installedBaseRules()?.decks;
+  const jz=decks?.junzheng ?? buildDeck('junzheng');
+  const basic=decks?.basic ?? buildDeck('basic');
   const count = (deck: Card[], k: CardKind) => deck.filter((c) => c.kind === k).length;
   return Object.fromEntries(
-    ORDER.map((k) => {
+    order.map((k) => {
       const cards = jz.filter((c) => c.kind === k);
       const suits = Object.fromEntries(SUITS.map((s) => [s, cards.filter((c) => c.suit === s).length])) as Record<Suit, number>;
       // 军争牌堆没有这张牌时仍要能展示牌面：退到演示牌堆，再退到一张示意牌
@@ -57,18 +45,21 @@ function deckStats() {
 /** 提到这张牌的角色技能：按“【牌名】”检索技能原文 */
 function relatedSkills(kind: CardKind) {
   const name = CARD_DEFS[kind].name;
-  return CHARACTERS.flatMap((ch) => skillsOf(ch.id).filter((s) => s.text.includes(`【${name}】`)).map((s) => ({ who: ch.name, ...s })));
+  return CHARACTERS.flatMap((ch) => skillsOf(ch.id).filter((s) => s.text.includes(`【${name}】`)).map((s) => ({ who: ch.name, characterId:ch.id, ...s })));
 }
 
 export function CardGallery({ onBack, initialKind = 'sha', inMatch = false }: { onBack: () => void; initialKind?: CardKind; inMatch?: boolean }) {
-  const stats = useMemo(deckStats, []);
+  usePackageRevision();
+  const base = installedBaseRules();
+  const order = useMemo(()=>(Object.keys(CARD_DEFS) as CardKind[]).sort((a,b)=>FILTERS.indexOf(CARD_DEFS[a].type)-FILTERS.indexOf(CARD_DEFS[b].type)),[base]);
+  const stats = useMemo(()=>deckStats(order),[order]);
   const [filter, setFilter] = useState<Filter>('全部');
   const [query, setQuery] = useState('');
   const [preferred, setSelected] = useState<CardKind>(initialKind);
   const readingRef = useRef<HTMLDivElement>(null);
   const q = query.trim();
-  const listed = ORDER.filter((k) => (filter === '全部' || CARD_DEFS[k].type === filter) && (!q || CARD_DEFS[k].name.includes(q) || CARD_RULES[k].effect.includes(q)));
-  const selected = listed.includes(preferred) ? preferred : listed[0] ?? preferred;
+  const listed = order.filter((k) => (filter === '全部' || CARD_DEFS[k].type === filter) && (!q || CARD_DEFS[k].name.includes(q) || cardRule(k).effect.includes(q)));
+  const selected = listed.includes(preferred) ? preferred : listed[0] ?? order[0];
   const glossary = GLOSSARY.filter((g) => !q || g.term.includes(q) || g.text.includes(q));
 
   useEffect(() => {
@@ -80,13 +71,14 @@ export function CardGallery({ onBack, initialKind = 'sha', inMatch = false }: { 
     return () => window.removeEventListener('keydown', f);
   }, [onBack]);
 
+  if(!selected)return <main className="codex-screen card-gallery"><GalleryHeader title="卡牌图鉴" onBack={onBack}/><p>基础玩法尚未提供卡牌。</p></main>;
   const def = CARD_DEFS[selected];
-  const rule = CARD_RULES[selected];
+  const rule = cardRule(selected);
   const st = stats[selected];
   const related = relatedSkills(selected);
   const red = SUITS.filter((s) => isRed(s)).reduce((a, s) => a + st.suits[s], 0);
-  const sub = def.equip ? (def.equip.slot === 'weapon' ? `武器 · 射程 ${def.equip.range}` : def.equip.slot === 'armor' ? '防具' : def.equip.slot === 'plus' ? '+1 座驾 · 防御' : '−1 座驾 · 进攻') : SUBTYPE[selected] ?? '';
-  const total = ORDER.reduce((a, k) => a + stats[k].junzheng, 0);
+  const sub = def.equip ? (def.equip.slot === 'weapon' ? `武器 · 射程 ${def.equip.range}` : def.equip.slot === 'armor' ? '防具' : def.equip.slot === 'plus' ? '+1 座驾 · 防御' : '−1 座驾 · 进攻') : rule.target==='——'?'':rule.target;
+  const total = order.reduce((a, k) => a + stats[k].junzheng, 0);
 
   return (
     <main className="codex-screen card-gallery">
@@ -197,7 +189,7 @@ export function CardGallery({ onBack, initialKind = 'sha', inMatch = false }: { 
                     <div key={`${s.who}-${s.id}`} className="codex-skill">
                       <h4>
                         {s.name}
-                        {!inMatch && <SkillVoiceButton skill={s.id} />}
+                        {!inMatch && <SkillVoiceButton characterId={s.characterId} skill={s.id} />}
                         <small>
                           {s.who} · {s.tag}
                         </small>
@@ -211,7 +203,7 @@ export function CardGallery({ onBack, initialKind = 'sha', inMatch = false }: { 
             <footer className="codex-dossier-foot">
               <span>军争牌堆 {total} 张</span>
               <span>
-                {(ORDER.indexOf(selected) + 1).toString().padStart(2, '0')} / {ORDER.length.toString().padStart(2, '0')}
+                {(order.indexOf(selected) + 1).toString().padStart(2, '0')} / {order.length.toString().padStart(2, '0')}
               </span>
             </footer>
           </div>

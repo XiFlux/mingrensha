@@ -1,0 +1,19 @@
+{
+  "id": "huang",
+  "name": "黄金荣",
+  "faction": "青帮",
+  "female": false,
+  "initialHp": 6,
+  "maxHp": 6,
+  "portrait": "assets/portraits/stories/huang.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#4a1e22",
+    "#6b5532"
+  ],
+  "brief": "租界巡捕出身，也是上海戏院老板。",
+  "biography": "上海法租界巡捕房华人督察长、青帮头目。借警务与帮会势力经营鸦片、赌博和戏院，与杜月笙、张啸林并称上海三大亨。",
+  "hp": 6,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

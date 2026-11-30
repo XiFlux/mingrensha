@@ -28,14 +28,20 @@ const stage = join(out, `baota-stage-${Date.now()}`, label); mkdirSync(stage, { 
 const releaseID = `v${version}-${commit.slice(0, 12)}`;
 const release = join(stage, 'releases', releaseID); mkdirSync(join(release, 'bin'), { recursive: true });
 const go = process.env.GO_BIN || 'go';
-run(go, ['build', '-mod=readonly', '-trimpath', '-ldflags=-s -w', '-o', join(release, 'bin/mingrensha'), './cmd/server'], { cwd: join(root, 'backend'), env: { ...process.env, GOTOOLCHAIN: 'local', CGO_ENABLED: '0', GOOS: 'linux', GOARCH: 'amd64' } });
+run(go, ['build', '-buildvcs=false', '-mod=readonly', '-trimpath', '-ldflags=-s -w', '-o', join(release, 'bin/mingrensha'), './cmd/server'], { cwd: join(root, 'backend'), env: { ...process.env, GOTOOLCHAIN: 'local', CGO_ENABLED: '0', GOOS: 'linux', GOARCH: 'amd64' } });
 const bytes = readFileSync(join(release, 'bin/mingrensha'));
 if (bytes.subarray(0, 4).toString('hex') !== '7f454c46' || bytes.readUInt16LE(18) !== 62) throw new Error('Invalid amd64 ELF');
 function files(dir) { return readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]); }
 function copy(from, to) { mkdirSync(dirname(to), { recursive: true }); copyFileSync(from, to); }
 for (const file of files(join(root, 'dist'))) copy(file, join(release, 'web', relative(join(root, 'dist'), file)));
 run(process.execPath, ['scripts/stage-character-packages.mjs', join(release, 'character-packages')]);
-copy(join(root, 'docs/v0.1.5.8角色包使用说明.md'), join(stage, 'CHARACTER_PACKAGES.md'));
+copy(join(root,'docs/角色包框架与资源更新.md'), join(stage,'角色包框架与资源更新.md'));
+for (const name of ['角色包规则接口-v2.md','正式角色包管理与恢复.md']) copy(join(root,'docs',name),join(stage,name));
+copy(join(root,'docs/schemas/character-package-v2.schema.json'),join(stage,'schemas/character-package-v2.schema.json'));
+copy(join(root,'content/base/standard.json'),join(release,'rules/standard.json'));
+copy(join(root,'examples/firstguest-1.0.0.mrs-character.zip'),join(stage,'examples/firstguest-1.0.0.mrs-character.zip'));
+run(go,['build','-buildvcs=false','-mod=readonly','-trimpath','-ldflags=-s -w','-o',join(release,'bin/packctl'),'./cmd/packctl'],
+  {cwd:join(root,'backend'),env:{...process.env,GOTOOLCHAIN:'local',CGO_ENABLED:'0',GOOS:'linux',GOARCH:'amd64'}});
 copy(join(root, 'docs/v0.1.5.9本地Go引擎迁移说明.md'), join(stage, 'LOCAL_ENGINE.md'));
 const releaseNotes=join(root,`docs/v${version}更新说明.md`);
 if(existsSync(releaseNotes))copy(releaseNotes,join(stage,'RELEASE_NOTES.md'));
@@ -43,7 +49,7 @@ for (const file of ['start.sh', 'stop.sh', '.env.example', 'scripts/lib/lifecycl
 copy(join(root, 'deploy/baota/DEPLOY.md'), join(stage, 'DEPLOY.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'ONLINE.md'));
 copy(join(root, 'deploy/baota/ONLINE.md'), join(stage, 'deploy/baota/ONLINE.md'));
-const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: 8, localEngine:'local-go-wasm-v1',localAssets:JSON.parse(readFileSync(join(root,'output/local-engine/assets.json'),'utf8')), multiplayer: 'salon-v4', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2','identity5-packages-v3','salon-v4'], linuxRuntimeVerified: false };
+const metadata = { version, commit, dirty, builtAt: new Date().toISOString(), go: run(go, ['version']), platform: 'linux/amd64', deployment: 'baota-native-nginx', schema: readdirSync(join(root,'backend/migrations')).filter(name => /^\d+_.*\.sql$/.test(name)).length, localEngine:'local-go-wasm-v1',localAssets:JSON.parse(readFileSync(join(root,'output/local-engine/assets.json'),'utf8')), multiplayer: 'salon-v4', compatibleEngines: ['identity5-basic-v1','identity5-skills-v2','identity5-packages-v3','salon-v4'], linuxRuntimeVerified: false };
 writeFileSync(join(release, 'release.json'), JSON.stringify(metadata, null, 2) + '\n');
 mkdirSync(join(stage, 'run'), { recursive: true }); writeFileSync(join(stage, 'run/candidate'), releaseID + '\n');
 const sha = file => createHash('sha256').update(readFileSync(file)).digest('hex');

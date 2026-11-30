@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"mime"
 	"net/http"
@@ -21,6 +22,7 @@ import (
 	"mingrensha/backend/internal/config"
 	"mingrensha/backend/internal/online"
 	"mingrensha/backend/internal/store"
+	"mingrensha/backend/migrations"
 )
 
 const cookieName = "mrs_session"
@@ -69,7 +71,11 @@ func (a *API) Handler() http.Handler {
 			problem(w, 503, "NOT_READY", "服务正在停止")
 			return
 		}
-		if err := a.Store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id) AND (SELECT count(*)=8 FROM schema_migrations WHERE name IN ('001_foundation.sql','002_content_management.sql','003_asset_files.sql','004_single_administrator.sql','005_player_social.sql','006_online_rooms.sql','007_room_lobby.sql','008_character_packages.sql'))").Scan(&initialized); err != nil || !initialized {
+		expected, _ := fs.Glob(migrations.Files, "*.sql")
+		const readySQL = `SELECT EXISTS(SELECT 1 FROM catalog_current c JOIN catalog_releases r ON r.id=c.release_id)
+            AND NOT EXISTS(SELECT 1 FROM unnest($1::text[]) required(name)
+                WHERE NOT EXISTS(SELECT 1 FROM schema_migrations m WHERE m.name=required.name))`
+		if err := a.Store.Pool.QueryRow(ctx, readySQL, expected).Scan(&initialized); err != nil || !initialized {
 			problem(w, 503, "NOT_READY", "数据库或初始卡牌目录尚未就绪")
 			return
 		}

@@ -1,3 +1,4 @@
+import { checkPublishedPackages } from './official-packages.mjs';
 import { spawnSync } from 'node:child_process';
 import { createDecipheriv, createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -20,9 +21,9 @@ const identity = {
   GIT_COMMITTER_NAME: 'Mingrensha Art', GIT_COMMITTER_EMAIL: 'art@mingrensha.invalid',
   GIT_AUTHOR_DATE: '2000-01-01T00:00:00Z', GIT_COMMITTER_DATE: '2000-01-01T00:00:00Z',
 };
-function git(cwd, args, input) {
+function git(cwd, args, input, authentication = {}) {
   const result = spawnSync('git', args, {
-    cwd, input, encoding: 'utf8', windowsHide: true, env: { ...process.env, ...identity },
+    cwd, input, encoding: 'utf8', windowsHide: true, env: { ...process.env, ...identity, ...authentication },
   });
   // A configured push URL may contain credentials. Never echo command lines or remote output.
   if (result.error || result.status !== 0) {
@@ -43,6 +44,8 @@ function stageMedia(dist, stage) {
 
   mkdirSync(join(stage, 'blobs'));
   writeFileSync(join(stage, 'manifest.json'), manifestBytes);
+  const indexHash = manifest.files.find(file => file.path === '/assets/packages/index.json')?.hash;
+  let indexBytes;
   const objects = new Map();
   for (const { hash, bytes } of manifest.files) {
     if (!/^[a-f0-9]{64}$/.test(hash) || !Number.isSafeInteger(bytes) || bytes < 0) throw new Error('Invalid art entry');
@@ -57,10 +60,13 @@ function stageMedia(dist, stage) {
     decipher.setAuthTag(encrypted.subarray(-16));
     const plain = Buffer.concat([decipher.update(encrypted.subarray(12, -16)), decipher.final()]);
     if (sha256(plain) !== hash) throw new Error('Art file SHA-256 mismatch for ' + name);
+    if (hash === indexHash) indexBytes = plain;
     writeFileSync(join(stage, 'blobs', name), encrypted);
     objects.set(hash, bytes);
   }
-  return { version, names: [...objects.keys()].sort().map(hash => hash + '.bin') };
+  if (!indexBytes) throw new Error('Production build is missing the official package index');
+  const packages = checkPublishedPackages(indexBytes, manifest.files);
+  return { version, packages, names: [...objects.keys()].sort().map(hash => hash + '.bin') };
 }
 
 function createSnapshot(stage, version, names) {
@@ -77,12 +83,21 @@ function publish(stage, ref, commit) {
   if (!/^[a-zA-Z0-9_][a-zA-Z0-9._-]*$/.test(values.remote)) throw new Error('Expected a configured Git remote name');
   const url = git(project, ['remote', 'get-url', '--push', '--all', values.remote]);
   if (!url || /[\r\n]/.test(url)) throw new Error('Expected exactly one destination for the art tag');
-  const remoteRef = () => git(stage, ['ls-remote', '--refs', '--', url, ref]).split(/\s/)[0];
+  const authentication = {};
+  if (process.env.MRS_GITHUB_TOKEN) {
+    if (new URL(url).origin !== 'https://github.com') throw new Error('GitHub token requires an HTTPS GitHub remote');
+    const basic = Buffer.from('x-access-token:' + process.env.MRS_GITHUB_TOKEN).toString('base64');
+    const n = Number(process.env.GIT_CONFIG_COUNT || 0);
+    authentication.GIT_CONFIG_COUNT = String(n + 1);
+    authentication['GIT_CONFIG_KEY_' + n] = 'http.https://github.com/.extraheader';
+    authentication['GIT_CONFIG_VALUE_' + n] = 'AUTHORIZATION: basic ' + basic;
+  }
+  const remoteRef = () => git(stage, ['ls-remote', '--refs', '--', url, ref], undefined, authentication).split(/\s/)[0];
   const existing = remoteRef();
   if (existing === commit) return;
   if (existing) throw new Error('The remote tag already points to a different snapshot: ' + ref);
   try {
-    git(stage, ['push', '--no-follow-tags', '--', url, commit + ':' + ref]);
+    git(stage, ['push', '--no-follow-tags', '--', url, commit + ':' + ref], undefined, authentication);
   } catch (error) {
     // A lost acknowledgement or a concurrent publisher may have created the same tag.
     if (remoteRef() === commit) return;
@@ -94,11 +109,11 @@ function publish(stage, ref, commit) {
 const parent = resolve(tmpdir());
 const stage = mkdtempSync(join(parent, 'mingrensha-art-publish-'));
 try {
-  const { version, names } = stageMedia(resolve(values.dist), stage);
+  const { version, names, packages } = stageMedia(resolve(values.dist), stage);
   const commit = createSnapshot(stage, version, names);
   const tag = 'art-' + version;
   if (values.publish) publish(stage, 'refs/tags/' + tag, commit);
-  console.log(JSON.stringify({ tag, commit, objects: names.length, remoteVerified: values.publish }));
+  console.log(JSON.stringify({ tag, commit, objects: names.length, packages, remoteVerified: values.publish }));
 } finally {
   if (dirname(stage) !== parent || !basename(stage).startsWith('mingrensha-art-publish-')) throw new Error('Invalid temporary directory');
   rmSync(stage, { recursive: true, force: true, maxRetries: 3 });

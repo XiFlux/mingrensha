@@ -17,6 +17,9 @@ export type SalonDraft = { base: RoomView; cardId: string; targets: number[]; di
 export function compatiblePrediction(view: RoomView) {
   const cap = view.prediction;
   if (view.engine !== 'salon-v4' || !cap || cap.schema !== 1 || cap.catalogId !== view.catalogId) return false;
+  if (view.salonRulesDigest || cap.rulesDigest || view.salon?.packRulesDigest) {
+    if (!cap.rulesDigest || cap.rulesDigest !== view.salonRulesDigest || cap.rulesDigest !== view.salon?.packRulesDigest) return false;
+  }
   // During a rolling update the tab can still be using an older Wasm bundle.
   if (localRevision === undefined) {
     try { localRevision = revision() || ''; } catch { localRevision = ''; }

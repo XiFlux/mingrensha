@@ -143,43 +143,52 @@ func (s *Store) ImportCharacterPackage(ctx context.Context, actor string, revisi
 	}
 	var old CharacterPackageVersion
 	err = tx.QueryRow(ctx, "SELECT "+packageColumns+" FROM character_package_versions WHERE package_id=$1 AND version=$2", p.Manifest.PackageID, p.Manifest.Version).Scan(&old.PackageID, &old.Version, &old.CharacterID, &old.Digest, &old.Bytes, &old.CreatedAt)
-	if err == nil {
+	existing := err == nil
+	if existing {
 		if old.Digest != p.Digest || old.CharacterID != p.Character.ID {
 			return result, ErrConflict
 		}
 		if err = s.saveOriginalPackage(p.Digest, raw); err != nil {
 			return result, err
 		}
-		result = CharacterPackageImport{Draft: d, Package: old, Duplicate: true}
-		return result, tx.Commit(ctx)
+		if p.Manifest.FormatVersion != 2 || draftHasPackage(d.Document, p.Digest) {
+			result = CharacterPackageImport{Draft: d, Package: old, Duplicate: true}
+			return result, tx.Commit(ctx)
+		}
 	}
-	if !errors.Is(err, pgx.ErrNoRows) {
+	if !existing && !errors.Is(err, pgx.ErrNoRows) {
 		return result, err
 	}
 	if revision != d.Revision {
 		return result, ErrConflict
 	}
-	found := false
-	for i, c := range d.Document.Characters {
-		if c.ID == p.Character.ID {
-			if replaceID == "" {
-				return result, fmt.Errorf("%w: 角色ID已存在，请确认替换", ErrConflict)
+	if p.Manifest.FormatVersion == 2 {
+		if err := applyV2Package(&d.Document, p, replaceID, true); err != nil {
+			return result, err
+		}
+	} else {
+		found := false
+		for i, c := range d.Document.Characters {
+			if c.ID == p.Character.ID {
+				if replaceID == "" {
+					return result, fmt.Errorf("%w: 角色ID已存在，请确认替换", ErrConflict)
+				}
+				d.Document.Characters[i] = p.Character
+				found = true
+				break
 			}
-			d.Document.Characters[i] = p.Character
-			found = true
-			break
 		}
-	}
-	if !found {
-		if replaceID != "" {
-			return result, ErrNotFound
+		if !found {
+			if replaceID != "" {
+				return result, ErrNotFound
+			}
+			// Import is reviewable content, not permission to enter every live roster.
+			// Keep author mode defaults, but require an explicit global enable for new IDs.
+			imported := p.Character
+			disabled := false
+			imported.Enabled = &disabled
+			d.Document.Characters = append(d.Document.Characters, imported)
 		}
-		// Import is reviewable content, not permission to enter every live roster.
-		// Keep author mode defaults, but require an explicit global enable for new IDs.
-		imported := p.Character
-		disabled := false
-		imported.Enabled = &disabled
-		d.Document.Characters = append(d.Document.Characters, imported)
 	}
 	if err = content.Validate(d.Document, false); err != nil {
 		return result, fmt.Errorf("%w: %s", ErrInvalid, err)
@@ -201,7 +210,9 @@ func (s *Store) ImportCharacterPackage(ctx context.Context, actor string, revisi
 		return result, err
 	}
 	meta := CharacterPackageVersion{PackageID: p.Manifest.PackageID, Version: p.Manifest.Version, CharacterID: p.Character.ID, Digest: p.Digest, Bytes: len(raw)}
-	if err = tx.QueryRow(ctx, "INSERT INTO character_package_versions(package_id,version,character_id,digest,bytes,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING created_at", meta.PackageID, meta.Version, meta.CharacterID, meta.Digest, meta.Bytes, actor).Scan(&meta.CreatedAt); err != nil {
+	if existing {
+		meta = old
+	} else if err = tx.QueryRow(ctx, "INSERT INTO character_package_versions(package_id,version,character_id,digest,bytes,created_by) VALUES($1,$2,$3,$4,$5,$6) RETURNING created_at", meta.PackageID, meta.Version, meta.CharacterID, meta.Digest, meta.Bytes, actor).Scan(&meta.CreatedAt); err != nil {
 		return result, err
 	}
 	d, err = saveDraft(ctx, tx, actor, d)
@@ -263,6 +274,14 @@ func (s *Store) OriginalCharacterPackage(ctx context.Context, characterID, versi
 }
 func (s *Store) characterAssetReader(ctx context.Context) characterpkg.AssetReader {
 	return func(p string) ([]byte, string, error) {
+		if tail, ok := strings.CutPrefix(p, "/api/v1/package-assets/"); ok {
+			parts := strings.Split(tail, "/")
+			if len(parts) != 2 {
+				return nil, "", ErrInvalid
+			}
+			m, e := s.packageMedia(parts[0], parts[1])
+			return m.Bytes, m.MIME, e
+		}
 		if strings.HasPrefix(p, "/api/v1/assets/") {
 			id := strings.TrimPrefix(p, "/api/v1/assets/")
 			if !content.AssetID.MatchString(id) {
@@ -289,14 +308,44 @@ func (s *Store) characterAssetReader(ctx context.Context) characterpkg.AssetRead
 			return nil, "", fmt.Errorf("素材过大或不可读取")
 		}
 		mime := "image/jpeg"
-		if path.Ext(p) == ".png" {
+		switch path.Ext(p) {
+		case ".png":
 			mime = "image/png"
+		case ".webp":
+			mime = "image/webp"
+		case ".ogg":
+			mime = "audio/ogg"
 		}
 		return b, mime, nil
 	}
 }
 func (s *Store) BuildCharacterPackage(ctx context.Context, c content.Character, revision int64) ([]byte, error) {
 	m := characterpkg.Manifest{PackageID: "export." + c.ID, Version: fmt.Sprintf("1.0.0-draft.%d", revision), Origin: c.PackageRef}
+	if c.FormatVersion == 2 {
+		read := s.characterAssetReader(ctx)
+		return characterpkg.BuildV2(c, m, func(p string) ([]byte, string, error) {
+			b, mime, err := read(p)
+			if err == nil {
+				return b, mime, nil
+			}
+			hash, ok := characterpkg.OfficialMediaHash(p)
+			if !ok {
+				return nil, "", err
+			}
+			refs := []*content.PackageRef{c.PackageRef}
+			for _, skin := range c.Skins {
+				refs = append(refs, skin.PackageRef)
+			}
+			for _, r := range refs {
+				if r != nil {
+					if a, e := s.packageMedia(r.Checksum, hash); e == nil {
+						return a.Bytes, a.MIME, nil
+					}
+				}
+			}
+			return nil, "", err
+		})
+	}
 	seen := map[string]bool{}
 	add := func(skills []content.Skill) {
 		for _, sk := range skills {
@@ -319,26 +368,36 @@ func (s *Store) BuildCharacterPackage(ctx context.Context, c content.Character, 
 	}
 	return characterpkg.Build(c, m, s.characterAssetReader(ctx))
 }
-func (s *Store) ExportDraftCharacterPackage(ctx context.Context, actor, id string) ([]byte, error) {
+func (s *Store) ExportDraftCharacterPackage(ctx context.Context, actor, id string, salon ...bool) ([]byte, error) {
 	d, err := s.CatalogDraft(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
-	for _, c := range d.Document.Characters {
+	chars := d.Document.Characters
+	if len(salon) > 0 && salon[0] {
+		chars = d.Document.SalonCharacters
+	}
+	for _, c := range chars {
 		if c.ID == id {
 			return s.BuildCharacterPackage(ctx, c, d.Revision)
 		}
 	}
 	return nil, ErrNotFound
 }
-func (s *Store) ExportAllCharacterPackages(ctx context.Context, actor string) ([]byte, error) {
+func (s *Store) ExportAllCharacterPackages(ctx context.Context, actor string, salon ...bool) ([]byte, error) {
 	d, err := s.CatalogDraft(ctx, actor)
 	if err != nil {
 		return nil, err
 	}
 	files := map[string][]byte{}
 	total := 0
-	for _, c := range d.Document.Characters {
+	chars := d.Document.Characters
+	format := 1
+	if len(salon) > 0 && salon[0] {
+		chars = d.Document.SalonCharacters
+		format = 2
+	}
+	for _, c := range chars {
 		if err = ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -352,7 +411,7 @@ func (s *Store) ExportAllCharacterPackages(ctx context.Context, actor string) ([
 		}
 		files[c.ID+".mrs-character.zip"] = b
 	}
-	manifest, _ := json.MarshalIndent(map[string]any{"formatVersion": 1, "type": "character-package-collection", "count": len(files), "source": "draft", "revision": d.Revision}, "", "  ")
+	manifest, _ := json.MarshalIndent(map[string]any{"formatVersion": format, "type": "character-package-collection", "count": len(files), "source": "draft", "revision": d.Revision}, "", "  ")
 	files["collection.json"] = manifest
 	return characterpkg.Zip(files, false)
 }

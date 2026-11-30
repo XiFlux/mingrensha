@@ -6,8 +6,20 @@ content/characters/**/checksums.sha256 text eol=lf
 src/content/generated-characters.json text eol=lf
 backend/seed/*.json text eol=lf
 backend/testdata/*.json text eol=lf
+content/base/** text eol=lf
 *.go text eol=lf
 src/local-engine/*.json text eol=lf
 src/local-engine/presets.ts text eol=lf
 *.gz binary
 *.cmd text eol=crlf
+content/official/**/*.json text eol=lf
+content/official/**/checksums.sha256 text eol=lf
+content/skins/**/*.json text eol=lf
+content/skins/**/checksums.sha256 text eol=lf
+content/official/**/assets/** binary
+content/skins/**/assets/** binary
+public/assets/packages/index.json text eol=lf
+public/assets/packages/*.zip binary
+public/assets/packages/media/** binary
+backend/internal/basepack/*.json text eol=lf
+public/assets/rules/*.json text eol=lf

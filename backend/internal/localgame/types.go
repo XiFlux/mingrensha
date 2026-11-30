@@ -4,6 +4,7 @@ package localgame
 import (
 	"encoding/json"
 	"mingrensha/backend/internal/content"
+	"mingrensha/backend/internal/localgame/current"
 )
 
 const HUMAN = 0
@@ -473,8 +474,9 @@ type Usability struct {
 	Reason string `json:"reason,omitempty"`
 }
 type Engine struct {
-	Catalog  []content.Character
-	Resolved map[string]*content.Character
+	salonCatalog *current.Catalog
+	Catalog      []content.Character
+	Resolved     map[string]*content.Character
 }
 
 func NewEngine(chars []content.Character) *Engine {

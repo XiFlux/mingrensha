@@ -4,6 +4,10 @@ package current
 func guiluActive(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
+	p := field(field(vs, "players"), pid)
+	if !missing(field(p, "packSheet")) && !ownsMechanic(p, "collector-mode") {
+		return false
+	}
 	var w V = field(field(field(vs, "players"), pid), "wjw")
 	return and(and(and(and(!truth(!truth(w)), func() V { return binary("===", field(vs, "turn"), pid) }), func() V { return binary("===", field(vs, "phase"), "play") }), func() V { return binary("!==", field(w, "mission"), "fail") }), func() V { return binary("<", field(w, "converted"), field(w, "lost")) })
 }
@@ -31,18 +35,22 @@ func playConverted(args ...V) V {
 		return object(spread{vp}, pair{"wjw", object(spread{field(vp, "wjw")}, pair{"converted", binary("+", field(field(vp, "wjw"), "converted"), float64(1))})})
 	}))
 	vnext = skillActivationCue(vnext, pid, "guilu")
-	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 的【归路】：将", cardLabel(real), "当作", cardLabel(virt), "对 ", nameOf(vs, target), " 使用。"))
+	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 的【归路】：将", cardLabel(real, vs), "当作", cardLabel(virt, vs), "对 ", nameOf(vs, target), " 使用。"))
 	vnext = object(spread{vnext}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"selectedTargets", array()})
 	var pd V = choose(binary("===", vkind, "ansha"), func() V { return object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", target}) }, func() V {
 		return object(pair{"type", "duel"}, pair{"source", pid}, pair{"target", target}, pair{"cur", target})
 	})
-	return playCard(vnext, pid, field(real, "id"), pd, concat("归路·", field(field(vCARD_DEFS, vkind), "name"), " → ", nameOf(vs, target), ""), virt)
+	return playCard(vnext, pid, field(real, "id"), pd, concat("归路·", field(field(cardDefinitions(vs), vkind), "name"), " → ", nameOf(vs, target), ""), virt)
 }
 
 /** 朝措：自己回合内伤害一达到 x 就立刻计入；第 2 次达成立刻成功（没造成伤害不算达成，x 为 0 时有伤害即达成） */
 func chaocuoHit(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
+	p := field(field(vs, "players"), pid)
+	if !missing(field(p, "packSheet")) && !ownsMechanic(p, "conversion-mission") {
+		return vs
+	}
 	var w V = field(field(field(vs, "players"), pid), "wjw")
 	if truth(or(or(or(or(binary("!==", field(w, "mission"), "pending"), func() V { return binary("!==", field(vs, "turn"), pid) }), func() V { return field(w, "hitThisTurn") }), func() V { return binary("<=", field(w, "dealt"), float64(0)) }), func() V { return binary("<", field(w, "dealt"), field(w, "lost")) })) {
 		return vs
@@ -63,6 +71,10 @@ func chaocuoHit(args ...V) V {
 func chaocuoTurn(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
+	p := field(field(vs, "players"), pid)
+	if !missing(field(p, "packSheet")) && !ownsMechanic(p, "conversion-mission") {
+		return vs
+	}
 	var w V = field(field(field(vs, "players"), pid), "wjw")
 	var miss V = binary("===", field(w, "dealt"), float64(0))
 	var hitStreak V = choose(field(w, "hitThisTurn"), func() V { return field(w, "hitStreak") }, func() V { return float64(0) })
@@ -79,6 +91,10 @@ func chaocuoTurn(args ...V) V {
 func chaocuoEnd(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
+	p := field(field(vs, "players"), pid)
+	if !missing(field(p, "packSheet")) && !ownsMechanic(p, "conversion-mission") {
+		return vs
+	}
 	var vresult V = argument(args, 2)
 	var why V = argument(args, 3)
 	var vnext V = updatePlayer(vs, pid, fn(func(args ...V) V {
@@ -102,7 +118,7 @@ func recordCardCall(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vkind V = argument(args, 2)
-	if truth(binary("===", field(field(vCARD_DEFS, vkind), "type"), "装备牌")) {
+	if truth(binary("===", field(field(cardDefinitions(vs), vkind), "type"), "装备牌")) {
 		return vs
 	}
 	var calls V = coalesce(field(vs, "cardCalls"), func() V { return array() })
@@ -122,6 +138,7 @@ func recordCardUse(args ...V) V {
 	if missing(tailCount) {
 		tailCount = field(field(vs, "effectQueue"), "length")
 	}
+	vs = queuePackage(vs, "card.used", source, object(pair{"kind", vkind}, pair{"targets", targets}))
 	vs = recordCardCall(vs, source, vkind)
 	vs = xiguVoices(vs, source, vkind)
 	vs = recordEightUse(vs, source, vkind)
@@ -142,11 +159,14 @@ func maybeKaige(args ...V) V {
 	}
 	var follow V = array()
 	var user V = field(field(vnext, "players"), field(use, "source"))
-	if truth(and(and(and(binary("===", field(use, "kind"), "nanman"), func() V { return binary("===", field(user, "charId"), "du") }), func() V { return !truth(field(user, "skillsDisabled")) }), func() V { return !truth(field(user, "duYanliLost")) })) {
+	if truth(and(and(and(binary("===", field(use, "kind"), "nanman"), func() V { return ownsMechanic(user, "loot-unharmed") }), func() V { return !truth(field(user, "skillsDisabled")) }), func() V { return !truth(field(user, "duYanliLost")) })) {
 		_ = method(follow, "push", object(pair{"type", "duYanli"}, pair{"source", field(user, "id")}, pair{"targets", field(use, "targets")}, pair{"remaining", choose(binary("===", field(user, "duDouble"), "yanli"), func() V { return float64(2) }, func() V { return float64(1) })}))
 	}
 	for _, tmp78 := range items(field(vnext, "players")) {
 		var w V = tmp78
+		if !missing(field(w, "packSheet")) && !ownsMechanic(w, "mission-assault") {
+			continue
+		}
 		if truth(or(or(or(!truth(field(w, "alive")), func() V { return field(w, "skillsDisabled") }), func() V { return binary("!==", field(field(w, "wjw"), "mission"), "success") }), func() V { return field(field(w, "wjw"), "kaigeUsed") })) {
 			continue
 		}
@@ -174,9 +194,9 @@ func maybeKaige(args ...V) V {
 					var vc V = argument(args, 0)
 					return binary("!==", field(vc, "id"), field(card, "id"))
 				}))}), field(w, "id"), array(card))
-				vnext = pushLog(vnext, concat("", nameOf(vnext, field(w, "id")), " 发动【慨歌】，从牌堆获得一张【", field(field(vCARD_DEFS, field(use, "kind")), "name"), "】。"), "system")
+				vnext = pushLog(vnext, concat("", nameOf(vnext, field(w, "id")), " 发动【慨歌】，从牌堆获得一张【", field(field(cardDefinitions(vs), field(use, "kind")), "name"), "】。"), "system")
 			} else {
-				vnext = pushLog(vnext, concat("", nameOf(vnext, field(w, "id")), " 的【慨歌】：牌堆中没有【", field(field(vCARD_DEFS, field(use, "kind")), "name"), "】，本回合次数已消耗。"), "system")
+				vnext = pushLog(vnext, concat("", nameOf(vnext, field(w, "id")), " 的【慨歌】：牌堆中没有【", field(field(cardDefinitions(vs), field(use, "kind")), "name"), "】，本回合次数已消耗。"), "system")
 			}
 		} else {
 			_ = method(follow, "push", object(pair{"type", "kaige"}, pair{"source", field(w, "id")}, pair{"user", field(use, "source")}, pair{"kind", field(use, "kind")}, pair{"target", field(field(use, "targets"), float64(0))}, pair{"targets", field(use, "targets")}))
@@ -224,6 +244,9 @@ func offerKaige(args ...V) V {
 	var vs V = argument(args, 0)
 	var pd V = argument(args, 1)
 	var vp V = field(field(vs, "players"), field(pd, "source"))
+	if !missing(field(vp, "packSheet")) && !ownsMechanic(vp, "mission-assault") {
+		return vs
+	}
 	if truth(or(or(or(!truth(field(vp, "alive")), func() V { return field(vp, "skillsDisabled") }), func() V { return binary("!==", field(field(vp, "wjw"), "mission"), "success") }), func() V { return field(field(vp, "wjw"), "kaigeUsed") })) {
 		return vs
 	}
@@ -286,7 +309,7 @@ func doKaige(args ...V) V {
 		}))
 	}
 	vnext = skillActivationCue(vnext, wid, "kaige")
-	return pushLog(vnext, concat("", nameOf(vs, wid), " 发动【慨歌】：", nameOf(vs, user), " 的牌结算结束后，使用【", field(field(vCARD_DEFS, vkind), "name"), "】。"), "system")
+	return pushLog(vnext, concat("", nameOf(vs, wid), " 发动【慨歌】：", nameOf(vs, user), " 的牌结算结束后，使用【", field(field(cardDefinitions(vs), vkind), "name"), "】。"), "system")
 }
 
 /* ---------- 伸治：活墨、达奋、墨水牌、伸治背包 ---------- */

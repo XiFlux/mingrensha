@@ -29,6 +29,8 @@ type Store struct {
 	Pool  *pgxpool.Pool
 	Media *media.Disk
 	// StaticAssetRoot contains only public build assets, never the application root.
+	// DistributionRoot identifies the candidate executable during a staged upgrade.
+	DistributionRoot    string
 	StaticAssetRoot     string
 	CharacterPackageDir string
 	AppRoot             string
@@ -351,6 +353,9 @@ func (s *Store) ImportCatalog(ctx context.Context, data []byte) error {
 		return fmt.Errorf("catalog release content is immutable; use a new release ID")
 	}
 	if _, err = tx.Exec(ctx, "INSERT INTO catalog_current(singleton,release_id) VALUES(true,$1) ON CONFLICT(singleton) DO NOTHING", doc.ID); err != nil {
+		return err
+	}
+	if err = registerPublished(ctx, tx, document); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

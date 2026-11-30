@@ -8,10 +8,12 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/seed"
 )
 
 type Artwork struct {
+	Scene string  `json:"scene,omitempty"`
 	Path  string  `json:"path"`
 	Zoom  float64 `json:"zoom"`
 	Focus string  `json:"focus"`
@@ -39,6 +41,7 @@ type Card struct {
 	Artwork     Artwork    `json:"artwork"`
 }
 type Skill struct {
+	Program        json.RawMessage      `json:"program,omitempty"`
 	ID             string               `json:"id"`
 	Name           string               `json:"name"`
 	Tag            string               `json:"tag"`
@@ -52,6 +55,13 @@ type Form struct {
 	Portrait string `json:"portrait"`
 }
 type Character struct {
+	FormatVersion    int                    `json:"formatVersion,omitempty"`
+	InitialArmor     int                    `json:"initialArmor,omitempty"`
+	DefaultSkin      string                 `json:"defaultSkin,omitempty"`
+	Voices           []VoiceLine            `json:"voices,omitempty"`
+	Skins            []Skin                 `json:"skins,omitempty"`
+	AI               map[string]int         `json:"ai,omitempty"`
+	Dependencies     map[string]string      `json:"dependencies,omitempty"`
 	ID               string                 `json:"id"`
 	Name             string                 `json:"name"`
 	Faction          string                 `json:"faction"`
@@ -80,13 +90,15 @@ type DeckCard struct {
 	Rank int    `json:"rank"`
 }
 type Document struct {
-	ID            string                `json:"id"`
-	SchemaVersion int                   `json:"schemaVersion"`
-	Cards         []Card                `json:"cards"`
-	Characters    []Character           `json:"characters"`
-	Decks         map[string][]DeckCard `json:"decks"`
-	Modes         json.RawMessage       `json:"modes"`
-	ModeBalance   json.RawMessage       `json:"modeBalance"`
+	SalonCharacters []Character           `json:"salonCharacters,omitzero"`
+	BaseRules       json.RawMessage       `json:"baseRules,omitempty"`
+	ID              string                `json:"id"`
+	SchemaVersion   int                   `json:"schemaVersion"`
+	Cards           []Card                `json:"cards"`
+	Characters      []Character           `json:"characters"`
+	Decks           map[string][]DeckCard `json:"decks"`
+	Modes           json.RawMessage       `json:"modes"`
+	ModeBalance     json.RawMessage       `json:"modeBalance"`
 }
 
 var Identifier = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
@@ -120,6 +132,10 @@ func init() {
 	var baseline any
 	_ = json.Unmarshal(seed.Catalog, &baseline)
 	walk(baseline)
+	var standard any
+	if json.Unmarshal(basepack.Freeze(nil), &standard) == nil {
+		walk(standard)
+	}
 }
 func Templates() Document { var d Document; _ = json.Unmarshal(seed.Catalog, &d); return d }
 func Text(s string, min, max int) bool {
@@ -145,6 +161,30 @@ func Assets(d Document) []string {
 	return ids
 }
 func Validate(d Document, publishing bool) error {
+	if d.SalonCharacters != nil {
+		if publishing {
+			if err := ValidateSalonPackages(d.SalonCharacters, d.BaseRules); err != nil {
+				return err
+			}
+		} else {
+			seen := map[string]bool{}
+			for _, c := range d.SalonCharacters {
+				if seen[c.ID] {
+					return fmt.Errorf("正式角色标识重复 %s", c.ID)
+				}
+				seen[c.ID] = true
+				if err := ValidateSalonCharacter(c); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if len(d.BaseRules) > 0 {
+		if err := basepack.Validate(d.BaseRules); err != nil {
+			return err
+		}
+	}
+
 	if d.SchemaVersion != 1 || len(d.Cards) < 1 || len(d.Cards) > 500 || len(d.Characters) < 1 || len(d.Characters) > 500 {
 		return fmt.Errorf("目录需包含1至500种卡牌及1至500位角色")
 	}
@@ -170,7 +210,7 @@ func Validate(d Document, publishing bool) error {
 		if c.Equip != nil && (c.Equip.Slot != t.Equip.Slot || (c.Equip.Slot == "weapon" && (c.Equip.Range < 1 || c.Equip.Range > 10)) || (c.Equip.Slot != "weapon" && c.Equip.Range != 0)) {
 			return fmt.Errorf("卡牌 %s 的装备槽或射程无效", c.ID)
 		}
-		if !asset(c.Artwork.Path) || c.Artwork.Zoom < 0.5 || c.Artwork.Zoom > 3 || !ValidFocus(c.Artwork.Focus) {
+		if !asset(c.Artwork.Path) || (c.Artwork.Scene != "" && !asset(c.Artwork.Scene)) || c.Artwork.Zoom < 0.5 || c.Artwork.Zoom > 3 || !ValidFocus(c.Artwork.Focus) {
 			return fmt.Errorf("卡牌 %s 的图片、缩放或焦点无效", c.ID)
 		}
 		cards[c.ID] = c

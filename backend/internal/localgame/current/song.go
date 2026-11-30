@@ -5,7 +5,7 @@ func wanzunUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(!truth(field(vp, "alive")), func() V { return binary("!==", field(vp, "charId"), "songml") })) {
+	if truth(or(!truth(field(vp, "alive")), func() V { return !ownsMechanic(vp, "deposit-bottom") })) {
 		return object(pair{"ok", false}, pair{"reason", "没有【挽尊】"})
 	}
 	if truth(or(binary("!==", field(vs, "phase"), "play"), func() V { return binary("!==", field(vs, "turn"), pid) })) {
@@ -167,7 +167,7 @@ func processWanzun(args ...V) V {
 		var vc V = field(method(array(spread{realHand(vp)}, spread{equipList(vp)}), "sort", fn(func(args ...V) V {
 			var va V = argument(args, 0)
 			var vb V = argument(args, 1)
-			return binary("-", cheapness(vp, vb), cheapness(vp, va))
+			return binary("-", cheapness(vp, vb, vs), cheapness(vp, va, vs))
 		})), float64(0))
 		vnext = moveToDeck(vnext, array(object(pair{"playerId", pid}, pair{"cardId", field(vc, "id")})), "bottom")
 		vnext = object(spread{vnext}, pair{"skillPrompt", object(spread{pr}, pair{"queue", method(field(pr, "queue"), "slice", float64(1))}, pair{"count", binary("+", field(pr, "count"), float64(1))}, pair{"selectedId", nil})})
@@ -187,7 +187,7 @@ func triggerCiyou(args ...V) V {
 	var count V = argument(args, 1)
 	var vowner V = method(field(vs, "players"), "find", fn(func(args ...V) V {
 		var vp V = argument(args, 0)
-		return and(field(vp, "alive"), func() V { return binary("===", field(vp, "charId"), "songml") })
+		return and(field(vp, "alive"), func() V { return ownsMechanic(vp, "redistribute-deck-entries") })
 	}))
 	if truth(or(or(!truth(vowner), func() V { return !truth(count) }), func() V { return !truth(field(field(vs, "deck"), "length")) })) {
 		return vs
@@ -205,7 +205,7 @@ func triggerCiyou(args ...V) V {
 	vnext = object(spread{vnext}, pair{"skillPrompt", object(spread{vorder}, pair{"cards", method(array(spread{field(vorder, "cards")}), "sort", fn(func(args ...V) V {
 		var va V = argument(args, 0)
 		var vb V = argument(args, 1)
-		return binary("-", cheapness(vowner, va), cheapness(vowner, vb))
+		return binary("-", cheapness(vowner, va, vs), cheapness(vowner, vb, vs))
 	}))})})
 	return finishCiyou(vnext)
 }
@@ -223,7 +223,7 @@ func chooseCiyou(args ...V) V {
 	var cards V = choose(binary("===", end, "top"), func() V { return method(field(vs, "deck"), "slice", float64(0), vn) }, func() V { return method(method(field(vs, "deck"), "slice", -number(vn)), "reverse") })
 	var deck V = choose(binary("===", end, "top"), func() V { return method(field(vs, "deck"), "slice", vn) }, func() V { return method(field(vs, "deck"), "slice", float64(0), -number(vn)) })
 	vs = skillActivationCue(vs, field(pr, "source"), "ciyou")
-	return pushLog(object(spread{vs}, pair{"deck", deck}, pair{"skillPrompt", object(spread{pr}, pair{"stage", "order"}, pair{"end", end}, pair{"cards", cards})}), concat("", nameOf(vs, field(pr, "source")), " 发动【慈幼】，展示牌堆", choose(binary("===", end, "top"), func() V { return "顶" }, func() V { return "底" }), "的 ", vn, " 张牌：", method(method(cards, "map", cardLabel), "join", ""), "。"), "system")
+	return pushLog(object(spread{vs}, pair{"deck", deck}, pair{"skillPrompt", object(spread{pr}, pair{"stage", "order"}, pair{"end", end}, pair{"cards", cards})}), concat("", nameOf(vs, field(pr, "source")), " 发动【慈幼】，展示牌堆", choose(binary("===", end, "top"), func() V { return "顶" }, func() V { return "底" }), "的 ", vn, " 张牌：", method(method(cards, "map", fn(func(args ...V) V { return cardLabel(argument(args, 0), vs) })), "join", ""), "。"), "system")
 }
 func finishCiyou(args ...V) V {
 	var vs V = argument(args, 0)
@@ -255,7 +255,7 @@ func finishCiyou(args ...V) V {
 		var card V = argument(args, 0)
 		var vi V = argument(args, 1)
 		var pid V = field(recipients, binary("%", vi, field(recipients, "length")))
-		vnext = pushLog(vnext, concat("", nameOf(vnext, pid), " 因【慈幼】获得", cardLabel(card), "。"), "system")
+		vnext = pushLog(vnext, concat("", nameOf(vnext, pid), " 因【慈幼】获得", cardLabel(card, vs), "。"), "system")
 		return undef
 	}))
 	return object(spread{vnext}, pair{"phase", field(field(pr, "resume"), "phase")}, pair{"skillPrompt", field(field(pr, "resume"), "skillPrompt")}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))})

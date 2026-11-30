@@ -1,0 +1,12 @@
+{
+  "id": "default",
+  "name": "原画",
+  "portrait": "assets/portraits/stories/lanping.webp",
+  "focus": "50% 18%",
+  "forms": {
+    "awakened": {
+      "portrait": "assets/portraits/stories/jiangqing.webp",
+      "focus": "50% 18%"
+    }
+  }
+}

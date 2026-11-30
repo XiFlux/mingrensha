@@ -1,0 +1,18 @@
+{
+  "id": "jiang",
+  "name": "蒋介石",
+  "faction": "国民党",
+  "female": false,
+  "portrait": "assets/portraits/stories/jiang.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#2c3326",
+    "#1f2a3a"
+  ],
+  "brief": "黄埔军校首任校长。",
+  "biography": "名中正，浙江奉化人。曾任黄埔军校校长、国民革命军总司令、国民政府军事委员会委员长，历经北伐、抗战与国共内战。",
+  "hp": 4,
+  "maxHp": 4,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

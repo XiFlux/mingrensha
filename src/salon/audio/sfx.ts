@@ -16,7 +16,7 @@ export type SfxName =
   | 'ink-boil' | 'flood-wash' | 'shield-forge' | 'cai-ruler' | 'cai-mercy'
   | 'bridge-break' | 'sleeve-slip' | 'lift' | 'land' | 'huidi' | 'fenggong' | 'skill';
 
-interface Prefs { on: boolean; vol: number; musicVol: number; voiceVol: number }
+interface Prefs { on: boolean; vol: number; musicVol: number; voiceVol: number; skillVol:number }
 const defaultVoice = 0.85;
 const defaultMusic = 0.5;
 const KEY = 'mrs.sfx';
@@ -28,10 +28,10 @@ function loadPrefs(): Prefs {
       const p = JSON.parse(raw);
       const clamp = (n: unknown, fallback: number) => typeof n === 'number' && Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback;
       const vol = clamp(p.vol, 0.7);
-      return { on: p.on !== false, vol, musicVol: clamp(p.musicVol, vol === 0 ? 0 : defaultMusic), voiceVol: clamp(p.voiceVol, vol === 0 ? 0 : defaultVoice) };
+      return { on: p.on !== false, vol, musicVol: clamp(p.musicVol, vol === 0 ? 0 : defaultMusic), voiceVol: clamp(p.voiceVol, vol === 0 ? 0 : defaultVoice), skillVol:clamp(p.skillVol,clamp(p.voiceVol,vol===0?0:defaultVoice)) };
     }
   } catch { /* 隐私模式下读不到偏好，用默认值 */ }
-  return { on: true, vol: 0.7, musicVol: defaultMusic, voiceVol: defaultVoice };
+  return { on: true, vol: 0.7, musicVol: defaultMusic, voiceVol: defaultVoice, skillVol:defaultVoice };
 }
 
 let prefs = loadPrefs();
@@ -44,7 +44,7 @@ export function setSfxPrefs(p: Partial<Prefs>) {
   if (prefs.on && gestureSeen && (!ctx || connectPlayback)) unlockAudio();
   if (master && ctx) master.gain.setTargetAtTime(prefs.on ? prefs.vol : 0, ctx.currentTime, 0.02);
   setMusicVolume(prefs.on ? prefs.musicVol : 0);
-  setCardVoiceVolume(prefs.on ? prefs.voiceVol : 0);
+  setCardVoiceVolume(prefs.on ? prefs.voiceVol : 0,prefs.on?prefs.skillVol:0);
   listeners.forEach((f) => f());
 }
 export function subscribeSfx(f: () => void) { listeners.add(f); return () => { listeners.delete(f); }; }
@@ -128,7 +128,7 @@ function prepareAudio(): AudioContext | null {
   // Some desktops allow autoplay. Warming the graph alone must stay silent.
   connectPlayback = () => {
     connectMusic(c, comp, prefs.on ? prefs.musicVol : 0);
-    connectCardVoices(c, comp, effectsChannel, prefs.on ? prefs.voiceVol : 0);
+    connectCardVoices(c, comp, effectsChannel, prefs.on ? prefs.voiceVol : 0,prefs.on?prefs.skillVol:0);
   };
   loadRecordings(c);
   return c;
@@ -478,7 +478,7 @@ export function playCardVoice(kind: CardKind, female: boolean, seat?: SeatPos) {
 }
 
 export function playVoice(key: VoiceKey, seat?: SeatPos) {
-  if (!prefs.on || !prefs.voiceVol || (!gestureSeen && ctx?.state !== 'running')) return;
+  if (!prefs.on || (!gestureSeen && ctx?.state !== 'running')) return;
   enqueueVoice(key, seat ? PAN[seat] * 0.45 : 0);
 }
 

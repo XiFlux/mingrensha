@@ -32,6 +32,8 @@ type Requirements struct {
 	UICapabilities     []string `json:"uiCapabilities"`
 }
 type Manifest struct {
+	Kind          string              `json:"kind,omitempty"`
+	Dependencies  map[string]string   `json:"dependencies,omitempty"`
 	FormatVersion int                 `json:"formatVersion"`
 	PackageID     string              `json:"packageId"`
 	Version       string              `json:"version"`
@@ -42,6 +44,8 @@ type Manifest struct {
 	Requires      Requirements        `json:"requires"`
 }
 type Package struct {
+	Skin      *content.Skin
+	Archive   *DecodedV2
 	Manifest  Manifest
 	Character content.Character
 	Images    map[string]content.Image
@@ -125,57 +129,23 @@ func allowed(n string) bool {
 // Read validates compressed and actual decompressed sizes, paths, file types,
 // checksums, capability requirements, JSON schemas, and actual image pixels.
 func Read(raw []byte, engine, ui []string) (*Package, error) {
-	if len(raw) == 0 || len(raw) > MaxCompressed {
-		return nil, fmt.Errorf("角色包压缩后不能超过20 MiB")
-	}
-	z, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	files, err := archiveFiles(raw, allowedV2)
 	if err != nil {
-		return nil, fmt.Errorf("角色包不是有效ZIP")
+		return nil, err
 	}
-	if len(z.File) > MaxFiles {
-		return nil, fmt.Errorf("角色包最多包含128个条目")
+	var probe struct {
+		FormatVersion int `json:"formatVersion"`
 	}
-	files := map[string][]byte{}
-	seen := map[string]bool{}
-	total := 0
-	for _, f := range z.File {
-		n := f.Name
-		if f.FileInfo().IsDir() {
-			n = strings.TrimSuffix(n, "/")
-		}
-		if !validName(n) || seen[strings.ToLower(n)] || f.Mode()&(0o170000) != 0 || (f.Mode().Type() != 0 && !f.FileInfo().IsDir()) {
-			return nil, fmt.Errorf("角色包含重复路径、链接或非法路径")
-		}
-		seen[strings.ToLower(n)] = true
-		if f.FileInfo().IsDir() {
-			continue
-		}
+	if err := json.Unmarshal(files["manifest.json"], &probe); err != nil {
+		return nil, fmt.Errorf("manifest.json: %w", err)
+	}
+	if probe.FormatVersion == 2 {
+		return serverPackageV2(files, raw, engine, ui)
+	}
+	for n := range files {
 		if !allowed(n) {
-			return nil, fmt.Errorf("角色包含不支持的文件: %s", n)
+			return nil, fmt.Errorf("v1 不支持文件 %s", n)
 		}
-		limit := MaxExpanded - total
-		if strings.HasSuffix(n, ".json") && limit > MaxJSON {
-			limit = MaxJSON
-		}
-		if n == "README.md" || n == "checksums.sha256" {
-			if limit > 64*1024 {
-				limit = 64 * 1024
-			}
-		}
-		if f.UncompressedSize64 > uint64(limit) {
-			return nil, fmt.Errorf("角色包文件或解压总量超过限制")
-		}
-		r, e := f.Open()
-		if e != nil {
-			return nil, fmt.Errorf("ZIP条目无法读取")
-		}
-		b, e := io.ReadAll(io.LimitReader(r, int64(limit)+1))
-		closeErr := r.Close()
-		if e != nil || closeErr != nil || len(b) > limit {
-			return nil, fmt.Errorf("ZIP校验失败或解压量超过限制")
-		}
-		total += len(b)
-		files[n] = b
 	}
 	for _, n := range []string{"manifest.json", "character.json", "modes.json", "presentation.json", "checksums.sha256", "README.md"} {
 		if _, ok := files[n]; !ok {
@@ -190,7 +160,7 @@ func Read(raw []byte, engine, ui []string) (*Package, error) {
 		return nil, fmt.Errorf("manifest.json: %w", err)
 	}
 	m := p.Manifest
-	if m.FormatVersion != 1 || m.Entry != "character.json" || !packageID.MatchString(m.PackageID) || !versionID.MatchString(m.Version) || !content.Identifier.MatchString(m.CharacterID) {
+	if m.FormatVersion != 1 || m.Kind != "" || len(m.Dependencies) != 0 || m.Entry != "character.json" || !packageID.MatchString(m.PackageID) || !versionID.MatchString(m.Version) || !content.Identifier.MatchString(m.CharacterID) {
 		return nil, fmt.Errorf("角色包清单标识、版本或格式不受支持")
 	}
 	if err = require(m.Requires.EngineCapabilities, engine, "规则"); err != nil {
@@ -202,7 +172,7 @@ func Read(raw []byte, engine, ui []string) (*Package, error) {
 	if err = StrictJSON(files[m.Entry], &p.Character); err != nil {
 		return nil, fmt.Errorf("character.json: %w", err)
 	}
-	if p.Character.ID != m.CharacterID || len(p.Character.Skills) != 0 {
+	if p.Character.ID != m.CharacterID || len(p.Character.Skills) != 0 || p.Character.FormatVersion != 0 || p.Character.InitialArmor != 0 || p.Character.DefaultSkin != "" || len(p.Character.Voices)+len(p.Character.Skins)+len(p.Character.AI)+len(p.Character.Dependencies) > 0 {
 		return nil, fmt.Errorf("角色ID与清单不一致，或基础技能未使用独立skills文件")
 	}
 	if err = StrictJSON(files["modes.json"], &p.Character.ModeProfiles); err != nil {
@@ -222,7 +192,7 @@ func Read(raw []byte, engine, ui []string) (*Package, error) {
 			if err = StrictJSON(files[n], &s); err != nil {
 				return nil, fmt.Errorf("%s: %w", n, err)
 			}
-			if path.Base(n) != s.ID+".json" {
+			if path.Base(n) != s.ID+".json" || len(s.Program) > 0 {
 				return nil, fmt.Errorf("技能文件名与ID不符")
 			}
 			p.Character.Skills = append(p.Character.Skills, s)
@@ -487,4 +457,60 @@ func Zip(files map[string][]byte, checksummed bool) ([]byte, error) {
 		return nil, fmt.Errorf("导出角色包超过20 MiB")
 	}
 	return out.Bytes(), nil
+}
+
+func archiveFiles(raw []byte, accept func(string) bool) (map[string][]byte, error) {
+	if len(raw) == 0 || len(raw) > MaxCompressed {
+		return nil, fmt.Errorf("角色包压缩后不能超过20 MiB")
+	}
+	z, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		return nil, fmt.Errorf("角色包不是有效ZIP")
+	}
+	if len(z.File) > MaxFiles {
+		return nil, fmt.Errorf("角色包最多包含128个条目")
+	}
+	files := map[string][]byte{}
+	seen := map[string]bool{}
+	total := 0
+	for _, f := range z.File {
+		n := f.Name
+		if f.FileInfo().IsDir() {
+			n = strings.TrimSuffix(n, "/")
+		}
+		if !validName(n) || seen[strings.ToLower(n)] || f.Mode()&(0o170000) != 0 || (f.Mode().Type() != 0 && !f.FileInfo().IsDir()) {
+			return nil, fmt.Errorf("角色包含重复路径、链接或非法路径")
+		}
+		seen[strings.ToLower(n)] = true
+		if f.FileInfo().IsDir() {
+			continue
+		}
+		if !accept(n) {
+			return nil, fmt.Errorf("角色包含不支持的文件: %s", n)
+		}
+		limit := MaxExpanded - total
+		if strings.HasSuffix(n, ".json") && limit > MaxJSON {
+			limit = MaxJSON
+		}
+		if n == "README.md" || n == "checksums.sha256" {
+			if limit > 64*1024 {
+				limit = 64 * 1024
+			}
+		}
+		if f.UncompressedSize64 > uint64(limit) {
+			return nil, fmt.Errorf("角色包文件或解压总量超过限制")
+		}
+		r, e := f.Open()
+		if e != nil {
+			return nil, fmt.Errorf("ZIP条目无法读取")
+		}
+		b, e := io.ReadAll(io.LimitReader(r, int64(limit)+1))
+		closeErr := r.Close()
+		if e != nil || closeErr != nil || len(b) > limit {
+			return nil, fmt.Errorf("ZIP校验失败或解压量超过限制")
+		}
+		total += len(b)
+		files[n] = b
+	}
+	return files, nil
 }

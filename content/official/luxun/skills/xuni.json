@@ -1,0 +1,12 @@
+{
+  "id": "xuni",
+  "name": "虚拟牌",
+  "tag": "规则说明",
+  "derived": true,
+  "text": "虚拟牌不占用牌堆，不进入弃牌堆，也不算作手牌（其他角色看不到、拿不到，不计入手牌上限）。每名角色的回合结束时，清除你手牌中的虚拟牌。",
+  "program": {
+    "capabilities": [
+      "virtual-card-zone"
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "skill.choujian": {
+      "preset": "icon",
+      "anchor": "portrait",
+      "toAnchor": "mark",
+      "durationMs": 650,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

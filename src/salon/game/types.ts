@@ -44,6 +44,7 @@ export type Mode = 'identity5' | 'identity8' | 'demo6' | 'team4' | 'landlord3';
 export type Team = 'alpha' | 'beta' | 'landlord' | 'farmers';
 
 export interface GameConfig {
+  baseRules?:import('../packages/catalog').BaseRules;
   /** 正式对局可在首回合之前更换起手牌。 */
   openingMulligan?: boolean;
   /** 八人离线平衡实验专用；正式房间固定关闭。 */
@@ -66,6 +67,11 @@ export interface GameConfig {
 
 
 export interface Player {
+  packSheet?:{skills?:import('./skills.contract').SkillDef[];capabilities?:Record<string,string>};
+  packEnabled?:Record<string,boolean>;
+  packMarks?:Record<string,number>;
+  packForm?:string|boolean;
+  packLevels?:Record<string,number>;
   id: number;
   charId: string;
   hp: number;
@@ -269,7 +275,12 @@ export type Pending =
   /** 暗杀：造成伤害或弃置座驾、防具；chujian 为王亚樵【除奸】视为使用的暗杀 */
   | { type: 'ansha'; source: number; target: number; chujian?: boolean; wx?: boolean };
 
+export interface PackagePrompt {
+  type:'package'; source:number; skill:string; title:string; kind:'option'|'target'|'suit'|'cards';
+  options?:{id:string;label:string}[]; min:number; max:number; optional:boolean; windowId:string;
+}
 export type SkillPrompt =
+  | PackagePrompt
   | { type: 'bingjian'; source: number; queue: number[]; confirm: boolean }
   | { type:'duZetu'; source:number }
   | { type:'duJiuhu' | 'duYanli'; source:number; targets:number[]; remaining:number; choosing:boolean; target?:number; cardId?:string }
@@ -356,9 +367,10 @@ export interface FxHurt {
 export type TakeArea = 'hand' | keyof Equips;
 /** 私有位置映射只留在规则层，面板只能接收经过过滤的 TakeView。 */
 export interface TakeRequest { id: number; revision: number; source: number; target: number; mode: 'chai' | 'shun'; context?: TakeContext; handIds: string[]; equipment: Partial<Record<keyof Equips, string>> }
-export type SkillVoiceKey = `jiang/${string}` | `lanping/${string}`;
+export type SkillVoiceKey = `${string}/${string}`;
 export type BoardEffect =
-  | { kind: 'skill-activation'; pid: number; skill: string }
+  | { kind: 'skill-activation'; pid: number; skill: string; level?:number }
+  | {kind:'death';pid:number}
   | { kind: 'skill-voice'; pid: number; key: SkillVoiceKey }
   | {kind: 'bingjian'; pid: number}
   | {kind: 'trick'; pid: number; mode: 'chai' | 'shun'; requestId: number}
@@ -376,6 +388,8 @@ export type BoardCue = BoardEffect & {id: number};
 export interface CardMove { id: number; requestId?: number; reason: 'draw' | 'flood' | 'gain' | 'discard' | 'equip' | 'building' | 'use'; from: { pid?: number; area: 'deck' | TakeArea | 'building' }; to: { pid?: number; area: 'hand' | 'discard' | 'table' | 'building' | keyof Equips }; card: Card }
 
 export interface GameState {
+  packRulesDigest?:string;
+  packageActionsForViewer?:{id:string;name:string;text:string}[];
   /** Seat projection only. New authority replaces it on every room version. */
   viewerAttackRange?: {seat:number;range:number};
   /** 依次等待确认起手牌的真人座位，以及当前座位已刷次数。 */

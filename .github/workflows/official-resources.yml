@@ -1,0 +1,36 @@
+name: Publish official game resources
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.22.1'
+          cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npm run build:admin
+      - run: npm run content:check
+      - run: node scripts/check-static-build.mjs
+      - name: Publish and verify immutable resource tag
+        run: npm run art:publish -- --publish --remote origin
+        env:
+          MRS_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read official packages back from the public download site
+        run: npm run check:published-packages

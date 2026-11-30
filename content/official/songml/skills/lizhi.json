@@ -1,0 +1,25 @@
+{
+  "id": "lizhi",
+  "name": "丽质",
+  "tag": "锁定技",
+  "text": "游戏开始时，你额外摸两张牌。你的手牌上限始终+2。",
+  "program": {
+    "modifiers": {
+      "handLimit": 2
+    },
+    "triggers": [
+      {
+        "event": "game.start",
+        "effects": [
+          {
+            "op": "draw",
+            "amount": 2
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

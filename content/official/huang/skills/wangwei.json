@@ -1,0 +1,21 @@
+{
+  "id": "wangwei",
+  "name": "妄为",
+  "tag": "锁定技",
+  "text": "若你的体力值为全场最高，其他角色不能响应你使用的牌，你也无法响应其他角色对你使用牌",
+  "program": {
+    "adjustments": [
+      {
+        "stat": "responseLock",
+        "amount": 1,
+        "when": [
+          {
+            "left": "$owner.hp",
+            "compare": "gte",
+            "right": "$game.highestHp"
+          }
+        ]
+      }
+    ]
+  }
+}

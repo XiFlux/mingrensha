@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "place-jian": {
+      "preset": "place-jian",
+      "anchor": "portrait",
+      "toAnchor": "mark",
+      "durationMs": 650,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

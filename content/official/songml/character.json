@@ -1,0 +1,19 @@
+{
+  "id": "songml",
+  "name": "宋美龄",
+  "faction": "国民党",
+  "female": true,
+  "initialHp": 2,
+  "maxHp": 3,
+  "portrait": "assets/portraits/stories/songml.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#1f2c48",
+    "#4a4a52"
+  ],
+  "brief": "1943年，登上美国国会讲坛。",
+  "biography": "早年在美国求学。抗战期间为中国争取国际援助，1943 年在美国参众两院发表演说。",
+  "hp": 2,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

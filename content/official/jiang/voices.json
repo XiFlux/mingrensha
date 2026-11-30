@@ -1,0 +1,38 @@
+[
+  {
+    "id": "lianmou-1",
+    "skill": "lianmou",
+    "text": "中正与公共同患难，已非一日。千里咫尺，声气相通。",
+    "asset": "assets/audio/voices/jiang/lianmou-1.ogg"
+  },
+  {
+    "id": "lianmou-2",
+    "skill": "lianmou",
+    "text": "伐此四方，可定中原。",
+    "asset": "assets/audio/voices/jiang/lianmou-2.ogg"
+  },
+  {
+    "id": "huidi-1",
+    "skill": "huidi",
+    "text": "以水代兵，可阻日寇万军。",
+    "asset": "assets/audio/voices/jiang/huidi-1.ogg"
+  },
+  {
+    "id": "huidi-2",
+    "skill": "huidi",
+    "text": "娘希匹，文白无能，还得我亲自出马。",
+    "asset": "assets/audio/voices/jiang/huidi-2.ogg"
+  },
+  {
+    "id": "chongyan",
+    "skill": "chongyan",
+    "text": "到底是哪个王八蛋出的这个阴招？",
+    "asset": "assets/audio/voices/jiang/chongyan.ogg"
+  },
+  {
+    "id": "yuhuo",
+    "skill": "yuhuo",
+    "text": "唉，我精于微操，洞察明时，怎么还是丢了武汉？",
+    "asset": "assets/audio/voices/jiang/yuhuo.ogg"
+  }
+]

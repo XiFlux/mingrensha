@@ -1,0 +1,19 @@
+{
+  "id": "caiyp",
+  "name": "蔡元培",
+  "faction": "同盟会",
+  "female": false,
+  "initialHp": 2,
+  "maxHp": 4,
+  "portrait": "assets/portraits/stories/caiyp.webp",
+  "focus": "50% 22%",
+  "tone": [
+    "#233a35",
+    "#796546"
+  ],
+  "brief": "临别赠尺，愿诸生日日求新。",
+  "biography": "浙江绍兴人，曾任北京大学校长，提倡思想自由、兼容并包。1917 年，他赠毕业生铜尺作纪念。",
+  "hp": 2,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

@@ -14,7 +14,7 @@
 
 ## 角色与角色包
 
-正式角色的名称、立绘索引、体力和技能资料先查 `backend/internal/localgame/current/characters.json` 与 `characters.go`，规则改动还需修改对应 Go 实现，并验证固定试演及正常选将。
+正式内容从 `content/official/<id>` 进入，独立皮肤位于 `content/skins`，基础玩法位于 `content/base`。先验证作者包，再检查离线选将、账号房、存档恢复与网页增量更新。作者入口见 `docs/角色包框架与资源更新.md`。
 
 维护后台扩展包时，先读 `docs/v0.1.5.8角色包使用说明.md`、`docs/v0.1.5.9本地Go引擎迁移说明.md` 和相邻角色包。修改 `content/characters/` 源文件，再用 `npm run content:build` 生成校验和、目录与包。`content:check` 是对比现有产物，不会修复缺失或过期文件，干净检出首次使用前需先构建。
 

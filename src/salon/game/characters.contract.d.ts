@@ -1,5 +1,5 @@
 import type { SeatPos } from './types';
-export type Faction = '国民党' | '青帮' | '艺苑' | '群' | '中立' | '同盟会' | '下北泽';
+export type Faction = string;
 export interface CharacterDef {
     id: string;
     name: string;
@@ -19,16 +19,7 @@ export interface CharacterDef {
     maxHp?: number;
     initialArmor?: number;
     /** 任务成功 / 失败后的立绘（如汪精卫朝措） */
-    forms?: {
-        success: {
-            name?: string;
-            portrait: string;
-        };
-        fail: {
-            name?: string;
-            portrait: string;
-        };
-    };
+    forms?: Record<string,{name?:string;portrait:string}>;
     /** 觉醒后的名字与立绘（如蓝萍 → 江青） */
     awakenedName?: string;
     awakenedPortrait?: string;
@@ -40,7 +31,7 @@ export declare const SEAT_ORDER: SeatPos[];
 export declare const SEAT_LABEL: string[];
 export declare function charOf(id: string): CharacterDef;
 /** 立绘形态：false 初始；true 觉醒（蓝萍 → 江青）；success / fail 任务结局（汪精卫） */
-export type Form = boolean | 'success' | 'fail';
+export type Form = boolean | string;
 /** 角色当前显示的名字与立绘 */
 export declare function displayOf(charId: string, form?: Form): {
     name: string;
@@ -48,6 +39,7 @@ export declare function displayOf(charId: string, form?: Form): {
 };
 /** 某名角色当前的立绘形态 */
 export declare function formOf(p: {
+    packForm?:Form;
     lp?: {
         awakened: boolean;
     };

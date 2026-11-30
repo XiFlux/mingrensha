@@ -10,7 +10,7 @@ import (
 // These selectors only inspect their first argument. Commands and decisions that
 // need a masked AI view continue to receive independently decoded inputs.
 var stateQueryNames = []string{
-	"humanId", "nameOf", "distance", "attackRange", "bingjianReady", "bingjianSha",
+	"packageActions", "humanId", "nameOf", "distance", "attackRange", "bingjianReady", "bingjianSha",
 	"shaLimit", "handLimitBreakdown", "handLimit", "discardNeed", "legalTargets",
 	"maxTargets", "aoeTargets", "juntongUsability", "cardUsability", "playableCards",
 	"playableCard", "cardSource", "selectedCard", "playButtonState", "taoNeeded",

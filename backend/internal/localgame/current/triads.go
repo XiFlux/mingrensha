@@ -4,7 +4,7 @@ func bangzhuUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(or(!truth(field(vp, "alive")), func() V { return field(vp, "skillsDisabled") }), func() V { return binary("!==", field(vp, "charId"), "zhangxl") })) {
+	if truth(or(or(!truth(field(vp, "alive")), func() V { return field(vp, "skillsDisabled") }), func() V { return !ownsMechanic(vp, "health-cost-volley") })) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
@@ -107,7 +107,7 @@ func huangBangzhuUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(or(!truth(field(vp, "alive")), func() V { return field(vp, "skillsDisabled") }), func() V { return binary("!==", field(vp, "charId"), "huang") })) {
+	if truth(or(or(!truth(field(vp, "alive")), func() V { return field(vp, "skillsDisabled") }), func() V { return !ownsMechanic(vp, "matching-pair-volley") })) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(binary("!==", field(vs, "phase"), "play"), func() V { return binary("!==", field(vs, "turn"), pid) })) {
@@ -167,7 +167,7 @@ func huangPairSelectable(args ...V) V {
 		return inkHidden(vs, pid, vc)
 	}))
 	if truth(hidden) {
-		return and(and(!truth(!truth(declared)), func() V { return !truth(!truth(field(vCARD_DEFS, declared))) }), func() V {
+		return and(and(!truth(!truth(declared)), func() V { return !truth(!truth(field(cardDefinitions(vs), declared))) }), func() V {
 			return method(vpair, "every", fn(func(args ...V) V {
 				var vc V = argument(args, 0)
 				return or(inkHidden(vs, pid, vc), func() V { return binary("===", field(vc, "kind"), declared) })
@@ -213,7 +213,7 @@ func doHuangBangzhu(args ...V) V {
 	vnext = skillActivationCue(vnext, pid, "huang_bangzhu")
 	if truth(!truth(correct)) {
 		vnext = object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, spread{cards})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
-		return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【帮主】，声明两张墨水素材同为【", field(field(vCARD_DEFS, declared), "name"), "】，明示为", method(method(cards, "map", cardLabel), "join", "、"), "，不符，两张均弃置，本阶段次数已消耗。"), "system")
+		return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【帮主】，声明两张墨水素材同为【", field(field(cardDefinitions(vs), declared), "name"), "】，明示为", method(method(cards, "map", fn(func(args ...V) V { return cardLabel(argument(args, 0), vs) })), "join", "、"), "，不符，两张均弃置，本阶段次数已消耗。"), "system")
 	}
 	var clean V = method(cards, "map", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
@@ -226,11 +226,11 @@ func doHuangBangzhu(args ...V) V {
 	vnext = bump(object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, spread{clean})}), "cards", pid)
 	vnext = xuewangDraw(vnext, pid, effect)
 	var queue V = aoeTargets(vnext, pid, "nanman")
-	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【帮主】，将两张", cardLabel(field(cards, float64(0))), "当作【", field(field(vCARD_DEFS, "nanman"), "name"), "】使用，目标：", or(method(method(queue, "map", fn(func(args ...V) V {
+	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【帮主】，将两张", cardLabel(field(cards, float64(0))), "当作【", field(field(cardDefinitions(vs), "nanman"), "name"), "】使用，目标：", or(method(method(queue, "map", fn(func(args ...V) V {
 		var vid V = argument(args, 0)
 		return nameOf(vnext, vid)
 	})), "join", "、"), func() V { return "无" }), "。"), "system")
-	return recordCardUse(object(spread{vnext}, pair{"table", array(spread{field(vnext, "table")}, object(pair{"card", effect}, pair{"from", pid}, pair{"seq", field(vnext, "seq")}, pair{"note", concat("帮主 · 两张", field(field(vCARD_DEFS, field(field(cards, float64(0)), "kind")), "name"), "组成")}))}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}, pair{"aim", choose(field(queue, "length"), func() V {
+	return recordCardUse(object(spread{vnext}, pair{"table", array(spread{field(vnext, "table")}, object(pair{"card", effect}, pair{"from", pid}, pair{"seq", field(vnext, "seq")}, pair{"note", concat("帮主 · 两张", field(field(cardDefinitions(vs), field(field(cards, float64(0)), "kind")), "name"), "组成")}))}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}, pair{"aim", choose(field(queue, "length"), func() V {
 		return object(pair{"source", pid}, pair{"target", field(queue, float64(0))}, pair{"targets", queue}, pair{"key", field(vnext, "seq")})
 	}, func() V { return nil })}, pair{"pending", object(pair{"type", "aoe"}, pair{"kind", "nanman"}, pair{"source", pid}, pair{"queue", queue})}, pair{"phase", "resolving"}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}), pid, "nanman", queue)
 }
@@ -243,7 +243,7 @@ func shuluTargets(args ...V) V {
 	}
 	return method(method(field(vs, "players"), "filter", fn(func(args ...V) V {
 		var q V = argument(args, 0)
-		return and(and(and(and(and(field(q, "alive"), func() V { return binary("!==", field(q, "id"), pid) }), func() V { return binary("===", field(q, "charId"), "huang") }), func() V { return !truth(field(q, "skillsDisabled")) }), func() V { return binary("===", field(q, "role"), "commander") }), func() V { return binary("<", field(vp, "hp"), field(q, "hp")) })
+		return and(and(and(and(and(field(q, "alive"), func() V { return binary("!==", field(q, "id"), pid) }), func() V { return ownsMechanic(q, "lord-assist") }), func() V { return !truth(field(q, "skillsDisabled")) }), func() V { return binary("===", field(q, "role"), "commander") }), func() V { return binary("<", field(vp, "hp"), field(q, "hp")) })
 	})), "map", fn(func(args ...V) V {
 		var q V = argument(args, 0)
 		return field(q, "id")
@@ -323,7 +323,7 @@ func aiHuangBangzhu(args ...V) V {
 	for _, tmp87 := range items(method(array(spread{known}), "sort", fn(func(args ...V) V {
 		var va V = argument(args, 0)
 		var vb V = argument(args, 1)
-		return binary("-", cheapness(me, vb), cheapness(me, va))
+		return binary("-", cheapness(me, vb, vs), cheapness(me, va, vs))
 	}))) {
 		var vc V = tmp87
 		var other V = method(known, "find", fn(func(args ...V) V {
@@ -371,7 +371,7 @@ func fudiTrigger(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(or(or(binary("!==", field(vp, "charId"), "zhangxl"), func() V { return field(vp, "skillsDisabled") }), func() V { return !truth(field(vp, "alive")) }), func() V { return binary("===", cardCount(vp), float64(0)) })) {
+	if truth(or(or(or(!ownsMechanic(vp, "gift-type-truce"), func() V { return field(vp, "skillsDisabled") }), func() V { return !truth(field(vp, "alive")) }), func() V { return binary("===", cardCount(vp), float64(0)) })) {
 		return vs
 	}
 	var ts V = fudiTargets(vs, pid)
@@ -398,12 +398,12 @@ func fudiTrigger(args ...V) V {
 	}
 	var publicTypeRank V = fn(func(args ...V) V {
 		var vc V = argument(args, 0)
-		return choose(and(!truth(inkHidden(vs, pid, vc)), func() V { return binary("===", field(field(vCARD_DEFS, field(vc, "kind")), "type"), "基本牌") }), func() V { return float64(0) }, func() V { return float64(1) })
+		return choose(and(!truth(inkHidden(vs, pid, vc)), func() V { return binary("===", field(field(cardDefinitions(vs), field(vc, "kind")), "type"), "基本牌") }), func() V { return float64(0) }, func() V { return float64(1) })
 	})
 	var card V = coalesce(method(method(array(spread{realHand(vp)}), "sort", fn(func(args ...V) V {
 		var va V = argument(args, 0)
 		var vb V = argument(args, 1)
-		return or(binary("-", call(publicTypeRank, va), call(publicTypeRank, vb)), func() V { return binary("-", cheapness(vp, vb), cheapness(vp, va)) })
+		return or(binary("-", call(publicTypeRank, va), call(publicTypeRank, vb)), func() V { return binary("-", cheapness(vp, vb, vs), cheapness(vp, va, vs)) })
 	})), "find", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
 		return or(inkHidden(vs, pid, vc), func() V { return binary("!==", field(vc, "kind"), "tao") })
@@ -432,7 +432,7 @@ func doFudi(args ...V) V {
 		}))}, pair{"equips", choose(slot, func() V { return object(spread{field(pl, "equips")}, pair{slot, undef}) }, func() V { return field(pl, "equips") })})
 	}))
 	vnext = receiveCards(vnext, target, array(card))
-	var vtype V = field(field(vCARD_DEFS, field(card, "kind")), "type")
+	var vtype V = field(field(cardDefinitions(vs), field(card, "kind")), "type")
 	vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
 		var pl V = argument(args, 0)
 		return object(spread{pl}, pair{"fudi", array(spread{method(coalesce(field(pl, "fudi"), func() V { return array() }), "filter", fn(func(args ...V) V {
@@ -441,5 +441,5 @@ func doFudi(args ...V) V {
 		}))}, object(pair{"pid", target}, pair{"type", vtype}))})
 	}))
 	vnext = skillActivationCue(vnext, pid, "fudi")
-	return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【附敌】，将", choose(slot, func() V { return cardLabel(card) }, func() V { return "一张手牌" }), "交给 ", nameOf(vs, target), "：直至 ", nameOf(vs, pid), " 的下个结束阶段，", nameOf(vs, target), " 不能对其使用或响应", vtype, "。"), "system")
+	return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【附敌】，将", choose(slot, func() V { return cardLabel(card, vs) }, func() V { return "一张手牌" }), "交给 ", nameOf(vs, target), "：直至 ", nameOf(vs, pid), " 的下个结束阶段，", nameOf(vs, target), " 不能对其使用或响应", vtype, "。"), "system")
 }

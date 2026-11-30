@@ -1,0 +1,12 @@
+{
+  "id": "stage",
+  "name": "舞台旧影",
+  "portrait": "assets/portraits/lanping.jpg",
+  "focus": "50% 18%",
+  "forms": {
+    "awakened": {
+      "portrait": "assets/portraits/jiangqing.jpg",
+      "focus": "50% 18%"
+    }
+  }
+}

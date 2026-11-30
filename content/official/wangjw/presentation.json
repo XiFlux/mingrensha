@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "form-change": {
+      "preset": "form-change",
+      "anchor": "portrait",
+      "toAnchor": "portrait",
+      "durationMs": 750,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

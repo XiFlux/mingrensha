@@ -30,7 +30,7 @@ func zhijianUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(binary("!==", field(vp, "charId"), "wangyq")) {
+	if truth(!ownsMechanic(vp, "mark-prey")) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
@@ -90,7 +90,7 @@ func chujianUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(binary("!==", field(vp, "charId"), "wangyq")) {
+	if truth(!ownsMechanic(vp, "mark-prey")) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
@@ -235,11 +235,11 @@ func aiWangyq(args ...V) V {
 		var vc V = argument(args, 0)
 		return and(or(inkHidden(vs, field(me, "id"), vc), func() V {
 			return and(binary("!==", field(vc, "kind"), "tao"), func() V { return binary("!==", field(vc, "kind"), "ansha") })
-		}), func() V { return binary(">=", cheapness(me, vc), float64(4)) })
+		}), func() V { return binary(">=", cheapness(me, vc, vs), float64(4)) })
 	})), "sort", fn(func(args ...V) V {
 		var va V = argument(args, 0)
 		var vb V = argument(args, 1)
-		return binary("-", cheapness(me, vb), cheapness(me, va))
+		return binary("-", cheapness(me, vb, vs), cheapness(me, va, vs))
 	}))
 	var want V = method(vMath, "min", float64(2), choose(field(me, "chujianUsed"), func() V {
 		return method(vMath, "max", float64(0), binary("-", field(realHand(me), "length"), handLimit(vs, field(me, "id"))))

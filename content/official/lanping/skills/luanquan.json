@@ -1,0 +1,21 @@
+{
+  "id": "luanquan",
+  "name": "乱权",
+  "tag": "锁定技",
+  "derived": true,
+  "text": "你始终跳过弃牌阶段。你摸牌阶段额外摸 2 张牌。你使用【杀】的次数 +1。若你没有【危安】，你受到的伤害 +1。",
+  "program": {
+    "modifiers": {
+      "skipDiscard": 1,
+      "drawCount": 2,
+      "slashUses": 1
+    },
+    "adjustments": [
+      {
+        "stat": "damageTaken",
+        "amount": 1,
+        "unlessSkill": "weian"
+      }
+    ]
+  }
+}

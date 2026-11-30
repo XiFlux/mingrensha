@@ -1,3 +1,7 @@
+import './build-base-rules.mjs';
+import './build-official-packages.mjs';
+import {zip} from './package-zip.mjs';
+export {zip} from './package-zip.mjs';
 import {createHash} from 'node:crypto';
 import {existsSync,mkdirSync,readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {dirname,join,relative,resolve} from 'node:path';
@@ -11,21 +15,6 @@ function put(path,data){
  const target=join(root,path),bytes=Buffer.from(data);
  if(check){if(!existsSync(target)||!readFileSync(target).equals(bytes))throw new Error(`Generated content is stale: ${path}`);}
  else {mkdirSync(dirname(target),{recursive:true});writeFileSync(target,bytes);}
-}
-const crcTable=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=(n&1)?0xedb88320^(n>>>1):n>>>1;return n>>>0;});
-function crc32(bytes){let n=0xffffffff;for(const b of bytes)n=crcTable[(n^b)&255]^(n>>>8);return(n^0xffffffff)>>>0;}
-// Deterministic, bounded build-time ZIP writer. Runtime uploads use the Go validator.
-export function zip(entries){
- const local=[],central=[];let offset=0;
- for(const [name,input] of [...entries].sort(([a],[b])=>a<b?-1:a>b?1:0)){
-  const filename=Buffer.from(name),data=Buffer.from(input),body=data,crc=crc32(data);
-  // Store already compressed artwork verbatim. ZIP bytes do not depend on the
-  // build host's zlib version, timestamps, permissions or directory order.
-  const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50);h.writeUInt16LE(20,4);h.writeUInt16LE(0x800,6);h.writeUInt16LE(33,12);h.writeUInt32LE(crc,14);h.writeUInt32LE(body.length,18);h.writeUInt32LE(data.length,22);h.writeUInt16LE(filename.length,26);
-  local.push(h,filename,body);
-  const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(0x800,8);c.writeUInt16LE(33,14);c.writeUInt32LE(crc,16);c.writeUInt32LE(body.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(filename.length,28);c.writeUInt32LE(offset,42);central.push(c,filename);offset+=h.length+filename.length+body.length;
- }
- const cd=Buffer.concat(central),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(entries.length,8);end.writeUInt16LE(entries.length,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(offset,16);return Buffer.concat([...local,cd,end]);
 }
 function walk(dir){return readdirSync(dir,{withFileTypes:true}).sort((a,b)=>a.name<b.name?-1:1).flatMap(e=>e.isDirectory()?walk(join(dir,e.name)):[join(dir,e.name)]);}
 const ids=json(readFileSync(join(root,'content/characters/index.json'))),characters=[],collection=[],packages=[];
@@ -60,4 +49,4 @@ if(check){
   throw new Error('Seed catalog is stale. Run npm run export:backend after updating character packages.');
  }
 }
-console.log(JSON.stringify({check,characters:characters.length,individualPackages:packages.length,collection:'output/character-packages/builtin-characters.mrs-collection.zip'}));
+console.log(JSON.stringify({check,compatibilityCharacters:characters.length,individualPackages:packages.length,collection:'output/character-packages/builtin-characters.mrs-collection.zip'}));

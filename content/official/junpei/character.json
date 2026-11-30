@@ -1,0 +1,18 @@
+{
+  "id": "junpei",
+  "name": "淳平",
+  "faction": "下北泽",
+  "female": false,
+  "maxHp": 3,
+  "portrait": "assets/portraits/stories/junpei.webp",
+  "focus": "50% 20%",
+  "tone": [
+    "#1e1f22",
+    "#3d3426"
+  ],
+  "brief": "揭开餐盖，大厨端出一支毛笔。",
+  "biography": "从餐厅主厨到书法家，“三百六十行，行行出淳平”是这名原创角色的来历。",
+  "hp": 3,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

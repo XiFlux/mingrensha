@@ -1,0 +1,82 @@
+{
+  "id": "yince",
+  "name": "隐恻",
+  "tag": "触发技",
+  "text": "每轮限一次。一名角色进入濒死时，若有伤害来源且来源不是你，你可选择一种花色。你与伤害来源弃尽该花色的手牌和装备。若你弃得更多，濒死角色回复1点体力。",
+  "program": {
+    "triggers": [
+      {
+        "event": "dying.enter",
+        "actor": "any",
+        "when": [
+          {
+            "left": "$event.source",
+            "compare": "ne",
+            "right": null
+          },
+          {
+            "left": "$event.source",
+            "compare": "ne",
+            "right": "$owner"
+          },
+          {
+            "left": "$state.used",
+            "compare": "ne",
+            "right": true
+          }
+        ],
+        "effects": [
+          {
+            "op": "choose",
+            "kind": "suit",
+            "optional": true,
+            "save": "suit",
+            "title": "隐恻 · 选择双方弃置的花色",
+            "ai": {
+              "strategy": "own-suit"
+            }
+          },
+          {
+            "op": "set",
+            "key": "used",
+            "value": true,
+            "scope": "round"
+          },
+          {
+            "op": "discardSuit",
+            "value": "$var.suit",
+            "save": "own"
+          },
+          {
+            "op": "discardSuit",
+            "target": "$event.source",
+            "value": "$var.suit",
+            "save": "opponent"
+          },
+          {
+            "op": "cue",
+            "kind": "discardContest",
+            "target": "$event.target",
+            "contest": {
+              "left": "$var.own",
+              "right": "$var.opponent",
+              "suit": "$var.suit"
+            }
+          },
+          {
+            "op": "recover",
+            "target": "$event.target",
+            "amount": 1,
+            "when": [
+              {
+                "left": "$var.own.count",
+                "compare": "gt",
+                "right": "$var.opponent.count"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

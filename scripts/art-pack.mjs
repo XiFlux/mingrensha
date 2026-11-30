@@ -1,3 +1,4 @@
+import { checkPublishedPackages } from './official-packages.mjs';
 import { createCipheriv, createHash } from 'node:crypto';
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -31,7 +32,10 @@ function compileArt(artDir) {
   for (const relative of [...filesIn(artDir)].sort()) {
     const data = readFileSync(join(artDir, relative));
     const hash = sha256(data);
-    const mime = contentTypes[extname(relative).toLowerCase()];
+    const ext = extname(relative).toLowerCase();
+    const contentPath = relative.startsWith('packages/') || relative.startsWith('rules/');
+    const packageTypes = { '.json': 'application/json', '.zip': 'application/zip' };
+    const mime = contentTypes[ext] ?? (contentPath ? packageTypes[ext] : undefined);
     if (!mime) throw new Error(`Unknown media type in public/assets: ${relative}`);
     const path = '/assets/' + relative.split('/').map(encodeURIComponent).join('/');
     files.push({ path, hash, bytes: data.length, mime });
@@ -44,26 +48,43 @@ function compileArt(artDir) {
     const encrypted = Buffer.concat([iv, cipher.update(data), cipher.final(), cipher.getAuthTag()]);
     objects.set(hash, encrypted);
   }
-  if (!files.length) throw new Error('No art files found in public/assets');
+  checkPublishedPackages(readFileSync(join(artDir, 'packages/index.json')), files);
   const manifest = Buffer.from(JSON.stringify({ schema: 1, key: key.toString('base64'), files }));
   return { manifest, version: sha256(manifest), objects };
 }
 
 /** Both HTML entry points pin their own build's manifest. The offline desktop keeps disk URLs. */
 export function artPack({ admin = false } = {}) {
-  let pack;
+  let pack, standaloneCore = false;
   return {
     name: 'mingrensha-art-pack',
     apply: (_, env) => env.command === 'build' && env.mode !== 'portable',
-    config: () => ({ build: { copyPublicDir: false } }),
-    buildStart() { pack = compileArt(join(publicDir, 'assets')); },
+    config(_, env) {
+      standaloneCore = env.mode === 'core';
+      return {build: {copyPublicDir: false}};
+    },
+    buildStart() { if (!standaloneCore) pack = compileArt(join(publicDir, 'assets')); },
     transformIndexHtml() {
+      if (standaloneCore) return;
       const content = `/_art/manifests/${pack.version}.json`;
       return [{ tag: 'meta', attrs: { name: 'mrs-art-manifest', content }, injectTo: 'head' }];
     },
     writeBundle(output) {
       // dist/admin and dist share this on-disk pack, even for a standalone admin build.
       const root = admin ? dirname(resolve(output.dir)) : resolve(output.dir);
+      if (standaloneCore) {
+        for (const file of filesIn(publicDir)) {
+          if (file.startsWith('assets/packages/') || file.startsWith('assets/portraits/')) continue;
+          if (file.startsWith('assets/audio/voices/') && !/^assets\/audio\/voices\/(male|female)\//.test(file)) continue;
+          const dest = join(root, file);
+          mkdirSync(dirname(dest), {recursive:true});
+          copyFileSync(join(publicDir,file),dest);
+        }
+        const dir = join(root,'assets/packages');
+        mkdirSync(dir,{recursive:true});
+        writeFileSync(join(dir,'index.json'),JSON.stringify({formatVersion:2,id:'empty',rulesDigest:sha256('[]'),packages:[],characters:[]}));
+        return;
+      }
       mkdirSync(join(root, '_art', 'blobs'), { recursive: true });
       mkdirSync(join(root, '_art', 'manifests'), { recursive: true });
       for (const [hash, encrypted] of pack.objects)

@@ -1,11 +1,11 @@
 package current
 
 func init() {
-	vROLES = object(pair{"commander", object(pair{"id", "commander"}, pair{"name", "司令"}, pair{"classic", "主公"}, pair{"goal", "身份公开，体力上限 +1。消灭所有叛徒与特务即获胜。"})}, pair{"staff", object(pair{"id", "staff"}, pair{"name", "参谋"}, pair{"classic", "忠臣"}, pair{"goal", "保护司令，与司令一同消灭叛徒与特务。"})}, pair{"rebel", object(pair{"id", "rebel"}, pair{"name", "叛徒"}, pair{"classic", "反贼"}, pair{"goal", "击败司令即获胜。"})}, pair{"agent", object(pair{"id", "agent"}, pair{"name", "特务"}, pair{"classic", "内奸"}, pair{"goal", "先清除其他所有角色，最后单独击败司令。"})})
-	vIDENTITY5_ROLES = array("commander", "staff", "agent", "rebel", "rebel")
-	vIDENTITY8_ROLES = array("commander", "staff", "staff", "rebel", "rebel", "rebel", "rebel", "agent")
+	vROLES = field(standardBase, "roles")
+	vIDENTITY5_ROLES = field(field(standardBase, "identities"), "identity5")
+	vIDENTITY8_ROLES = field(field(standardBase, "identities"), "identity8")
 	vIDENTITY8_VERSION = "identity8-2026-11-12.A"
-	vSEATS_BY_COUNT = object(pair{"3", array("self", "topRight", "topLeft")}, pair{"4", array("self", "right", "top", "left")}, pair{"5", array("self", "right", "topRight", "topLeft", "left")}, pair{"6", array("self", "right", "topRight", "top", "topLeft", "left")}, pair{"8", array("self", "right", "rightUpper", "topRight", "top", "topLeft", "leftUpper", "left")})
+	vSEATS_BY_COUNT = field(standardBase, "seats")
 	vCHARACTER_RECORDS = loadCharacterCatalog()
 	vCHARACTERS = method(vCHARACTER_RECORDS, "filter", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
@@ -38,13 +38,13 @@ func init() {
 		}
 		return array()
 	})
-	vCARD_DEFS = object(pair{"sha", object(pair{"kind", "sha"}, pair{"name", "杀"}, pair{"type", "基本牌"}, pair{"text", "出牌阶段限一次，对攻击范围内一名其他角色使用，对其造成 1 点伤害，除非其打出【闪】。"}, pair{"needsTarget", true})}, pair{"shan", object(pair{"kind", "shan"}, pair{"name", "闪"}, pair{"type", "基本牌"}, pair{"text", "成为【杀】的目标时打出，抵消此【杀】。"}, pair{"needsTarget", false})}, pair{"tao", object(pair{"kind", "tao"}, pair{"name", "桃"}, pair{"type", "基本牌"}, pair{"text", "出牌阶段，若你已受伤，回复 1 点体力；或对濒死角色使用。"}, pair{"needsTarget", false})}, pair{"jiu", object(pair{"kind", "jiu"}, pair{"name", "酒"}, pair{"type", "基本牌"}, pair{"text", "出牌阶段限一次，本回合你使用的下一张【杀】伤害 +1（至本回合结束失效，经技能交给他人时同样以当前回合为限）；濒死时可对自己使用，回复 1 点体力。"}, pair{"needsTarget", false})}, pair{"wuzhong", object(pair{"kind", "wuzhong"}, pair{"name", "无中生有"}, pair{"type", "锦囊牌"}, pair{"text", "出牌阶段，对自己使用：摸两张牌。"}, pair{"needsTarget", false})}, pair{"juedou", object(pair{"kind", "juedou"}, pair{"name", "决斗"}, pair{"type", "锦囊牌"}, pair{"text", "出牌阶段，对一名其他角色使用：由其开始，双方轮流打出【杀】，先不出者受到对方造成的 1 点伤害。"}, pair{"needsTarget", true})}, pair{"nanman", object(pair{"kind", "nanman"}, pair{"name", "帮派火并"}, pair{"type", "锦囊牌"}, pair{"text", "出牌阶段，对所有其他角色使用：每名目标须打出一张【杀】，否则受到 1 点伤害。（即南蛮入侵）"}, pair{"needsTarget", false})}, pair{"wanjian", object(pair{"kind", "wanjian"}, pair{"name", "枪林弹雨"}, pair{"type", "锦囊牌"}, pair{"text", "出牌阶段，对所有其他角色使用：每名目标须打出一张【闪】，否则受到 1 点伤害。（即万箭齐发）"}, pair{"needsTarget", false})}, pair{"ansha", object(pair{"kind", "ansha"}, pair{"name", "暗杀"}, pair{"type", "锦囊牌"}, pair{"text", "出牌阶段，对距离 1 以内的一名体力值不小于你的角色使用：对其造成 1 点伤害。如果目标有装备座驾或防具，则不造成伤害，改为弃置其中一张。"}, pair{"needsTarget", true})}, pair{"chai", object(pair{"kind", "chai"}, pair{"name", "过河拆桥"}, pair{"type", "锦囊牌"}, pair{"text", "出牌阶段，对一名区域内有牌的其他角色使用：弃置其一张牌。"}, pair{"needsTarget", true})}, pair{"shun", object(pair{"kind", "shun"}, pair{"name", "顺手牵羊"}, pair{"type", "锦囊牌"}, pair{"text", "出牌阶段，对距离 1 以内一名区域内有牌的其他角色使用：获得其一张牌。"}, pair{"needsTarget", true})}, pair{"wuxie", object(pair{"kind", "wuxie"}, pair{"name", "无懈可击"}, pair{"type", "锦囊牌"}, pair{"text", "一张锦囊牌对一个目标生效前，对此锦囊使用：抵消它对该目标的效果。【无懈可击】也可以被【无懈可击】抵消。"}, pair{"needsTarget", false})}, pair{"tommy", object(pair{"kind", "tommy"}, pair{"name", "汤普森"}, pair{"type", "装备牌"}, pair{"text", "武器，射程 1。你使用【杀】无次数限制。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "weapon"}, pair{"range", float64(1)})})}, pair{"browning", object(pair{"kind", "browning"}, pair{"name", "勃朗宁"}, pair{"type", "装备牌"}, pair{"text", "武器，射程 2。你的【杀】无视目标的防具。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "weapon"}, pair{"range", float64(2)})})}, pair{"mauser", object(pair{"kind", "mauser"}, pair{"name", "毛瑟枪"}, pair{"type", "装备牌"}, pair{"text", "武器，射程 3。你的【杀】对没有手牌的角色造成伤害时，伤害 +1。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "weapon"}, pair{"range", float64(3)})})}, pair{"sniper", object(pair{"kind", "sniper"}, pair{"name", "狙击枪"}, pair{"type", "装备牌"}, pair{"text", "武器，射程 5。你的【杀】造成伤害后，弃置目标装备区里的一辆座驾。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "weapon"}, pair{"range", float64(5)})})}, pair{"vest", object(pair{"kind", "vest"}, pair{"name", "防弹衣"}, pair{"type", "装备牌"}, pair{"text", "防具。黑色【杀】对你无效。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "armor"})})}, pair{"mirror", object(pair{"kind", "mirror"}, pair{"name", "护心镜"}, pair{"type", "装备牌"}, pair{"text", "防具。需要打出【闪】时，你可以进行判定，若为红色，视为你打出了【闪】。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "armor"})})}, pair{"car", object(pair{"kind", "car"}, pair{"name", "轿车"}, pair{"type", "装备牌"}, pair{"text", "防御座驾。其他角色计算与你的距离时 +1。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "plus"})})}, pair{"shinjibag", object(pair{"kind", "shinjibag"}, pair{"name", "伸治背包"}, pair{"type", "装备牌"}, pair{"text", "防具。你的手牌上限 +2。你受到伤害时，用墨水污染伤害来源的随机一张手牌。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "armor"})})}, pair{"moto", object(pair{"kind", "moto"}, pair{"name", "摩托"}, pair{"type", "装备牌"}, pair{"text", "进攻座驾。你计算与其他角色的距离时 −1。"}, pair{"needsTarget", false}, pair{"equip", object(pair{"slot", "minus"})})})
-	vSUIT_SYMBOL = object(pair{"spade", "♠"}, pair{"heart", "♥"}, pair{"club", "♣"}, pair{"diamond", "♦"})
-	vSUIT_NAME = object(pair{"spade", "黑桃"}, pair{"heart", "红桃"}, pair{"club", "梅花"}, pair{"diamond", "方块"})
-	vRANK_TEXT = array("", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K")
-	vMODES = object(pair{"identity8", object(pair{"id", "identity8"}, pair{"name", "八人纷争"}, pair{"caption", "实验 · 1司令 / 2参谋 / 4叛徒 / 1特务"}, pair{"count", float64(8)}, pair{"hook", "八席明暗，各有立场"}, pair{"goal", "八人身份实验场，按身份目标取胜。"}, pair{"order", "司令先手，按存活座次行动。"}, pair{"keyRule", "原规则 A 版 · 无开局保护 · 基础起手四张。"}, pair{"cast", array("huang", "jiang", "luxun")}, pair{"rules", array(concat("实验规则 ", vIDENTITY8_VERSION, "；1司令、2参谋、4叛徒、1特务。未启用开局减伤或模式专属技能限制。"), "司令与参谋消灭所有叛徒、特务获胜；叛徒击败司令获胜；特务最后单独击败司令获胜。司令公开，其余身份仅本人及阵亡后可见。", "司令初始体力与上限各加一。基础起手四张，军争牌堆104张，含2张暗杀。戴笠登场时由暗流额外洗入3张暗杀。司令先手，不削减后位摸牌。", "按存活座次计算距离；击杀叛徒摸三张，司令误杀参谋弃光手牌。", "司令先选，其余依座次选将；每次从未被选走的人物中提供至多三位候选，同局人物不重复。")})}, pair{"identity5", object(pair{"id", "identity5"}, pair{"name", "五人暗局"}, pair{"caption", "五人 · 身份隐藏"}, pair{"count", float64(5)}, pair{"hook", "藏好立场，找对盟友"}, pair{"goal", "按身份目标取胜，观察、伪装与试探。"}, pair{"order", "司令先手，按座次依次行动。"}, pair{"keyRule", "司令体力与上限各 +1；击杀叛徒摸三张。"}, pair{"cast", array("daili", "jiang", "songml")}, pair{"rules", array("司令与参谋消灭所有叛徒、特务获胜；叛徒击败司令获胜；特务最后单独击败司令获胜。", "司令开局公开，其他身份阵亡后公开；司令体力与上限各加一。", "击杀叛徒摸三张；司令误杀参谋弃光手牌。")})}, pair{"team4", object(pair{"id", "team4"}, pair{"name", "多人协作"}, pair{"caption", "四人 · 2v2 · 阵营公开"}, pair{"count", float64(4)}, pair{"hook", "两人并肩，合力破局"}, pair{"goal", "消灭敌队两人，阵亡队友共享最终胜负。"}, pair{"order", "一 → 二 → 三 → 四；一四甲队，二三乙队。"}, pair{"keyRule", "一号首次正常摸牌少一张；四号起手五张；队友阵亡摸一张。"}, pair{"cast", array("songml", "jiang", "daili", "wangyq")}, pair{"rules", array("一、四号为甲队，二、三号为乙队。阵营公开；人物势力与“盟”标记不改变队伍。", "公开将池至多八位，按二 → 一 → 四 → 三选将，人物不重复。", "一号仅首次正常摸牌少一张；四号基础起手五张，其余四张，再结算丽质等开局技能。没有司令体力加成。", "敌队全部阵亡即获胜。队友阵亡后先检查胜负，尚未结束时，存活队友摸一张。没有身份场击杀奖惩。", "手牌不共享；群体牌仍可能伤及队友。距离按存活座次计算，体力归零先进入濒死求桃。")})}, pair{"landlord3", object(pair{"id", "landlord3"}, pair{"name", "斗地主"}, pair{"caption", "三人 · 1v2 · 身份公开"}, pair{"count", float64(3)}, pair{"hook", "一人坐庄，二人合力"}, pair{"goal", "地主消灭两名农民；农民击败地主。"}, pair{"order", "地主一号先手，按一 → 二 → 三行动。"}, pair{"keyRule", "地主体力与上限各 +1、跋扈；农民队友阵亡自动摸一张。"}, pair{"cast", array("zhangxl", "luxun", "lanping")}, pair{"rules", array("一号为地主，二、三号为农民。地主体力与上限各加一，三人各起手四张。", "地主先从随机至多五位中选择；两名农民从其余人物各获至多三位不重叠候选，各选一名。候选不足时等量减少，每人至少一位。", "跋扈：准备阶段先摸一张，本回合普通杀次数上限 +1。先处理模式摸牌，再结算人物准备技能；准备摸牌不受余祸减半。", "农民队友阵亡且对局未结束时，尚存农民自动摸一张。没有额外击杀摸三张或弃牌惩罚。", "地主阵亡农民方获胜；两名农民阵亡地主获胜。已阵亡队友共享胜负；手牌仍隐藏，保留距离与濒死救援。")})})
-	vTEAM_NAMES = object(pair{"alpha", "甲队"}, pair{"beta", "乙队"}, pair{"landlord", "地主"}, pair{"farmers", "农民"})
-	vMODE_BALANCE = object(pair{"team4", object(pair{"baseHand", float64(4)}, pair{"fourthHand", float64(5)}, pair{"firstDrawPenalty", float64(1)}, pair{"deathDraw", float64(1)})}, pair{"landlord3", object(pair{"baseHand", float64(4)}, pair{"healthBonus", float64(1)}, pair{"prepareDraw", float64(1)}, pair{"shaBonus", float64(1)}, pair{"deathDraw", float64(1)})})
+	vCARD_DEFS = field(standardBase, "cards")
+	vSUIT_SYMBOL = field(standardBase, "suitSymbols")
+	vSUIT_NAME = field(standardBase, "suitNames")
+	vRANK_TEXT = field(standardBase, "ranks")
+	vMODES = field(standardBase, "modes")
+	vTEAM_NAMES = field(standardBase, "teams")
+	vMODE_BALANCE = field(standardBase, "balance")
 	vMODE_ROSTER_VERSION = "2026-11-28.1"
 	vTESTED = array("du", "zhang", "jiang", "songml", "daili", "zhangxl", "luxun", "lanping", "wangyq", "shinji", "wangjw", "huang", "junpei", "tokugawa_gashuin", "xujiayin", "katsuragi_ren", "caiyp")
 	clamp = fn(func(args ...V) V {
@@ -86,7 +86,7 @@ func init() {
 		var vs V = argument(args, 0)
 		return method(field(vs, "players"), "some", fn(func(args ...V) V {
 			var vp V = argument(args, 0)
-			return and(binary("===", field(vp, "charId"), "shinji"), func() V { return field(vp, "alive") })
+			return and(ownsMechanic(vp, "ink-discard-loss"), func() V { return field(vp, "alive") })
 		}))
 	})
 	play = "DU_BANGZHU BINGJIAN SELECT_CARD TOGGLE_TARGET CANCEL_TARGET CANCEL PLAY END_TURN TOGGLE_JUNTONG USE_HUIDI USE_WANZUN WYQ_MODE WYQ_CONFIRM BANGZHU HUOMO_START JINFU_START XIONGBO GUILU_AS INK_DECLARE INK_REVEAL INK_TYPE_REVEAL HUANG_BANGZHU SHULU XU_TOGGLE_VIEW"
@@ -95,6 +95,8 @@ func init() {
 }
 func dispatch(name string, args []V) V {
 	switch name {
+	case "packageActions":
+		return packageActions(argument(args, 0), argument(args, 1))
 	case "isIdentityMode":
 		return invokeExport(isIdentityMode, args)
 	case "ROLES":

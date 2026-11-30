@@ -45,7 +45,13 @@ func main() {
 			}
 			var value any
 			var err error
-			if operation, query := strings.CutPrefix(request.Method, "salon-query/"); query {
+			if request.Method == "package/decode-v2" {
+				value, err = decodeRolePackage(request.Args)
+			} else if request.Method == "package/validate-catalog" {
+				value, err = validateRoleCatalog(request.Args)
+			} else if request.Method == "package/resolve-release" {
+				value, err = resolveRoomCatalog(request.Args)
+			} else if operation, query := strings.CutPrefix(request.Method, "salon-query/"); query {
 				value, err = queries.Call(operation, request.Version, request.Snapshot, request.Args)
 			} else {
 				value, err = engine.Call(request.Method, request.Args)

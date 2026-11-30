@@ -1,0 +1,1881 @@
+{
+  "formatVersion": 1,
+  "id": "org.neutrdice.base.standard",
+  "version": "1.0.0",
+  "cards": {
+    "sha": {
+      "kind": "sha",
+      "name": "杀",
+      "type": "基本牌",
+      "text": "出牌阶段限一次，对攻击范围内一名其他角色使用，对其造成 1 点伤害，除非其打出【闪】。",
+      "needsTarget": true,
+      "voices": {
+        "male": "/assets/audio/voices/male/sha.ogg",
+        "female": "/assets/audio/voices/female/sha.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/sha.jpg",
+        "zoom": 1.3,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，每回合限一次（装备汤普森时不限）",
+        "target": "攻击范围内的一名其他角色",
+        "effect": "目标须打出【闪】，否则受到你造成的 1 点伤害（饮酒后为 2 点）"
+      }
+    },
+    "shan": {
+      "kind": "shan",
+      "name": "闪",
+      "type": "基本牌",
+      "text": "成为【杀】的目标时打出，抵消此【杀】。",
+      "needsTarget": false,
+      "voices": {
+        "male": "/assets/audio/voices/male/shan.ogg",
+        "female": "/assets/audio/voices/female/shan.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/shan.jpg",
+        "zoom": 1.12,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "成为【杀】或【枪林弹雨】的目标时打出",
+        "target": "——",
+        "effect": "抵消对你的这一次【杀】或【枪林弹雨】"
+      }
+    },
+    "tao": {
+      "kind": "tao",
+      "name": "桃",
+      "type": "基本牌",
+      "text": "出牌阶段，若你已受伤，回复 1 点体力；或对濒死角色使用。",
+      "needsTarget": false,
+      "voices": {
+        "male": "/assets/audio/voices/male/tao.ogg",
+        "female": "/assets/audio/voices/female/tao.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/tao.jpg",
+        "zoom": 1.12,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段；或任意角色濒死时",
+        "target": "自己（出牌阶段）／濒死的角色",
+        "effect": "回复 1 点体力；出牌阶段体力已满时不能使用"
+      }
+    },
+    "jiu": {
+      "kind": "jiu",
+      "name": "酒",
+      "type": "基本牌",
+      "text": "出牌阶段限一次，本回合你使用的下一张【杀】伤害 +1（至本回合结束失效，经技能交给他人时同样以当前回合为限）；濒死时可对自己使用，回复 1 点体力。",
+      "needsTarget": false,
+      "voices": {
+        "male": "/assets/audio/voices/male/jiu.ogg",
+        "female": "/assets/audio/voices/female/jiu.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/jiu.jpg",
+        "zoom": 1.2,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，每回合限一次；或你濒死时",
+        "target": "自己",
+        "effect": "本回合你使用的下一张【杀】伤害 +1，当前回合结束时失效；濒死时使用则回复 1 点体力"
+      }
+    },
+    "wuzhong": {
+      "kind": "wuzhong",
+      "name": "无中生有",
+      "type": "锦囊牌",
+      "text": "出牌阶段，对自己使用：摸两张牌。",
+      "needsTarget": false,
+      "voices": {
+        "male": "/assets/audio/voices/male/wuzhong.ogg",
+        "female": "/assets/audio/voices/female/wuzhong.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/wuzhong.jpg",
+        "zoom": 1.22,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段",
+        "target": "自己",
+        "effect": "摸两张牌"
+      }
+    },
+    "juedou": {
+      "kind": "juedou",
+      "name": "决斗",
+      "type": "锦囊牌",
+      "text": "出牌阶段，对一名其他角色使用：由其开始，双方轮流打出【杀】，先不出者受到对方造成的 1 点伤害。",
+      "needsTarget": true,
+      "voices": {
+        "male": "/assets/audio/voices/male/juedou.ogg",
+        "female": "/assets/audio/voices/female/juedou.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/juedou.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段",
+        "target": "一名其他角色（无距离限制）",
+        "effect": "由目标开始，双方轮流打出【杀】；先不出【杀】的一方受到对方造成的 1 点伤害"
+      }
+    },
+    "nanman": {
+      "kind": "nanman",
+      "name": "帮派火并",
+      "type": "锦囊牌",
+      "text": "出牌阶段，对所有其他角色使用：每名目标须打出一张【杀】，否则受到 1 点伤害。（即南蛮入侵）",
+      "needsTarget": false,
+      "voices": {
+        "male": "/assets/audio/voices/male/nanman.ogg",
+        "female": "/assets/audio/voices/female/nanman.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/nanman.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段",
+        "target": "所有其他角色，按座次依次结算",
+        "effect": "每名目标须打出一张【杀】，否则受到你造成的 1 点伤害"
+      }
+    },
+    "wanjian": {
+      "kind": "wanjian",
+      "name": "枪林弹雨",
+      "type": "锦囊牌",
+      "text": "出牌阶段，对所有其他角色使用：每名目标须打出一张【闪】，否则受到 1 点伤害。（即万箭齐发）",
+      "needsTarget": false,
+      "voices": {
+        "male": "/assets/audio/voices/male/wanjian.ogg",
+        "female": "/assets/audio/voices/female/wanjian.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/wanjian.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段",
+        "target": "所有其他角色，按座次依次结算",
+        "effect": "每名目标须打出一张【闪】，否则受到你造成的 1 点伤害"
+      }
+    },
+    "ansha": {
+      "kind": "ansha",
+      "name": "暗杀",
+      "type": "锦囊牌",
+      "text": "出牌阶段，对距离 1 以内的一名体力值不小于你的角色使用：对其造成 1 点伤害。如果目标有装备座驾或防具，则不造成伤害，改为弃置其中一张。",
+      "needsTarget": true,
+      "voices": {
+        "male": "/assets/audio/voices/male/ansha.ogg",
+        "female": "/assets/audio/voices/female/ansha.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/ansha.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段",
+        "target": "距离 1 以内、体力值不小于你的一名其他角色（演示局同样计算距离）",
+        "effect": "对其造成 1 点伤害。如果目标装备了座驾或防具，由你选择弃置其中一张，免除本次伤害。"
+      }
+    },
+    "chai": {
+      "kind": "chai",
+      "name": "过河拆桥",
+      "type": "锦囊牌",
+      "text": "出牌阶段，对一名区域内有牌的其他角色使用：弃置其一张牌。",
+      "needsTarget": true,
+      "voices": {
+        "male": "/assets/audio/voices/male/chai.ogg",
+        "female": "/assets/audio/voices/female/chai.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/chai.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%",
+        "scene": "assets/cards/scenes/chai.webp"
+      },
+      "rules": {
+        "timing": "你的出牌阶段",
+        "target": "一名区域内有牌的其他角色（无距离限制）",
+        "effect": "选一张背面朝上的手牌或一件公开装备，置入弃牌堆"
+      }
+    },
+    "shun": {
+      "kind": "shun",
+      "name": "顺手牵羊",
+      "type": "锦囊牌",
+      "text": "出牌阶段，对距离 1 以内一名区域内有牌的其他角色使用：获得其一张牌。",
+      "needsTarget": true,
+      "voices": {
+        "male": "/assets/audio/voices/male/shun.ogg",
+        "female": "/assets/audio/voices/female/shun.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/shun.jpg",
+        "zoom": 1.2,
+        "focus": "50% 50%",
+        "scene": "assets/cards/scenes/shun.webp"
+      },
+      "rules": {
+        "timing": "你的出牌阶段",
+        "target": "距离 1 以内、区域内有牌的一名其他角色",
+        "effect": "选一张背面朝上的手牌或一件公开装备，收入你的手牌"
+      }
+    },
+    "wuxie": {
+      "kind": "wuxie",
+      "name": "无懈可击",
+      "type": "锦囊牌",
+      "text": "一张锦囊牌对一个目标生效前，对此锦囊使用：抵消它对该目标的效果。【无懈可击】也可以被【无懈可击】抵消。",
+      "needsTarget": false,
+      "voices": {
+        "male": "/assets/audio/voices/male/wuxie.ogg",
+        "female": "/assets/audio/voices/female/wuxie.ogg"
+      },
+      "artwork": {
+        "path": "assets/cards/wuxie.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "一张锦囊牌对一个目标生效前（任何角色的回合）",
+        "target": "那张锦囊牌（不指定角色）",
+        "effect": "抵消该锦囊对这一个目标的效果；群体锦囊逐个目标询问；【无懈可击】也可以被【无懈可击】抵消"
+      }
+    },
+    "tommy": {
+      "kind": "tommy",
+      "name": "汤普森",
+      "type": "装备牌",
+      "text": "武器，射程 1。你使用【杀】无次数限制。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "weapon",
+        "range": 1
+      },
+      "artwork": {
+        "path": "assets/cards/tommy.jpg",
+        "zoom": 1.2,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原武器）",
+        "target": "自己",
+        "effect": "攻击范围 1；你使用【杀】没有次数限制"
+      }
+    },
+    "browning": {
+      "kind": "browning",
+      "name": "勃朗宁",
+      "type": "装备牌",
+      "text": "武器，射程 2。你的【杀】无视目标的防具。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "weapon",
+        "range": 2
+      },
+      "artwork": {
+        "path": "assets/cards/browning.jpg",
+        "zoom": 1.2,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原武器）",
+        "target": "自己",
+        "effect": "攻击范围 2；你的【杀】无视目标的防具"
+      }
+    },
+    "mauser": {
+      "kind": "mauser",
+      "name": "毛瑟枪",
+      "type": "装备牌",
+      "text": "武器，射程 3。你的【杀】对没有手牌的角色造成伤害时，伤害 +1。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "weapon",
+        "range": 3
+      },
+      "artwork": {
+        "path": "assets/cards/mauser.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原武器）",
+        "target": "自己",
+        "effect": "攻击范围 3；你的【杀】对没有手牌的角色造成伤害时 +1"
+      }
+    },
+    "sniper": {
+      "kind": "sniper",
+      "name": "狙击枪",
+      "type": "装备牌",
+      "text": "武器，射程 5。你的【杀】造成伤害后，弃置目标装备区里的一辆座驾。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "weapon",
+        "range": 5
+      },
+      "artwork": {
+        "path": "assets/cards/sniper.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原武器）",
+        "target": "自己",
+        "effect": "攻击范围 5；你的【杀】造成伤害后，弃置目标的一辆座驾"
+      }
+    },
+    "vest": {
+      "kind": "vest",
+      "name": "防弹衣",
+      "type": "装备牌",
+      "text": "防具。黑色【杀】对你无效。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "armor"
+      },
+      "artwork": {
+        "path": "assets/cards/vest.jpg",
+        "zoom": 1.2,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原防具）",
+        "target": "自己",
+        "effect": "黑色【杀】对你无效"
+      }
+    },
+    "mirror": {
+      "kind": "mirror",
+      "name": "护心镜",
+      "type": "装备牌",
+      "text": "防具。需要打出【闪】时，你可以进行判定，若为红色，视为你打出了【闪】。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "armor"
+      },
+      "artwork": {
+        "path": "assets/cards/mirror.jpg",
+        "zoom": 1.2,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原防具）",
+        "target": "自己",
+        "effect": "需要打出【闪】时，你可以先判定：红色视为你打出了【闪】；黑色则仍可出闪或放弃"
+      }
+    },
+    "car": {
+      "kind": "car",
+      "name": "轿车",
+      "type": "装备牌",
+      "text": "防御座驾。其他角色计算与你的距离时 +1。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "plus"
+      },
+      "artwork": {
+        "path": "assets/cards/car.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原 +1 座驾）",
+        "target": "自己",
+        "effect": "其他角色计算与你的距离 +1"
+      }
+    },
+    "shinjibag": {
+      "kind": "shinjibag",
+      "name": "伸治背包",
+      "type": "装备牌",
+      "text": "防具。你的手牌上限 +2。你受到伤害时，用墨水污染伤害来源的随机一张手牌。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "armor"
+      },
+      "artwork": {
+        "path": "assets/cards/shinjibag.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原防具）",
+        "target": "自己",
+        "effect": "手牌上限 +2；你受到伤害时，伤害来源的随机一张手牌被墨水污染"
+      }
+    },
+    "moto": {
+      "kind": "moto",
+      "name": "摩托",
+      "type": "装备牌",
+      "text": "进攻座驾。你计算与其他角色的距离时 −1。",
+      "needsTarget": false,
+      "equip": {
+        "slot": "minus"
+      },
+      "artwork": {
+        "path": "assets/cards/moto.jpg",
+        "zoom": 1.15,
+        "focus": "50% 50%"
+      },
+      "rules": {
+        "timing": "你的出牌阶段，置入装备区（替换原 −1 座驾）",
+        "target": "自己",
+        "effect": "你计算与其他角色的距离 −1（最少为 1）"
+      }
+    }
+  },
+  "roles": {
+    "commander": {
+      "id": "commander",
+      "name": "司令",
+      "classic": "主公",
+      "goal": "身份公开，体力上限 +1。消灭所有叛徒与特务即获胜。"
+    },
+    "staff": {
+      "id": "staff",
+      "name": "参谋",
+      "classic": "忠臣",
+      "goal": "保护司令，与司令一同消灭叛徒与特务。"
+    },
+    "rebel": {
+      "id": "rebel",
+      "name": "叛徒",
+      "classic": "反贼",
+      "goal": "击败司令即获胜。"
+    },
+    "agent": {
+      "id": "agent",
+      "name": "特务",
+      "classic": "内奸",
+      "goal": "先清除其他所有角色，最后单独击败司令。"
+    }
+  },
+  "identities": {
+    "identity5": [
+      "commander",
+      "staff",
+      "agent",
+      "rebel",
+      "rebel"
+    ],
+    "identity8": [
+      "commander",
+      "staff",
+      "staff",
+      "rebel",
+      "rebel",
+      "rebel",
+      "rebel",
+      "agent"
+    ]
+  },
+  "seats": {
+    "3": [
+      "self",
+      "topRight",
+      "topLeft"
+    ],
+    "4": [
+      "self",
+      "right",
+      "top",
+      "left"
+    ],
+    "5": [
+      "self",
+      "right",
+      "topRight",
+      "topLeft",
+      "left"
+    ],
+    "6": [
+      "self",
+      "right",
+      "topRight",
+      "top",
+      "topLeft",
+      "left"
+    ],
+    "8": [
+      "self",
+      "right",
+      "rightUpper",
+      "topRight",
+      "top",
+      "topLeft",
+      "leftUpper",
+      "left"
+    ]
+  },
+  "suitSymbols": {
+    "spade": "♠",
+    "heart": "♥",
+    "club": "♣",
+    "diamond": "♦"
+  },
+  "suitNames": {
+    "spade": "黑桃",
+    "heart": "红桃",
+    "club": "梅花",
+    "diamond": "方块"
+  },
+  "ranks": [
+    "",
+    "A",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "J",
+    "Q",
+    "K"
+  ],
+  "modes": {
+    "identity8": {
+      "id": "identity8",
+      "name": "八人纷争",
+      "caption": "实验 · 1司令 / 2参谋 / 4叛徒 / 1特务",
+      "count": 8,
+      "hook": "八席明暗，各有立场",
+      "goal": "八人身份实验场，按身份目标取胜。",
+      "order": "司令先手，按存活座次行动。",
+      "keyRule": "原规则 A 版 · 无开局保护 · 基础起手四张。",
+      "cast": [
+        "huang",
+        "jiang",
+        "luxun"
+      ],
+      "rules": [
+        "实验规则 identity8-2026-11-12.A；1司令、2参谋、4叛徒、1特务。未启用开局减伤或模式专属技能限制。",
+        "司令与参谋消灭所有叛徒、特务获胜；叛徒击败司令获胜；特务最后单独击败司令获胜。司令公开，其余身份仅本人及阵亡后可见。",
+        "司令初始体力与上限各加一。基础起手四张，军争牌堆104张，含2张暗杀。戴笠登场时由暗流额外洗入3张暗杀。司令先手，不削减后位摸牌。",
+        "按存活座次计算距离；击杀叛徒摸三张，司令误杀参谋弃光手牌。",
+        "司令先选，其余依座次选将；每次从未被选走的人物中提供至多三位候选，同局人物不重复。"
+      ]
+    },
+    "identity5": {
+      "id": "identity5",
+      "name": "五人暗局",
+      "caption": "五人 · 身份隐藏",
+      "count": 5,
+      "hook": "藏好立场，找对盟友",
+      "goal": "按身份目标取胜，观察、伪装与试探。",
+      "order": "司令先手，按座次依次行动。",
+      "keyRule": "司令体力与上限各 +1；击杀叛徒摸三张。",
+      "cast": [
+        "daili",
+        "jiang",
+        "songml"
+      ],
+      "rules": [
+        "司令与参谋消灭所有叛徒、特务获胜；叛徒击败司令获胜；特务最后单独击败司令获胜。",
+        "司令开局公开，其他身份阵亡后公开；司令体力与上限各加一。",
+        "击杀叛徒摸三张；司令误杀参谋弃光手牌。"
+      ]
+    },
+    "team4": {
+      "id": "team4",
+      "name": "多人协作",
+      "caption": "四人 · 2v2 · 阵营公开",
+      "count": 4,
+      "hook": "两人并肩，合力破局",
+      "goal": "消灭敌队两人，阵亡队友共享最终胜负。",
+      "order": "一 → 二 → 三 → 四；一四甲队，二三乙队。",
+      "keyRule": "一号首次正常摸牌少一张；四号起手五张；队友阵亡摸一张。",
+      "cast": [
+        "songml",
+        "jiang",
+        "daili",
+        "wangyq"
+      ],
+      "rules": [
+        "一、四号为甲队，二、三号为乙队。阵营公开；人物势力与“盟”标记不改变队伍。",
+        "公开将池至多八位，按二 → 一 → 四 → 三选将，人物不重复。",
+        "一号仅首次正常摸牌少一张；四号基础起手五张，其余四张，再结算丽质等开局技能。没有司令体力加成。",
+        "敌队全部阵亡即获胜。队友阵亡后先检查胜负，尚未结束时，存活队友摸一张。没有身份场击杀奖惩。",
+        "手牌不共享；群体牌仍可能伤及队友。距离按存活座次计算，体力归零先进入濒死求桃。"
+      ]
+    },
+    "landlord3": {
+      "id": "landlord3",
+      "name": "斗地主",
+      "caption": "三人 · 1v2 · 身份公开",
+      "count": 3,
+      "hook": "一人坐庄，二人合力",
+      "goal": "地主消灭两名农民；农民击败地主。",
+      "order": "地主一号先手，按一 → 二 → 三行动。",
+      "keyRule": "地主体力与上限各 +1、跋扈；农民队友阵亡自动摸一张。",
+      "cast": [
+        "zhangxl",
+        "luxun",
+        "lanping"
+      ],
+      "rules": [
+        "一号为地主，二、三号为农民。地主体力与上限各加一，三人各起手四张。",
+        "地主先从随机至多五位中选择；两名农民从其余人物各获至多三位不重叠候选，各选一名。候选不足时等量减少，每人至少一位。",
+        "跋扈：准备阶段先摸一张，本回合普通杀次数上限 +1。先处理模式摸牌，再结算人物准备技能；准备摸牌不受余祸减半。",
+        "农民队友阵亡且对局未结束时，尚存农民自动摸一张。没有额外击杀摸三张或弃牌惩罚。",
+        "地主阵亡农民方获胜；两名农民阵亡地主获胜。已阵亡队友共享胜负；手牌仍隐藏，保留距离与濒死救援。"
+      ]
+    }
+  },
+  "balance": {
+    "team4": {
+      "baseHand": 4,
+      "fourthHand": 5,
+      "firstDrawPenalty": 1,
+      "deathDraw": 1
+    },
+    "landlord3": {
+      "baseHand": 4,
+      "healthBonus": 1,
+      "prepareDraw": 1,
+      "shaBonus": 1,
+      "deathDraw": 1
+    }
+  },
+  "teams": {
+    "alpha": "甲队",
+    "beta": "乙队",
+    "landlord": "地主",
+    "farmers": "农民"
+  },
+  "decks": {
+    "basic": [
+      {
+        "id": "c0",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 10
+      },
+      {
+        "id": "c1",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 3
+      },
+      {
+        "id": "c2",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 9
+      },
+      {
+        "id": "c3",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 2
+      },
+      {
+        "id": "c4",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 8
+      },
+      {
+        "id": "c5",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 1
+      },
+      {
+        "id": "c6",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 7
+      },
+      {
+        "id": "c7",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 13
+      },
+      {
+        "id": "c8",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 6
+      },
+      {
+        "id": "c9",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 12
+      },
+      {
+        "id": "c10",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 5
+      },
+      {
+        "id": "c11",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 11
+      },
+      {
+        "id": "c12",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 4
+      },
+      {
+        "id": "c13",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 10
+      },
+      {
+        "id": "c14",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 3
+      },
+      {
+        "id": "c15",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 9
+      },
+      {
+        "id": "c16",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 2
+      },
+      {
+        "id": "c17",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 8
+      },
+      {
+        "id": "c18",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 1
+      },
+      {
+        "id": "c19",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 7
+      },
+      {
+        "id": "c20",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 13
+      },
+      {
+        "id": "c21",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 6
+      },
+      {
+        "id": "c22",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 12
+      },
+      {
+        "id": "c23",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 5
+      },
+      {
+        "id": "c24",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 11
+      },
+      {
+        "id": "c25",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 4
+      },
+      {
+        "id": "c26",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 10
+      },
+      {
+        "id": "c27",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 3
+      },
+      {
+        "id": "c28",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 9
+      },
+      {
+        "id": "c29",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 2
+      },
+      {
+        "id": "c30",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 4
+      },
+      {
+        "id": "c31",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 10
+      },
+      {
+        "id": "c32",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 3
+      },
+      {
+        "id": "c33",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 9
+      },
+      {
+        "id": "c34",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 2
+      },
+      {
+        "id": "c35",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 8
+      },
+      {
+        "id": "c36",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 1
+      },
+      {
+        "id": "c37",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 7
+      },
+      {
+        "id": "c38",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 13
+      },
+      {
+        "id": "c39",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 6
+      },
+      {
+        "id": "c40",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 12
+      },
+      {
+        "id": "c41",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 5
+      },
+      {
+        "id": "c42",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 11
+      },
+      {
+        "id": "c43",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 4
+      },
+      {
+        "id": "c44",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 10
+      },
+      {
+        "id": "c45",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 3
+      },
+      {
+        "id": "c46",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 9
+      },
+      {
+        "id": "c47",
+        "kind": "tao",
+        "suit": "diamond",
+        "rank": 2
+      },
+      {
+        "id": "c48",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 8
+      },
+      {
+        "id": "c49",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 1
+      },
+      {
+        "id": "c50",
+        "kind": "tao",
+        "suit": "diamond",
+        "rank": 7
+      },
+      {
+        "id": "c51",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 13
+      },
+      {
+        "id": "c52",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 6
+      },
+      {
+        "id": "c53",
+        "kind": "wuzhong",
+        "suit": "heart",
+        "rank": 10
+      },
+      {
+        "id": "c54",
+        "kind": "wuzhong",
+        "suit": "spade",
+        "rank": 3
+      },
+      {
+        "id": "c55",
+        "kind": "wuzhong",
+        "suit": "club",
+        "rank": 9
+      },
+      {
+        "id": "c56",
+        "kind": "wuzhong",
+        "suit": "diamond",
+        "rank": 2
+      }
+    ],
+    "junzheng": [
+      {
+        "id": "c0",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 10
+      },
+      {
+        "id": "c1",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 3
+      },
+      {
+        "id": "c2",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 9
+      },
+      {
+        "id": "c3",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 2
+      },
+      {
+        "id": "c4",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 8
+      },
+      {
+        "id": "c5",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 1
+      },
+      {
+        "id": "c6",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 7
+      },
+      {
+        "id": "c7",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 13
+      },
+      {
+        "id": "c8",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 6
+      },
+      {
+        "id": "c9",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 12
+      },
+      {
+        "id": "c10",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 5
+      },
+      {
+        "id": "c11",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 11
+      },
+      {
+        "id": "c12",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 4
+      },
+      {
+        "id": "c13",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 10
+      },
+      {
+        "id": "c14",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 3
+      },
+      {
+        "id": "c15",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 9
+      },
+      {
+        "id": "c16",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 2
+      },
+      {
+        "id": "c17",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 8
+      },
+      {
+        "id": "c18",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 1
+      },
+      {
+        "id": "c19",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 7
+      },
+      {
+        "id": "c20",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 13
+      },
+      {
+        "id": "c21",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 6
+      },
+      {
+        "id": "c22",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 12
+      },
+      {
+        "id": "c23",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 5
+      },
+      {
+        "id": "c24",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 11
+      },
+      {
+        "id": "c25",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 4
+      },
+      {
+        "id": "c26",
+        "kind": "sha",
+        "suit": "spade",
+        "rank": 10
+      },
+      {
+        "id": "c27",
+        "kind": "sha",
+        "suit": "club",
+        "rank": 3
+      },
+      {
+        "id": "c28",
+        "kind": "sha",
+        "suit": "heart",
+        "rank": 9
+      },
+      {
+        "id": "c29",
+        "kind": "sha",
+        "suit": "diamond",
+        "rank": 2
+      },
+      {
+        "id": "c30",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 4
+      },
+      {
+        "id": "c31",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 10
+      },
+      {
+        "id": "c32",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 3
+      },
+      {
+        "id": "c33",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 9
+      },
+      {
+        "id": "c34",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 2
+      },
+      {
+        "id": "c35",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 8
+      },
+      {
+        "id": "c36",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 1
+      },
+      {
+        "id": "c37",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 7
+      },
+      {
+        "id": "c38",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 13
+      },
+      {
+        "id": "c39",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 6
+      },
+      {
+        "id": "c40",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 12
+      },
+      {
+        "id": "c41",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 5
+      },
+      {
+        "id": "c42",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 11
+      },
+      {
+        "id": "c43",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 4
+      },
+      {
+        "id": "c44",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 10
+      },
+      {
+        "id": "c45",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 3
+      },
+      {
+        "id": "c46",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 9
+      },
+      {
+        "id": "c47",
+        "kind": "tao",
+        "suit": "diamond",
+        "rank": 2
+      },
+      {
+        "id": "c48",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 8
+      },
+      {
+        "id": "c49",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 1
+      },
+      {
+        "id": "c50",
+        "kind": "tao",
+        "suit": "diamond",
+        "rank": 7
+      },
+      {
+        "id": "c51",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 13
+      },
+      {
+        "id": "c52",
+        "kind": "tao",
+        "suit": "heart",
+        "rank": 6
+      },
+      {
+        "id": "c53",
+        "kind": "wuzhong",
+        "suit": "heart",
+        "rank": 10
+      },
+      {
+        "id": "c54",
+        "kind": "wuzhong",
+        "suit": "spade",
+        "rank": 3
+      },
+      {
+        "id": "c55",
+        "kind": "wuzhong",
+        "suit": "club",
+        "rank": 9
+      },
+      {
+        "id": "c56",
+        "kind": "wuzhong",
+        "suit": "diamond",
+        "rank": 2
+      },
+      {
+        "id": "c57",
+        "kind": "jiu",
+        "suit": "spade",
+        "rank": 2
+      },
+      {
+        "id": "c58",
+        "kind": "jiu",
+        "suit": "club",
+        "rank": 8
+      },
+      {
+        "id": "c59",
+        "kind": "jiu",
+        "suit": "diamond",
+        "rank": 1
+      },
+      {
+        "id": "c60",
+        "kind": "jiu",
+        "suit": "spade",
+        "rank": 7
+      },
+      {
+        "id": "c61",
+        "kind": "jiu",
+        "suit": "club",
+        "rank": 13
+      },
+      {
+        "id": "c62",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 10
+      },
+      {
+        "id": "c63",
+        "kind": "shan",
+        "suit": "diamond",
+        "rank": 3
+      },
+      {
+        "id": "c64",
+        "kind": "shan",
+        "suit": "heart",
+        "rank": 9
+      },
+      {
+        "id": "c65",
+        "kind": "tommy",
+        "suit": "club",
+        "rank": 3
+      },
+      {
+        "id": "c66",
+        "kind": "tommy",
+        "suit": "diamond",
+        "rank": 9
+      },
+      {
+        "id": "c67",
+        "kind": "browning",
+        "suit": "spade",
+        "rank": 1
+      },
+      {
+        "id": "c68",
+        "kind": "browning",
+        "suit": "heart",
+        "rank": 7
+      },
+      {
+        "id": "c69",
+        "kind": "mauser",
+        "suit": "club",
+        "rank": 10
+      },
+      {
+        "id": "c70",
+        "kind": "mauser",
+        "suit": "spade",
+        "rank": 3
+      },
+      {
+        "id": "c71",
+        "kind": "sniper",
+        "suit": "heart",
+        "rank": 12
+      },
+      {
+        "id": "c72",
+        "kind": "vest",
+        "suit": "club",
+        "rank": 7
+      },
+      {
+        "id": "c73",
+        "kind": "mirror",
+        "suit": "spade",
+        "rank": 1
+      },
+      {
+        "id": "c74",
+        "kind": "mirror",
+        "suit": "club",
+        "rank": 7
+      },
+      {
+        "id": "c75",
+        "kind": "car",
+        "suit": "spade",
+        "rank": 7
+      },
+      {
+        "id": "c76",
+        "kind": "car",
+        "suit": "heart",
+        "rank": 13
+      },
+      {
+        "id": "c77",
+        "kind": "moto",
+        "suit": "diamond",
+        "rank": 12
+      },
+      {
+        "id": "c78",
+        "kind": "moto",
+        "suit": "heart",
+        "rank": 5
+      },
+      {
+        "id": "c79",
+        "kind": "moto",
+        "suit": "spade",
+        "rank": 11
+      },
+      {
+        "id": "c80",
+        "kind": "juedou",
+        "suit": "spade",
+        "rank": 8
+      },
+      {
+        "id": "c81",
+        "kind": "juedou",
+        "suit": "club",
+        "rank": 1
+      },
+      {
+        "id": "c82",
+        "kind": "juedou",
+        "suit": "diamond",
+        "rank": 7
+      },
+      {
+        "id": "c83",
+        "kind": "nanman",
+        "suit": "spade",
+        "rank": 11
+      },
+      {
+        "id": "c84",
+        "kind": "nanman",
+        "suit": "club",
+        "rank": 4
+      },
+      {
+        "id": "c85",
+        "kind": "nanman",
+        "suit": "spade",
+        "rank": 10
+      },
+      {
+        "id": "c86",
+        "kind": "wanjian",
+        "suit": "heart",
+        "rank": 4
+      },
+      {
+        "id": "c90",
+        "kind": "chai",
+        "suit": "spade",
+        "rank": 12
+      },
+      {
+        "id": "c91",
+        "kind": "chai",
+        "suit": "club",
+        "rank": 5
+      },
+      {
+        "id": "c92",
+        "kind": "chai",
+        "suit": "heart",
+        "rank": 11
+      },
+      {
+        "id": "c93",
+        "kind": "chai",
+        "suit": "spade",
+        "rank": 4
+      },
+      {
+        "id": "c94",
+        "kind": "chai",
+        "suit": "club",
+        "rank": 10
+      },
+      {
+        "id": "c95",
+        "kind": "shun",
+        "suit": "diamond",
+        "rank": 4
+      },
+      {
+        "id": "c96",
+        "kind": "shun",
+        "suit": "spade",
+        "rank": 10
+      },
+      {
+        "id": "c97",
+        "kind": "shun",
+        "suit": "diamond",
+        "rank": 3
+      },
+      {
+        "id": "c98",
+        "kind": "shun",
+        "suit": "club",
+        "rank": 9
+      },
+      {
+        "id": "c99",
+        "kind": "shinjibag",
+        "suit": "club",
+        "rank": 10
+      },
+      {
+        "id": "c100",
+        "kind": "shinjibag",
+        "suit": "diamond",
+        "rank": 3
+      },
+      {
+        "id": "c101",
+        "kind": "wuxie",
+        "suit": "spade",
+        "rank": 11
+      },
+      {
+        "id": "c102",
+        "kind": "wuxie",
+        "suit": "club",
+        "rank": 12
+      },
+      {
+        "id": "c103",
+        "kind": "wuxie",
+        "suit": "diamond",
+        "rank": 12
+      },
+      {
+        "id": "c104",
+        "kind": "wuxie",
+        "suit": "heart",
+        "rank": 13
+      },
+      {
+        "id": "c105",
+        "kind": "ansha",
+        "suit": "spade",
+        "rank": 1
+      },
+      {
+        "id": "c106",
+        "kind": "ansha",
+        "suit": "club",
+        "rank": 9
+      }
+    ]
+  },
+  "profiles": {
+    "identity8": {
+      "count": 8,
+      "family": "identity",
+      "deck": "junzheng",
+      "hand": 4,
+      "victory": "identity",
+      "roles": [
+        "commander",
+        "staff",
+        "staff",
+        "rebel",
+        "rebel",
+        "rebel",
+        "rebel",
+        "agent"
+      ],
+      "healthByRole": {
+        "commander": 1
+      }
+    },
+    "identity5": {
+      "count": 5,
+      "family": "identity",
+      "deck": "junzheng",
+      "hand": 4,
+      "victory": "identity",
+      "roles": [
+        "commander",
+        "staff",
+        "agent",
+        "rebel",
+        "rebel"
+      ],
+      "healthByRole": {
+        "commander": 1
+      }
+    },
+    "team4": {
+      "count": 4,
+      "family": "team",
+      "deck": "junzheng",
+      "hand": 4,
+      "victory": "teams",
+      "seatTeams": [
+        "alpha",
+        "beta",
+        "beta",
+        "alpha"
+      ],
+      "seatHands": {
+        "4": 5
+      }
+    },
+    "landlord3": {
+      "count": 3,
+      "family": "team",
+      "deck": "junzheng",
+      "hand": 4,
+      "victory": "teams",
+      "seatTeams": [
+        "landlord",
+        "farmers",
+        "farmers"
+      ],
+      "healthByTeam": {
+        "landlord": 1
+      }
+    },
+    "demo6": {
+      "family": "practice",
+      "count": 6,
+      "deck": "basic",
+      "skillDeck": "junzheng",
+      "hand": 4,
+      "victory": "practice",
+      "openingHand": [
+        "sha",
+        "sha",
+        "shan",
+        "tao"
+      ],
+      "skillOpeningHand": [
+        "sha",
+        "wuzhong",
+        "shan",
+        "tao"
+      ]
+    }
+  },
+  "victories": {
+    "teams": [
+      {
+        "when": "noneAlive",
+        "winners": "none",
+        "title": "平局",
+        "detail": "双方均无存活角色。"
+      },
+      {
+        "when": "oneTeam",
+        "winners": "survivingTeam",
+        "title": "{team}获胜",
+        "detail": "敌方已全部阵亡，队伍全体成员共享胜利。"
+      }
+    ],
+    "practice": [
+      {
+        "when": "viewerDead",
+        "winners": "alive",
+        "title": "你已阵亡",
+        "detail": "演示对局结束。"
+      },
+      {
+        "when": "oneAlive",
+        "winners": "alive",
+        "title": "{survivor} 存活到最后",
+        "detail": "演示对局结束。"
+      }
+    ],
+    "identity": [
+      {
+        "when": "roleEliminated",
+        "role": "commander",
+        "onlySurvivorRole": "agent",
+        "winners": "alive",
+        "title": "特务获胜",
+        "detail": "特务清除了所有对手，最后击败了司令。"
+      },
+      {
+        "when": "roleEliminated",
+        "role": "commander",
+        "winners": "roles",
+        "roles": [
+          "rebel"
+        ],
+        "title": "叛徒获胜",
+        "detail": "司令阵亡，叛徒阵营获胜。"
+      },
+      {
+        "when": "onlyRolesAlive",
+        "roles": [
+          "commander",
+          "staff"
+        ],
+        "winners": "roles",
+        "title": "司令获胜",
+        "detail": "叛徒与特务已全部肃清，司令与参谋获胜。"
+      }
+    ]
+  },
+  "effects": {
+    "sha": {
+      "use": "attack",
+      "amount": 1,
+      "needsTarget": true
+    },
+    "shan": {
+      "use": "dodge"
+    },
+    "tao": {
+      "use": "heal",
+      "amount": 1
+    },
+    "jiu": {
+      "use": "drink",
+      "amount": 1
+    },
+    "wuzhong": {
+      "use": "draw",
+      "amount": 2
+    },
+    "juedou": {
+      "use": "duel",
+      "amount": 1,
+      "needsTarget": true
+    },
+    "nanman": {
+      "use": "areaResponse",
+      "amount": 1,
+      "response": "sha"
+    },
+    "wanjian": {
+      "use": "areaResponse",
+      "amount": 1,
+      "response": "shan"
+    },
+    "ansha": {
+      "use": "assassination",
+      "amount": 1,
+      "needsTarget": true
+    },
+    "chai": {
+      "use": "discardTarget",
+      "needsTarget": true
+    },
+    "shun": {
+      "use": "steal",
+      "needsTarget": true
+    },
+    "wuxie": {
+      "use": "counter"
+    },
+    "tommy": {
+      "use": "equip",
+      "slot": "weapon",
+      "range": 1
+    },
+    "browning": {
+      "use": "equip",
+      "slot": "weapon",
+      "range": 2
+    },
+    "mauser": {
+      "use": "equip",
+      "slot": "weapon",
+      "range": 3
+    },
+    "sniper": {
+      "use": "equip",
+      "slot": "weapon",
+      "range": 5
+    },
+    "vest": {
+      "use": "equip",
+      "slot": "armor"
+    },
+    "mirror": {
+      "use": "equip",
+      "slot": "armor"
+    },
+    "car": {
+      "use": "equip",
+      "slot": "plus"
+    },
+    "shinjibag": {
+      "use": "equip",
+      "slot": "armor"
+    },
+    "moto": {
+      "use": "equip",
+      "slot": "minus"
+    }
+  }
+}

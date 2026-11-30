@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 
 	"mingrensha/backend/internal/characterpkg"
 	"mingrensha/backend/internal/content"
+	"mingrensha/backend/internal/ruleprogram"
 )
 
 // Sequential image decoding and ZIP construction keep peak memory bounded on
@@ -19,8 +21,14 @@ import (
 var characterPackageSlots = make(chan struct{}, 1)
 
 func (a *API) characterPackageRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/v1/catalog/releases/{id}/manifest", a.packageManifest)
+	mux.HandleFunc("GET /api/v1/catalog/releases/{id}/packages/{digest}", a.releasedPackage)
+	mux.HandleFunc("GET /api/v1/package-assets/{digest}/{asset}", a.releasedPackageMedia)
+
 	for pattern, handler := range map[string]http.HandlerFunc{
 		"GET /api/v1/admin/character-packages/capabilities": a.characterPackageCapabilities,
+		"GET /api/v1/admin/character-packages/dependencies": a.packageDependencies,
+		"GET /api/v1/admin/character-packages/diff":         a.packageDraftDiff,
 		"GET /api/v1/admin/character-packages":              a.characterPackages,
 		"POST /api/v1/admin/character-packages/import":      a.importCharacterPackage,
 		"GET /api/v1/admin/character-packages/{id}/export":  a.exportCharacterPackage,
@@ -34,11 +42,11 @@ func packageCapabilities() ([]string, []string) {
 	for _, c := range content.Capabilities() {
 		engine = append(engine, c.Handler)
 	}
-	return engine, []string{"wave", "petals", "transform", "form-change"}
+	return append(engine, characterpkg.V2EngineCapabilities...), characterpkg.V2UICapabilities
 }
 func (a *API) characterPackageCapabilities(w http.ResponseWriter, r *http.Request) {
 	engine, ui := packageCapabilities()
-	write(w, 200, map[string]any{"formatVersion": 1, "engineCapabilities": engine, "uiCapabilities": ui, "skillCapabilities": content.Capabilities(), "limits": map[string]int{"compressedBytes": characterpkg.MaxCompressed, "expandedBytes": characterpkg.MaxExpanded, "files": characterpkg.MaxFiles, "jsonBytes": characterpkg.MaxJSON, "collectionBytes": 80 * 1024 * 1024}, "supportedImageTypes": []string{"image/png", "image/jpeg"}})
+	write(w, 200, map[string]any{"formatVersion": 2, "supportedFormatVersions": []int{1, 2}, "packageKinds": []string{"character", "skin"}, "ruleLanguage": ruleprogram.Language(), "versionRanges": []string{"exact", "^"}, "engineCapabilities": engine, "uiCapabilities": ui, "skillCapabilities": content.Capabilities(), "limits": map[string]int{"compressedBytes": characterpkg.MaxCompressed, "expandedBytes": characterpkg.MaxExpanded, "files": characterpkg.MaxFiles, "jsonBytes": characterpkg.MaxJSON, "collectionBytes": 80 * 1024 * 1024}, "supportedImageTypes": []string{"image/png", "image/jpeg", "image/webp"}, "supportedAudioTypes": []string{"audio/ogg"}})
 }
 func (a *API) characterPackages(w http.ResponseWriter, r *http.Request) {
 	items, err := a.Store.CharacterPackages(r.Context())
@@ -131,7 +139,7 @@ func (a *API) importCharacterPackage(w http.ResponseWriter, r *http.Request) {
 	engine, ui := packageCapabilities()
 	p, err := characterpkg.Read(in.File, engine, ui)
 	if err != nil {
-		problem(w, 422, "INVALID_CHARACTER_PACKAGE", err.Error())
+		write(w, 422, map[string]any{"error": map[string]any{"code": "INVALID_CHARACTER_PACKAGE", "message": err.Error(), "issues": []characterpkg.Issue{characterpkg.Diagnostic(err)}}})
 		return
 	}
 	result, err := a.Store.ImportCharacterPackage(r.Context(), identity(r).user.ID, in.Revision, in.Reason, in.ReplaceID, p, in.File)
@@ -179,7 +187,7 @@ func (a *API) exportCharacterPackage(w http.ResponseWriter, r *http.Request) {
 		}
 		raw, err = a.Store.OriginalCharacterPackage(r.Context(), id, version, packageID)
 	} else {
-		raw, err = a.Store.ExportDraftCharacterPackage(r.Context(), identity(r).user.ID, id)
+		raw, err = a.Store.ExportDraftCharacterPackage(r.Context(), identity(r).user.ID, id, r.URL.Query().Get("ruleset") == "salon")
 	}
 	if !a.contentError(w, err) {
 		sendCharacterArchive(w, r, id+".mrs-character.zip", raw)
@@ -194,8 +202,71 @@ func (a *API) exportAllCharacterPackages(w http.ResponseWriter, r *http.Request)
 		problem(w, 400, "INVALID_FIELDS", "集合导出仅支持当前草稿")
 		return
 	}
-	raw, err := a.Store.ExportAllCharacterPackages(r.Context(), identity(r).user.ID)
+	raw, err := a.Store.ExportAllCharacterPackages(r.Context(), identity(r).user.ID, r.URL.Query().Get("ruleset") == "salon")
 	if !a.contentError(w, err) {
 		sendCharacterArchive(w, r, "characters.mrs-collection.zip", raw)
 	}
+}
+
+func (a *API) packageManifest(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var d content.Document
+	if id == "current" {
+		raw, _, err := a.Store.Catalog(r.Context())
+		if a.contentError(w, err) {
+			return
+		}
+		if err = json.Unmarshal(raw, &d); err != nil {
+			a.internal(w, err)
+			return
+		}
+	} else {
+		var err error
+		d, err = a.Store.CatalogRelease(r.Context(), id)
+		if a.contentError(w, err) {
+			return
+		}
+	}
+	w.Header().Set("ETag", strconv.Quote(d.ID))
+	if r.Header.Get("If-None-Match") == strconv.Quote(d.ID) {
+		w.WriteHeader(304)
+		return
+	}
+	if id != "current" {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	write(w, 200, content.IndexForDocument(d))
+}
+func (a *API) releasedPackage(w http.ResponseWriter, r *http.Request) {
+	digest := r.PathValue("digest")
+	if !content.AssetID.MatchString(digest) {
+		http.NotFound(w, r)
+		return
+	}
+	b, e := a.Store.PublishedPackage(r.Context(), r.PathValue("id"), digest)
+	if a.contentError(w, e) {
+		return
+	}
+	servePackageBytes(w, r, digest, "application/zip", b)
+}
+func (a *API) releasedPackageMedia(w http.ResponseWriter, r *http.Request) {
+	digest, asset := r.PathValue("digest"), r.PathValue("asset")
+	if !content.AssetID.MatchString(digest) || !content.AssetID.MatchString(asset) {
+		http.NotFound(w, r)
+		return
+	}
+	m, e := a.Store.PublishedPackageMedia(r.Context(), digest, asset)
+	if a.contentError(w, e) {
+		return
+	}
+	servePackageBytes(w, r, asset, m.MIME, m.Bytes)
+}
+func servePackageBytes(w http.ResponseWriter, r *http.Request, id, mime string, b []byte) {
+	w.Header().Set("Content-Type", mime)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("ETag", strconv.Quote(id))
+	w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+	http.ServeContent(w, r, id, time.Time{}, bytes.NewReader(b))
 }

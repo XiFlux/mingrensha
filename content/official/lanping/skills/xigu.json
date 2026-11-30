@@ -1,0 +1,12 @@
+{
+  "id": "xigu",
+  "name": "戏骨",
+  "tag": "锁定技",
+  "text": "你不成为【帮派火并】与【枪林弹雨】的目标。",
+  "program": {
+    "immuneTo": [
+      "nanman",
+      "wanjian"
+    ]
+  }
+}

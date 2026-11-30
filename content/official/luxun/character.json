@@ -1,0 +1,18 @@
+{
+  "id": "luxun",
+  "name": "鲁迅",
+  "faction": "中立",
+  "female": false,
+  "maxHp": 3,
+  "portrait": "assets/portraits/stories/luxun.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#1f1f1f",
+    "#4a3f2a"
+  ],
+  "brief": "横眉冷对千夫指，俯首甘为孺子牛。",
+  "biography": "本名周树人，浙江绍兴人。写有《狂人日记》《阿Q正传》。晚年在上海提倡新兴木刻，为青年版画作者介绍作品、组织讲习。",
+  "hp": 3,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

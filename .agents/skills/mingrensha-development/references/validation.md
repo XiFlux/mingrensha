@@ -73,3 +73,7 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 提交前检查 `git diff --check` 和完整工作区差异，确认没有真实凭据、玩家数据、无关工具和缓存；新文件也要检查。更改架构、规则依据、协议、生成链路或测试入口时，同步更新本技能受影响段落。不要将此次新写文档声称为已启用的 CI 或分支保护。
 
 修改内置角色包后运行 `npm run export:backend` 和 `npm run content:check`，用上个发布版已初始化的测试库复测升级、重复 seed 与既有目录引用。宝塔的源码构建和 ZIP 打包均按本次角色包清单收录文件；核对产物时可在构建缓存中放入一份已淘汰的包，确认它未进入发布目录。
+
+## 角色包与增量更新
+
+运行 `go test ./internal/characterpkg ./internal/localgame/current ./internal/store`（backend 目录）与 `npm run check:art-cache`。下载检查以实际角色重打一个补丁版本，模拟损坏、续传、旧页与热启动；数据库测试需要隔离的 PostgreSQL。用 `packctl init / validate / simulate / pack / migrate` 检查作者入口。

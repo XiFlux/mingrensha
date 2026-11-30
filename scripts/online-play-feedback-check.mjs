@@ -2,11 +2,24 @@
 import assert from 'node:assert/strict';
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { createDecipheriv } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { checkDecisionPrediction } from './online-prediction-scenarios.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
+const dist = path.join(project,'dist');
+const builtHTML = await readFile(path.join(dist,'index.html'),'utf8');
+const manifestURL = builtHTML.match(/\/_art\/manifests\/[a-f0-9]{64}\.json/)?.[0];
+if (!manifestURL) throw new Error('Expected a production build with a pinned character catalog');
+const art = JSON.parse(await readFile(path.join(dist,manifestURL),'utf8'));
+const media = new Map(art.files.map(entry => [entry.path,entry]));
+async function installedAsset(entry) {
+  const bytes = await readFile(path.join(dist,'_art/blobs',entry.hash+'.bin'));
+  const decipher = createDecipheriv('aes-256-gcm',Buffer.from(art.key,'base64'),bytes.subarray(0,12));
+  decipher.setAuthTag(bytes.subarray(-16));
+  return Buffer.concat([decipher.update(bytes.subarray(12,-16)),decipher.final()]);
+}
 const origin = 'http://127.0.0.1:44123';
 const index = (await readFile(path.join(project, 'dist/index.html'), 'utf8'))
   .replace(/<meta name="mrs-art-manifest"[^>]*>/, '');
@@ -77,7 +90,7 @@ function installRoom(mode) {
       test.far=ranged.find(id=>!close.includes(id));
       if(test.near==null||test.far==null) throw Error('Range fixture needs near and distant legal targets');
     }
-    room = {code,status:'playing',mode:gameMode,ruleset:'salon',engine:'salon-v4',matchId:'feedback-test',
+    room = {code,status:'playing',mode:gameMode,ruleset:'salon',engine:'salon-v4',matchId:'feedback-test',salonCharacters:native('CHARACTERS'),
       self:0,host:0,version:1,turn:0,round:1,phase:salon.phase,salonActor:0,salon,
       members:salon.players.map((p,i)=>({uid:'test'+i,seat:i,nickname:'测试'+i,online:true,alive:true,
         charId:p.charId,ready:true,confirmed:true,hp:p.hp,maxHp:p.maxHp,skills:{},equips:{}})),
@@ -85,7 +98,8 @@ function installRoom(mode) {
       serverTime:Date.now(),deadline:Date.now()+3600000,...(legacy ? {} : {localSelection:true})};
     if(mode==='equipment-calibration'||rangeTest){
       room.catalogId='prediction-fixture';
-      room.prediction={schema:1,revision:'salon-prediction-1',catalogId:room.catalogId,equipment:true};
+      room.salonRulesDigest=room.salon?.packRulesDigest;
+      room.prediction={schema:1,revision:'salon-prediction-2',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true};
       room.salonClock={id:room.deadline,actor:0,kind:'play',shared:false,startedAt:room.serverTime,durationMs:3600000};
       room.predictionFacts={attackRange:native('attackRange',full,0)};
     }
@@ -162,14 +176,15 @@ function installRoom(mode) {
     test.push();
   };
   test.push = () => stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));
-  if (mode.startsWith('prediction-') || mode==='unknown-revision') {
-    const draft=mode==='unknown-revision'?'discard':mode.slice('prediction-'.length);
+  if (mode.startsWith('prediction-') || mode==='unknown-revision' || mode==='mismatched-digest') {
+    const draft=mode.startsWith('prediction-')?mode.slice('prediction-'.length):'discard';
     const windowId=4816, catalogId='prediction-fixture';
     const publishDecision=()=>{
       const salon=native('playerView',full,0);
       const startedAt=Date.now()-1000, durationMs=90000;
-      room={...room,version:room.version+1,phase:salon.phase,salon,salonActor:0,catalogId,localSelection:false,
-        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-1',schema:1,catalogId,equipment:true,draft,windowId},
+      const digest=mode==='mismatched-digest'?'different-release':salon.packRulesDigest;
+      room={...room,version:room.version+1,phase:salon.phase,salon,salonActor:0,catalogId,localSelection:false,salonRulesDigest:digest,
+        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-2',schema:1,catalogId,rulesDigest:digest,equipment:true,draft,windowId},
         salonClock:{id:windowId,actor:0,kind:draft,shared:false,startedAt,durationMs},
         serverTime:Date.now(),deadline:startedAt+durationMs};
       test.push();
@@ -285,7 +300,8 @@ function installRoom(mode) {
         salonClock:{id:deadline,actor:decision.actor,kind:decision.kind,shared:decision.shared,startedAt:starts,durationMs}};
       if(mode==='clock-prediction'){
         room.catalogId='prediction-fixture';
-        room.prediction={schema:1,revision:'salon-prediction-1',catalogId:room.catalogId,equipment:true,
+        room.salonRulesDigest=room.salon?.packRulesDigest;
+      room.prediction={schema:1,revision:'salon-prediction-2',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true,
           ...(decision.actor===0&&salon.skillPrompt?.type==='wuxie'?{draft:'wuxie',windowId:deadline}:{})};
         room.receipt=step==='push-command'?{matchId:room.matchId,commandId:held.at(-1).cmd.commandId,appliedVersion:room.version}:undefined;
       }
@@ -318,7 +334,9 @@ async function check(mode) {
       const url=new URL(route.request().url());
       if (url.origin!==origin || route.request().method()!=='GET' || url.pathname.startsWith('/api/')) return route.abort();
       if (url.pathname==='/') return route.fulfill({contentType:'text/html',body:index});
-      const base=path.resolve(project,url.pathname.startsWith('/assets/')?'public':'dist');
+      const entry = media.get(url.pathname);
+      if (entry) return route.fulfill({body:await installedAsset(entry),contentType:entry.mime});
+      const base=dist;
       const file=path.resolve(base,'.'+decodeURIComponent(url.pathname));
       if (!file.startsWith(base+path.sep)) return route.abort();
       try { await route.fulfill({body:await readFile(file),contentType:mime[path.extname(file)]||'application/octet-stream'}); }
@@ -329,7 +347,8 @@ async function check(mode) {
     page.setDefaultTimeout(8000);
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/?view=online&table=landlord3&room=123456',{waitUntil:'domcontentloaded'});
-    await page.locator('.hand-card').first().waitFor({timeout:45000});
+    try { await page.locator('.hand-card').first().waitFor({timeout:45000}); }
+    catch (cause) { throw new Error(mode+' failed to enter the table: '+(await page.locator('body').innerText()).slice(0,500)+' '+errors.join(', '),{cause}); }
     if(mode==='skill-cues'){
       await page.evaluate(()=>roomTest.activate());
       await page.locator('[data-pid="1"] .skill-flash strong').filter({hasText:'毁堤'}).waitFor();
@@ -361,7 +380,7 @@ async function check(mode) {
       console.log('PASS range-targets (corrected range removes only the distant target; card and nearby choices remain usable)');
       return;
     }
-    if(mode==='unknown-revision'){
+    if(mode==='unknown-revision'||mode==='mismatched-digest'){
       const {cards}=await page.evaluate(()=>roomTest.openDecision());
       await page.getByRole('button',{name:'确认弃牌',exact:true}).waitFor();
       await page.locator('.hand-card[data-card="'+cards[0]+'"]').press('Enter');
@@ -373,7 +392,7 @@ async function check(mode) {
       await mkdir(output,{recursive:true});
       await page.locator('.dock').screenshot({path:output+'/discard-authoritative-wait.png'});
       assert.deepEqual(errors,[]);
-      console.log('PASS unknown-revision (different rule revision uses authoritative card selection)');
+      console.log('PASS '+mode+' (incompatible rules use authoritative card selection)');
       return;
     }
     if (mode.startsWith('prediction-')) {
@@ -693,7 +712,7 @@ async function check(mode) {
 }
 const modes=process.argv.slice(2);
 try {
-  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','skill-cues'];
+  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','mismatched-digest','skill-cues'];
   for (const mode of modes.length ? modes : scenarios) {
     assert.ok(scenarios.includes(mode),'Unknown scenario '+mode);
     await check(mode);

@@ -11,7 +11,7 @@ using Microsoft.Web.WebView2.WinForms;
 
 [assembly: System.Reflection.AssemblyTitle("名人杀 · 海上暗局")]
 [assembly: System.Reflection.AssemblyProduct("名人杀 · 海上暗局")]
-[assembly: System.Reflection.AssemblyFileVersion("0.1.5.17")]
+[assembly: System.Reflection.AssemblyFileVersion("0.1.5.18")]
 
 internal sealed class Salon : Form
 {
@@ -52,7 +52,12 @@ internal sealed class Salon : Form
             string content = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "game");
             if (!File.Exists(Path.Combine(content, "index.html")))
                 throw new FileNotFoundException("请解压整个试玩包，将 game 目录与游戏程序放在一起。");
-            string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MingRenSha", "Salon");
+            string profile = Environment.GetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER");
+            // A drive-relative path such as C:profile also counts as rooted on .NET Framework.
+            if (String.IsNullOrWhiteSpace(profile) || Path.GetPathRoot(profile).Length < 3)
+                profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MingRenSha", "Salon");
+            else
+                profile = Path.GetFullPath(profile);
             var environment = await CoreWebView2Environment.CreateAsync(null, profile);
             await view.EnsureCoreWebView2Async(environment);
             if (IsDisposed) return;

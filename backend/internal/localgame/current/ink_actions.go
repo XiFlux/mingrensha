@@ -105,8 +105,8 @@ func revealInkType(args ...V) V {
 		var vr V = argument(args, 0)
 		return binary("!==", field(vr, "cardId"), field(vc, "id"))
 	}))}, vrecord)}, pair{"inkDeclare", nil})
-	var matched V = binary("===", field(field(vCARD_DEFS, field(vc, "kind")), "type"), declaredType)
-	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 声明墨水牌为", declaredType, "，展示", cardLabel(vc), "（", field(field(vCARD_DEFS, field(vc, "kind")), "type"), "）", choose(matched, func() V { return "，类型相符。" }, func() V { return "，类型不符，视为弃置。" }), ""), "system")
+	var matched V = binary("===", field(field(cardDefinitions(vs), field(vc, "kind")), "type"), declaredType)
+	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 声明墨水牌为", declaredType, "，展示", cardLabel(vc, vs), "（", field(field(cardDefinitions(vs), field(vc, "kind")), "type"), "）", choose(matched, func() V { return "，类型相符。" }, func() V { return "，类型不符，视为弃置。" }), ""), "system")
 	if truth(!truth(matched)) {
 		vnext = removePlayable(vnext, pid, field(vc, "id"))
 		vnext = recordMove(object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, vc)}), object(pair{"reason", "discard"}, pair{"from", object(pair{"pid", pid}, pair{"area", zone})}, pair{"to", object(pair{"area", "discard"})}, pair{"card", vc}))
@@ -154,11 +154,11 @@ func inkTypeReveal(args ...V) V {
 		}
 		var u V = cardUsability(vnext, pid, vc)
 		var reason V = choose(field(u, "ok"), func() V {
-			return concat("已公开，可按【", field(field(vCARD_DEFS, field(vc, "kind")), "name"), "】正常使用")
+			return concat("已公开，可按【", field(field(cardDefinitions(vs), field(vc, "kind")), "name"), "】正常使用")
 		}, func() V { return field(u, "reason") })
 		vnext = revealReason(vnext, pid, vid, reason)
 		if truth(!truth(field(u, "ok"))) {
-			vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 仅揭示", cardLabel(vc), "并留在", stay, "：", reason, "。"), "system")
+			vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 仅揭示", cardLabel(vc, vs), "并留在", stay, "：", reason, "。"), "system")
 		}
 		return object(spread{vnext}, pair{"selectedCardId", choose(binary("===", pid, call(humanId, vs)), func() V { return vid }, func() V { return field(vnext, "selectedCardId") })}, pair{"selectedTargets", array()})
 	}
@@ -171,7 +171,7 @@ func inkTypeReveal(args ...V) V {
 			return reduce(vnext, object(pair{"type", "RESPOND"}, pair{"cardId", vid}))
 		}
 		if truth(field(vr, "matched")) {
-			vnext = revealReason(vnext, pid, vid, concat("实际为【", field(field(vCARD_DEFS, field(vc, "kind")), "name"), "】，不能响应本次【", field(field(vCARD_DEFS, field(field(vs, "ask"), "need")), "name"), "】要求；留在", stay, ""))
+			vnext = revealReason(vnext, pid, vid, concat("实际为【", field(field(cardDefinitions(vs), field(vc, "kind")), "name"), "】，不能响应本次【", field(field(cardDefinitions(vs), field(field(vs, "ask"), "need")), "name"), "】要求；留在", stay, ""))
 		}
 		return reduce(pushLog(vnext, concat("", nameOf(vs, pid), " 本次墨水响应未成功", choose(field(vr, "matched"), func() V { return concat("，已揭示牌留在", stay, "") }, func() V { return "" }), "。")), object(pair{"type", "GIVE_UP"}))
 	}
@@ -184,7 +184,7 @@ func inkTypeReveal(args ...V) V {
 			return processDying(useTaoOnDying(vnext, pid, vid))
 		}
 		if truth(field(vr, "matched")) {
-			vnext = revealReason(vnext, pid, vid, concat("实际为【", field(field(vCARD_DEFS, field(vc, "kind")), "name"), "】，不能用于此次救援；留在", stay, "，可选择另一张牌"))
+			vnext = revealReason(vnext, pid, vid, concat("实际为【", field(field(cardDefinitions(vs), field(vc, "kind")), "name"), "】，不能用于此次救援；留在", stay, "，可选择另一张牌"))
 		}
 		return vnext
 	}
@@ -193,7 +193,7 @@ func inkTypeReveal(args ...V) V {
 		return playWuxie(ready, pid, vid)
 	}
 	if truth(field(vr, "matched")) {
-		vnext = revealReason(ready, pid, vid, concat("实际为【", field(field(vCARD_DEFS, field(vc, "kind")), "name"), "】，不能抵消锦囊；留在", stay, ""))
+		vnext = revealReason(ready, pid, vid, concat("实际为【", field(field(cardDefinitions(vs), field(vc, "kind")), "name"), "】，不能抵消锦囊；留在", stay, ""))
 	} else {
 		vnext = ready
 	}
@@ -225,7 +225,7 @@ func aiInkGamble(args ...V) V {
 		return object(pair{"state", field(vr, "state")}, pair{"card", ink})
 	}
 	return object(pair{"state", choose(field(vr, "matched"), func() V {
-		return revealReason(field(vr, "state"), pid, field(ink, "id"), concat("实际为【", field(field(vCARD_DEFS, field(ink, "kind")), "name"), "】，不能响应本次要求；留在", stay, ""))
+		return revealReason(field(vr, "state"), pid, field(ink, "id"), concat("实际为【", field(field(cardDefinitions(vs), field(ink, "kind")), "name"), "】，不能响应本次要求；留在", stay, ""))
 	}, func() V { return field(vr, "state") })})
 }
 
@@ -234,14 +234,14 @@ func inkDeclareOptions(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vc V = argument(args, 2)
-	return method(method(method(method(vObject, "keys", vCARD_DEFS), "filter", fn(func(args ...V) V {
+	return method(method(method(method(vObject, "keys", cardDefinitions(vs)), "filter", fn(func(args ...V) V {
 		var vk V = argument(args, 0)
 		return and(and(binary("!==", vk, "shan"), func() V { return binary("!==", vk, "wuxie") }), func() V { return xuewangReady(vs, pid, vk) })
 	})), "filter", fn(func(args ...V) V {
 		var vk V = argument(args, 0)
 		var probe V = object(spread{vc}, pair{"kind", vk}, pair{"ink", false})
 		return and(field(cardUsability(vs, pid, probe), "ok"), func() V {
-			return or(!truth(field(field(vCARD_DEFS, vk), "needsTarget")), func() V { return binary(">", field(legalTargets(vs, pid, probe), "length"), float64(0)) })
+			return or(!truth(field(field(cardDefinitions(vs), vk), "needsTarget")), func() V { return binary(">", field(legalTargets(vs, pid, probe), "length"), float64(0)) })
 		})
 	})), "map", fn(func(args ...V) V {
 		var vkind V = argument(args, 0)
@@ -265,7 +265,7 @@ func inkDeclaredPlay(args ...V) V {
 	if truth(!truth(field(cardUsability(vs, pid, probe), "ok"))) {
 		return vs
 	}
-	var needT V = field(field(vCARD_DEFS, vkind), "needsTarget")
+	var needT V = field(field(cardDefinitions(vs), vkind), "needsTarget")
 	var legal V = choose(needT, func() V { return legalTargets(vs, pid, probe) }, func() V { return array() })
 	var ts V = method(method(coalesce(targets, func() V { return array() }), "filter", fn(func(args ...V) V {
 		var vt V = argument(args, 0)
@@ -274,7 +274,7 @@ func inkDeclaredPlay(args ...V) V {
 	if truth(and(needT, func() V { return !truth(field(ts, "length")) })) {
 		return vs
 	}
-	return playAs(markXuewang(vs, pid, vkind, "使用"), pid, vc, vkind, ts, concat("雪王·", field(field(vCARD_DEFS, vkind), "name"), ""))
+	return playAs(markXuewang(vs, pid, vkind, "使用"), pid, vc, vkind, ts, concat("雪王·", field(field(cardDefinitions(vs), vkind), "name"), ""))
 }
 
 /** 暂时把一张手牌当作另一种牌名使用，结算后还原实体牌的牌名（雪王只改变这一次使用） */
@@ -292,7 +292,7 @@ func playAs(args ...V) V {
 			return choose(binary("===", field(vx, "id"), field(vc, "id")), func() V { return object(spread{vx}, pair{"kind", vkind}, pair{"ink", false}) }, func() V { return vx })
 		}))})
 	}))
-	var vout V = humanOrAiPlay(vnext, pid, field(vc, "id"), choose(field(field(vCARD_DEFS, vkind), "needsTarget"), func() V { return ts }, func() V { return undef }))
+	var vout V = humanOrAiPlay(vnext, pid, field(vc, "id"), choose(field(field(cardDefinitions(vs), vkind), "needsTarget"), func() V { return ts }, func() V { return undef }))
 	var fix V = fn(func(args ...V) V {
 		var vx V = argument(args, 0)
 		return choose(binary("===", field(vx, "id"), field(vc, "id")), func() V { return object(spread{vx}, pair{"kind", field(vc, "kind")}) }, func() V { return vx })
@@ -333,7 +333,7 @@ func xuewangReady(args ...V) V {
 	var pid V = argument(args, 1)
 	var vkind V = argument(args, 2)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(or(binary("!==", field(vp, "charId"), "junpei"), func() V { return !truth(field(vp, "alive")) }), func() V { return binary("===", field(field(vCARD_DEFS, vkind), "type"), "装备牌") })) {
+	if truth(or(or(!ownsMechanic(vp, "ink-conversion"), func() V { return !truth(field(vp, "alive")) }), func() V { return binary("===", field(field(cardDefinitions(vs), vkind), "type"), "装备牌") })) {
 		return false
 	}
 	return and(!truth(method(coalesce(field(vp, "xuewang"), func() V { return array() }), "includes", vkind)), func() V {
@@ -353,7 +353,7 @@ func markXuewang(args ...V) V {
 		return object(spread{vp}, pair{"xuewang", array(spread{coalesce(field(vp, "xuewang"), func() V { return array() })}, vkind)})
 	}))
 	vnext = skillActivationCue(vnext, pid, "xuewang")
-	return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【雪王】，将一张墨水牌当作【", field(field(vCARD_DEFS, vkind), "name"), "】", verb, "（本局已用 ", field(coalesce(field(field(field(vnext, "players"), pid), "xuewang"), func() V { return array() }), "length"), "/12 种牌名）。"), "system")
+	return pushLog(vnext, concat("", nameOf(vs, pid), " 发动【雪王】，将一张墨水牌当作【", field(field(cardDefinitions(vs), vkind), "name"), "】", verb, "（本局已用 ", field(coalesce(field(field(field(vnext, "players"), pid), "xuewang"), func() V { return array() }), "length"), "/12 种牌名）。"), "system")
 }
 
 /** 雪王后半句：其他角色使用或打出墨水牌（声明相符）时，淳平摸一张牌 */
@@ -364,10 +364,10 @@ func xuewangDraw(args ...V) V {
 	if truth(and(!truth(field(card, "ink")), func() V { return !truth(field(card, "wasInk")) })) {
 		return vs
 	}
-	var vnext V = vs
+	var vnext V = queuePackage(vs, "ink.played", pid)
 	for _, tmp80 := range items(field(vs, "players")) {
 		var vp V = tmp80
-		if truth(or(or(binary("!==", field(vp, "charId"), "junpei"), func() V { return !truth(field(vp, "alive")) }), func() V { return binary("===", field(vp, "id"), pid) })) {
+		if truth(or(or((!ownsMechanic(vp, "ink-conversion") || len(items(field(field(findPack(field(field(vp, "packSheet"), "skills"), field(field(field(vp, "packSheet"), "capabilities"), "ink-conversion")), "program"), "triggers"))) > 0), func() V { return !truth(field(vp, "alive")) }), func() V { return binary("===", field(vp, "id"), pid) })) {
 			continue
 		}
 		vnext = skillActivationCue(vnext, field(vp, "id"), "xuewang")
@@ -379,7 +379,7 @@ func jinfuUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(binary("!==", field(vp, "charId"), "junpei")) {
+	if truth(!ownsMechanic(vp, "exchange-ink")) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
@@ -452,7 +452,7 @@ func xiongboUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(binary("!==", field(vp, "charId"), "junpei")) {
+	if truth(!ownsMechanic(vp, "end-deck-poison")) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(field(vp, "xiongboUsed")) {
@@ -496,7 +496,7 @@ func huomoUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(binary("!==", field(vp, "charId"), "shinji")) {
+	if truth(!ownsMechanic(vp, "use-other-ink")) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
@@ -555,7 +555,7 @@ func huomoTakeable(args ...V) V {
 		if truth(or(!truth(field(cardUsability(probe, source, vc), "ok")), func() V { return binary("===", field(vc, "kind"), "shan") })) {
 			return false
 		}
-		return or(!truth(field(field(vCARD_DEFS, field(vc, "kind")), "needsTarget")), func() V { return binary(">", field(legalTargets(probe, source, vc), "length"), float64(0)) })
+		return or(!truth(field(field(cardDefinitions(vs), field(vc, "kind")), "needsTarget")), func() V { return binary(">", field(legalTargets(probe, source, vc), "length"), float64(0)) })
 	}))
 }
 
@@ -581,8 +581,8 @@ func huomoUse(args ...V) V {
 	}))
 	vnext = receiveCards(vnext, pid, array(vc))
 	vnext = skillActivationCue(vnext, pid, "huomo")
-	vnext = pushLog(object(spread{vnext}, pair{"huomoFree", field(vc, "id")}), concat("", nameOf(vs, pid), " 发动【活墨】，查看 ", nameOf(vs, target), " 的手牌，使用其中的墨水牌", cardLabel(vc), "。"), "system")
-	if truth(!truth(field(field(vCARD_DEFS, field(vc, "kind")), "needsTarget"))) {
+	vnext = pushLog(object(spread{vnext}, pair{"huomoFree", field(vc, "id")}), concat("", nameOf(vs, pid), " 发动【活墨】，查看 ", nameOf(vs, target), " 的手牌，使用其中的墨水牌", cardLabel(vc, vs), "。"), "system")
+	if truth(!truth(field(field(cardDefinitions(vs), field(vc, "kind")), "needsTarget"))) {
 		return object(spread{humanOrAiPlay(vnext, pid, field(vc, "id"))}, pair{"huomoFree", nil})
 	}
 	if truth(field(field(field(vnext, "players"), pid), "isHuman")) {
@@ -732,11 +732,11 @@ func dafen(args ...V) V {
 	})) {
 		return vnext
 	}
-	var vout V = vnext
+	var vout V = packageInkDiscards(prev, vnext)
 	if truth(and(call(shinjiAlive, vnext), func() V { return binary("!==", field(vnext, "discard"), field(prev, "discard")) })) {
 		var shinji V = field(method(field(vout, "players"), "find", fn(func(args ...V) V {
 			var vx V = argument(args, 0)
-			return binary("===", field(vx, "charId"), "shinji")
+			return ownsMechanic(vx, "ink-discard-loss")
 		})), "id")
 		announced := false
 		var before V = call(vSet, method(field(prev, "discard"), "map", fn(func(args ...V) V {
@@ -745,7 +745,7 @@ func dafen(args ...V) V {
 		})))
 		for _, tmp85 := range items(field(prev, "players")) {
 			var vp V = tmp85
-			if truth(or(binary("===", field(vp, "charId"), "shinji"), func() V { return !truth(field(field(field(vnext, "players"), field(vp, "id")), "alive")) })) {
+			if truth(or(ownsMechanic(vp, "ink-discard-loss"), func() V { return !truth(field(field(field(vnext, "players"), field(vp, "id")), "alive")) })) {
 				continue
 			}
 			var ink V = call(vSet, method(method(array(spread{field(vp, "hand")}, spread{coalesce(field(vp, "buildings"), func() V { return array() })}), "filter", fn(func(args ...V) V {

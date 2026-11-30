@@ -30,6 +30,14 @@ try {
         $oldFile = Join-Path $bundle $oldName
         if ([IO.File]::Exists($oldFile)) { [IO.File]::Delete($oldFile) }
     }
+    $toolsDir = Join-Path $bundle '角色包工具'
+    New-Item -ItemType Directory -Force $toolsDir | Out-Null
+    & $go -C backend build -buildvcs=false -mod=readonly -trimpath '-ldflags=-s -w' -o (Join-Path $toolsDir 'packctl.exe') ./cmd/packctl
+    if ($LASTEXITCODE) { throw 'Character package authoring tool failed to build' }
+    Copy-Item -LiteralPath 'docs/角色包框架与资源更新.md','docs/角色包规则接口-v2.md','docs/正式角色包管理与恢复.md','examples/firstguest-1.0.0.mrs-character.zip' -Destination $toolsDir
+    $schemas = Join-Path $toolsDir 'schemas'
+    New-Item -ItemType Directory -Force $schemas | Out-Null
+    Copy-Item -LiteralPath 'docs/schemas/character-package-v2.schema.json' -Destination $schemas
     $goRoot = & $go env GOROOT
     New-Item -ItemType Directory -Force (Join-Path $bundle 'licenses') | Out-Null
     Copy-Item -LiteralPath (Join-Path $goRoot 'LICENSE') -Destination (Join-Path $bundle 'licenses/Go-LICENSE.txt')
@@ -59,5 +67,8 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory($bundle, $pending, [IO.Compression.CompressionLevel]::Optimal, $true, [Text.Encoding]::UTF8)
     if ([IO.File]::Exists($zip)) { Move-Item -LiteralPath $pending -Destination $zip -Force }
     else { [IO.File]::Move($pending, $zip) }
-    Get-Item -LiteralPath $exe,$zip | Select-Object FullName,Length
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+    $checksum = "$zip.sha256"
+    [IO.File]::WriteAllText($checksum, "$hash  $([IO.Path]::GetFileName($zip))`n", [Text.UTF8Encoding]::new($false))
+    Get-Item -LiteralPath $exe,$zip,$checksum | Select-Object FullName,Length
 } finally { Pop-Location }

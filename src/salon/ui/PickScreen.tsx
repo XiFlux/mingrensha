@@ -1,9 +1,12 @@
+import { SkinPicker } from '../packages/PackageManager';
+import { usePackageRevision } from '../packages/catalog';
+import { modePool } from '../game/modes';
 import { UiIcon } from './UiIcon';
 import '../styles/collection-controls.css';
 import { SkillText } from './SkillText';
 import { SkillVoiceButton } from './SkillVoiceButton';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CHARACTERS, charOf, startingHealth } from '../game/characters';
+import { charOf, startingHealth } from '../game/characters';
 import { candidates, HUMAN, rollIdentity } from '../game/reducer';
 import { ROLES } from '../game/roles';
 import type { GameConfig } from '../game/types';
@@ -16,7 +19,8 @@ const CAND = 3;
 /** 单一已选状态同时驱动卡片、详情、底栏和出战配置。 */
 export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (c: GameConfig) => void; onBack: () => void }) {
   // 正式对局只用已有技能的角色；白板角色等有了技能再纳入选角
-  const pool = CHARACTERS.filter(c => skillsOf(c.id).length).map(c => c.id);
+  usePackageRevision();
+  const pool = modePool('identity5');
   const plan = useMemo(() => {
     const { roles } = rollIdentity(seed);
     const commander = roles.indexOf('commander');
@@ -89,8 +93,8 @@ export function PickScreen({ seed, onStart, onBack }: { seed: number; onStart: (
   </main>;
 }
 
-function DetailSkill({ skill }: { skill: SkillDef }) {
-  return <li className={skill.derived ? 'derived' : ''}><h4>{skill.name}<SkillVoiceButton skill={skill.id} /><em>{skill.tag}</em></h4><SkillText skill={skill} /></li>;
+function DetailSkill({ skill,characterId }: { skill: SkillDef;characterId:string }) {
+  return <li className={skill.derived ? 'derived' : ''}><h4>{skill.name}<SkillVoiceButton characterId={characterId} skill={skill.id} /><em>{skill.tag}</em></h4><SkillText skill={skill} /></li>;
 }
 
 /** 仅记录原生滚动的位置来显示渐隐，不接管滚轮、拖动或键盘滚动。 */
@@ -118,13 +122,13 @@ export function CandDetail({ id }: { id: string | null }) {
   const skills = id ? skillsOf(id) : [];
   const derived = skills.filter(s => s.derived);
   return <section className={`cand-detail${c ? '' : ' is-empty'}`} aria-label={c ? `${c.name}技能详情` : '待选角色技能详情'}>
-    {c && <header className="cand-detail-head"><h3>{c.name}<small>{c.faction}</small></h3></header>}
+    {c && <header className="cand-detail-head"><h3>{c.name}<small>{c.faction}</small></h3><SkinPicker id={c.id}/></header>}
     <div className="cand-detail-shell" data-top-fade={edges.top || undefined} data-bottom-fade={edges.bottom || undefined}>
       <div className="cand-detail-scroll" ref={scrollRef} tabIndex={c ? 0 : -1} role="region" aria-label={c ? `${c.name}技能正文` : '选择提示'} onScroll={updateEdges}>
         <div className="cand-detail-content" ref={contentRef}>
           {!c ? <div className="cand-detail-empty"><UiIcon name="cards" size={30} /><p>点击角色牌，查看技能并选择出战</p></div> : skills.length ? <>
-            <ul>{skills.filter(s => !s.derived).map(s => <DetailSkill key={s.id} skill={s} />)}</ul>
-            {!!derived.length && <details className="cand-derived"><summary>衍生技能<span>{derived.map(s => s.name).join(' / ')}</span></summary><ul>{derived.map(s => <DetailSkill key={s.id} skill={s} />)}</ul></details>}
+            <ul>{skills.filter(s => !s.derived).map(s => <DetailSkill key={s.id} characterId={c.id} skill={s} />)}</ul>
+            {!!derived.length && <details className="cand-derived"><summary>衍生技能<span>{derived.map(s => s.name).join(' / ')}</span></summary><ul>{derived.map(s => <DetailSkill key={s.id} characterId={c.id} skill={s} />)}</ul></details>}
           </> : <p className="cand-detail-blank">本版本暂无技能，使用基本规则。</p>}
         </div>
       </div>

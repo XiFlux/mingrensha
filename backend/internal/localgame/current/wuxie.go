@@ -103,7 +103,7 @@ func playWuxie(args ...V) V {
 	})) {
 		return vs
 	}
-	var vname V = field(field(vCARD_DEFS, field(w, "kind")), "name")
+	var vname V = field(field(cardDefinitions(vs), field(w, "kind")), "name")
 	var vnext V = bump(removePlayable(vs, pid, cardId), "cards", pid)
 	var helpful V = binary("===", field(w, "kind"), "wuzhong")
 	vnext = observeAiIntent(vnext, pid, array(field(w, "target")), binary("*", choose(helpful, func() V { return float64(0.5) }, func() V { return -number(float64(0.5)) }), choose(binary("%", field(w, "chain"), float64(2)), func() V { return -number(float64(1)) }, func() V { return float64(1) })))
@@ -138,8 +138,8 @@ func finishWuxie(args ...V) V {
 			return choose(binary("===", field(vt, "seq"), field(w, "tableSeq")), func() V { return object(spread{vt}, pair{"cancelled", true}) }, func() V { return vt })
 		}))})
 	}
-	vnext = pushLog(vnext, concat("", nameOf(vnext, field(w, "source")), " 的【", field(field(vCARD_DEFS, field(w, "kind")), "name"), "】对 ", nameOf(vnext, field(w, "target")), " 的效果被【无懈可击】抵消。"))
-	vnext = addMoment(vnext, float64(1), concat("", who(vnext, field(w, "source")), " 的【", field(field(vCARD_DEFS, field(w, "kind")), "name"), "】被无懈抵消（目标 ", who(vnext, field(w, "target")), "）"))
+	vnext = pushLog(vnext, concat("", nameOf(vnext, field(w, "source")), " 的【", field(field(cardDefinitions(vs), field(w, "kind")), "name"), "】对 ", nameOf(vnext, field(w, "target")), " 的效果被【无懈可击】抵消。"))
+	vnext = addMoment(vnext, float64(1), concat("", who(vnext, field(w, "source")), " 的【", field(field(cardDefinitions(vs), field(w, "kind")), "name"), "】被无懈抵消（目标 ", who(vnext, field(w, "target")), "）"))
 	if truth(binary("===", field(field(w, "pd"), "type"), "aoe")) {
 		return stepAoe(object(spread{vnext}, pair{"phase", "play"}), object(spread{field(w, "pd")}, pair{"queue", method(field(field(w, "pd"), "queue"), "slice", float64(1))}))
 	}

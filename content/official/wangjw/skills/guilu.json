@@ -1,0 +1,11 @@
+{
+  "id": "guilu",
+  "name": "归路",
+  "tag": "锁定技",
+  "text": "出牌阶段，你的前x张牌视为决斗（x为你的已损体力值）",
+  "program": {
+    "capabilities": [
+      "collector-mode"
+    ]
+  }
+}

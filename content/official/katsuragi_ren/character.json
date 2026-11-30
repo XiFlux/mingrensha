@@ -1,0 +1,18 @@
+{
+  "id": "katsuragi_ren",
+  "name": "葛城莲",
+  "faction": "下北泽",
+  "female": false,
+  "maxHp": 3,
+  "portrait": "assets/portraits/stories/katsuragi-ren.webp",
+  "focus": "50% 25%",
+  "tone": [
+    "#272d23",
+    "#68462d"
+  ],
+  "brief": "出手快，挨打之后出手更快。",
+  "biography": "下北泽的拳手。初到上海的一场地下拳赛中，他连退数步，等对手贴近，三招翻盘。",
+  "hp": 3,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

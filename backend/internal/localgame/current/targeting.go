@@ -1,5 +1,7 @@
 package current
 
+import "math"
+
 /** 两名角色之间的距离：沿座位两个方向数存活角色，取较小者 */
 func distance(args ...V) V {
 	var vs V = argument(args, 0)
@@ -40,13 +42,11 @@ func attackRange(args ...V) V {
 }
 
 func equipmentRange(state, seat V) V {
-	return weaponRange(field(field(field(field(state, "players"), seat), "equips"), "weapon"))
+	return weaponRange(state, field(field(field(field(state, "players"), seat), "equips"), "weapon"))
 }
 
-func weaponRange(w V) V {
-	return choose(w, func() V {
-		return coalesce(field(field(field(vCARD_DEFS, field(w, "kind")), "equip"), "range"), func() V { return float64(1) })
-	}, func() V { return float64(1) })
+func weaponRange(state, weapon V) V {
+	return coalesce(field(cardEffect(state, field(weapon, "kind")), "range"), func() V { return float64(1) })
 }
 func hasWeapon(args ...V) V {
 	var vs V = argument(args, 0)
@@ -62,7 +62,7 @@ func bingjianReady(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	return and(and(and(and(and(and(and(binary("===", field(vs, "phase"), "play"), func() V { return binary("===", field(vs, "turn"), pid) }), func() V { return !truth(field(vs, "inkCommit")) }), func() V { return !truth(!truth(field(vp, "alive"))) }), func() V { return binary("===", field(vp, "charId"), "zhang") }), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return !truth(field(vp, "bingjianUsed")) }), func() V {
+	return and(and(and(and(and(and(and(binary("===", field(vs, "phase"), "play"), func() V { return binary("===", field(vs, "turn"), pid) }), func() V { return !truth(field(vs, "inkCommit")) }), func() V { return !truth(!truth(field(vp, "alive"))) }), func() V { return ownsMechanic(vp, "slash-levy") }), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return !truth(field(vp, "bingjianUsed")) }), func() V {
 		return method(field(vs, "players"), "some", fn(func(args ...V) V {
 			var other V = argument(args, 0)
 			return and(binary("!==", field(other, "id"), pid), func() V { return field(other, "alive") })
@@ -162,7 +162,7 @@ func shaLimit(args ...V) V {
 		pid = field(vs, "turn")
 	}
 	var vp V = field(field(vs, "players"), pid)
-	return binary("+", binary("+", binary("+", float64(1), coalesce(field(vp, "bingjianBonus"), func() V { return float64(0) })), choose(field(field(vp, "lp"), "luanquan"), func() V { return float64(1) }, func() V { return float64(0) })), choose(and(binary("===", field(vs, "mode"), "landlord3"), func() V { return binary("===", field(vp, "team"), "landlord") }), func() V { return field(field(vMODE_BALANCE, "landlord3"), "shaBonus") }, func() V { return float64(0) }))
+	return binary("+", binary("+", binary("+", float64(1), coalesce(field(vp, "bingjianBonus"), func() V { return float64(0) })), historyBonus(vp, "slashUses", 1)), choose(and(binary("===", field(vs, "mode"), "landlord3"), func() V { return binary("===", field(vp, "team"), "landlord") }), func() V { return field(modeSetting(vs, "balance"), "shaBonus") }, func() V { return float64(0) }))
 }
 
 /** 弃牌阶段需要弃置的张数 */
@@ -177,7 +177,8 @@ func handLimitBreakdown(args ...V) V {
 	var vbase V = choose(fixed, func() V { return field(vp, "maxHp") }, func() V { return method(vMath, "max", float64(0), field(vp, "hp")) })
 	var choujianDebt V = method(vMath, "max", float64(0), coalesce(field(vp, "choujianDebt"), func() V { return float64(0) }))
 	var permanentBonus V = coalesce(field(vp, "permanentHandLimitBonus"), func() V { return float64(0) })
-	var otherModifier V = binary("-", binary("+", choose(binary("===", field(vp, "charId"), "songml"), func() V { return float64(2) }, func() V { return float64(0) }), choose(binary("===", field(field(field(vp, "equips"), "armor"), "kind"), "shinjibag"), func() V { return float64(2) }, func() V { return float64(0) })), choose(field(vp, "yuhuo"), func() V { return float64(1) }, func() V { return float64(0) }))
+	var otherModifier V = binary("-", binary("+", choose(ownsMechanic(vp, "legacy-hand-limit"), func() V { return float64(2) }, func() V { return float64(0) }), choose(binary("===", field(field(field(vp, "equips"), "armor"), "kind"), "shinjibag"), func() V { return float64(2) }, func() V { return float64(0) })), choose(field(vp, "yuhuo"), func() V { return float64(1) }, func() V { return float64(0) }))
+	otherModifier = number(otherModifier) + packModifier(vp, "handLimit")
 	return object(pair{"base", vbase}, pair{"choujianDebt", choujianDebt}, pair{"permanentBonus", permanentBonus}, pair{"otherModifier", otherModifier}, pair{"fixed", fixed}, pair{"limit", method(vMath, "max", float64(0), choose(fixed, func() V { return vbase }, func() V {
 		return binary("-", binary("+", binary("+", vbase, otherModifier), permanentBonus), choujianDebt)
 	}))})
@@ -197,10 +198,10 @@ func discardNeed(args ...V) V {
 		pid = field(vs, "turn")
 	}
 	var vp V = field(field(vs, "players"), pid)
-	if truth(field(field(vp, "lp"), "luanquan")) {
+	if historyBonus(vp, "skipDiscard", 1) > 0 {
 		return float64(0)
 	}
-	var counted V = choose(binary("===", field(vp, "charId"), "shinji"), func() V {
+	var counted V = choose(ownsMechanic(vp, "ink-discard-loss") || packModifier(vp, "inkHandExempt") > 0, func() V {
 		return method(realHand(vp), "filter", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
 			return !truth(field(vc, "ink"))
@@ -234,7 +235,7 @@ func legalTargets(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vc V = argument(args, 2)
-	if truth(or(!truth(vc), func() V { return !truth(field(field(vCARD_DEFS, field(vc, "kind")), "needsTarget")) })) {
+	if truth(or(!truth(vc), func() V { return !truth(field(cardEffect(vs, field(vc, "kind")), "needsTarget")) })) {
 		return array()
 	}
 	return method(method(field(vs, "players"), "filter", fn(func(args ...V) V {
@@ -246,26 +247,29 @@ func legalTargets(args ...V) V {
 			return false
 		}
 		var hm V = hengmeiDistance(vs, pid, vc)
-		switch field(vc, "kind") {
-		case "sha":
+		switch field(cardEffect(vs, field(vc, "kind")), "use") {
+		case "attack":
 			return or(or(hm, func() V { return !truth(usesDistance(vs)) }), func() V {
 				return binary("<=", distance(vs, pid, field(vp, "id")), attackRange(vs, pid))
 			})
-		case "chai":
+		case "discardTarget":
 			return binary(">", cardCount(vp), float64(0))
-		case "shun":
+		case "steal":
 			return and(binary(">", cardCount(vp), float64(0)), func() V {
 				return or(or(hm, func() V { return !truth(usesDistance(vs)) }), func() V { return binary("<=", distance(vs, pid, field(vp, "id")), float64(1)) })
 			})
-		case "ansha":
-			if truth(and(binary("===", field(field(field(vs, "players"), pid), "charId"), "daili"), func() V { return !truth(field(field(field(vs, "players"), pid), "skillsDisabled")) })) {
+		case "assassination":
+			if packCardRule(field(field(vs, "players"), pid), field(vc, "kind"), "ignoreHP") > 0 {
+				return or(hm, func() V { return binary("<=", distance(vs, pid, field(vp, "id")), 1.) })
+			}
+			if truth(and(ownsMechanic(field(field(vs, "players"), pid), "assassination-stock"), func() V { return !truth(field(field(field(vs, "players"), pid), "skillsDisabled")) })) {
 				return or(hm, func() V { return binary("<=", distance(vs, pid, field(vp, "id")), float64(1)) })
 			}
-			if truth(and(field(vc, "converted"), func() V { return binary("===", field(field(field(vs, "players"), pid), "charId"), "wangjw") })) {
+			if truth(and(field(vc, "converted"), func() V { return ownsMechanic(field(field(vs, "players"), pid), "collector-mode") })) {
 				return true
 			}
 			return and(or(hm, func() V { return binary("<=", distance(vs, pid, field(vp, "id")), float64(1)) }), func() V {
-				return or(binary("===", field(field(field(vs, "players"), pid), "charId"), "wangyq"), func() V { return binary(">=", field(vp, "hp"), field(field(field(vs, "players"), pid), "hp")) })
+				return or(ownsMechanic(field(field(vs, "players"), pid), "mark-prey"), func() V { return binary(">=", field(vp, "hp"), field(field(field(vs, "players"), pid), "hp")) })
 			})
 		default:
 			return true
@@ -281,7 +285,11 @@ func maxTargets(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vc V = argument(args, 2)
-	return choose(and(and(binary("===", field(vc, "kind"), "ansha"), func() V { return binary("===", field(field(field(vs, "players"), pid), "charId"), "daili") }), func() V { return !truth(field(field(field(vs, "players"), pid), "skillsDisabled")) }), func() V { return float64(2) }, func() V { return float64(1) })
+	p := field(field(vs, "players"), pid)
+	if extra := packCardRule(p, field(vc, "kind"), "extraTargets"); extra > 0 {
+		return math.Min(8., 1.+extra)
+	}
+	return choose(and(and(binary("===", field(vc, "kind"), "ansha"), func() V { return ownsMechanic(field(field(vs, "players"), pid), "assassination-stock") }), func() V { return !truth(field(field(field(vs, "players"), pid), "skillsDisabled")) }), func() V { return float64(2) }, func() V { return float64(1) })
 }
 
 /** 预览与实际群攻共用，保留友伤、戏骨与附敌的合法性。 */
@@ -297,7 +305,7 @@ func aoeTargets(args ...V) V {
 		return binary("%", binary("+", binary("+", pid, float64(1)), vi), vn)
 	})), "filter", fn(func(args ...V) V {
 		var vi V = argument(args, 0)
-		return and(and(field(field(field(vs, "players"), vi), "alive"), func() V { return !xiguActive(field(field(vs, "players"), vi)) }), func() V { return !truth(fudiBlocked(vs, pid, vi, vkind)) })
+		return and(and(field(field(field(vs, "players"), vi), "alive"), func() V { return !excludesCard(field(field(vs, "players"), vi), vkind) }), func() V { return !truth(fudiBlocked(vs, pid, vi, vkind)) })
 	}))
 }
 
@@ -306,7 +314,7 @@ func juntongUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(or(!truth(field(vp, "alive")), func() V { return binary("!==", field(vp, "charId"), "daili") }), func() V { return field(vp, "skillsDisabled") })) {
+	if truth(or(or(!truth(field(vp, "alive")), func() V { return !ownsMechanic(vp, "search-and-play") }), func() V { return field(vp, "skillsDisabled") })) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(field(vp, "juntongUsed")) {
@@ -348,7 +356,7 @@ func cardUsability(args ...V) V {
 		}), func() V { return object(pair{"ok", false}, pair{"reason", "请选择一张实体手牌弃置"}) }, func() V { return juntongUsability(vs, pid) })
 	}
 	if truth(and(binary("===", field(vs, "phase"), "discard"), func() V { return binary("===", pid, call(humanId, vs)) })) {
-		return choose(and(field(vc, "ink"), func() V { return binary("===", field(vp, "charId"), "shinji") }), func() V {
+		return choose(and(field(vc, "ink"), func() V { return ownsMechanic(vp, "ink-discard-loss") }), func() V {
 			return object(pair{"ok", false}, pair{"reason", "【达奋】墨水牌不占手牌上限，无需弃置"})
 		}, func() V { return object(pair{"ok", true}) })
 	}
@@ -362,11 +370,11 @@ func cardUsability(args ...V) V {
 	if truth(and(binary("===", field(vs, "phase"), "respond"), func() V { return binary("===", pid, call(humanId, vs)) })) {
 		var need V = coalesce(field(field(vs, "ask"), "need"), func() V { return "shan" })
 		if truth(binary("!==", field(vc, "kind"), need)) {
-			return object(pair{"ok", false}, pair{"reason", concat("此时需要打出【", field(field(vCARD_DEFS, need), "name"), "】")})
+			return object(pair{"ok", false}, pair{"reason", concat("此时需要打出【", field(field(cardDefinitions(vs), need), "name"), "】")})
 		}
 		var against V = respondAgainst(vs)
 		if truth(and(binary("!==", against, nil), func() V { return fudiBlocked(vs, pid, against, field(vc, "kind")) })) {
-			return object(pair{"ok", false}, pair{"reason", concat("【附敌】：不能用", field(field(vCARD_DEFS, field(vc, "kind")), "type"), "响应", nameOf(vs, against), "")})
+			return object(pair{"ok", false}, pair{"reason", concat("【附敌】：不能用", field(field(cardDefinitions(vs), field(vc, "kind")), "type"), "响应", nameOf(vs, against), "")})
 		}
 		return object(pair{"ok", true})
 	}
@@ -387,46 +395,43 @@ func cardUsability(args ...V) V {
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
 		return object(pair{"ok", false}, pair{"reason", "不是你的出牌阶段"})
 	}
-	switch field(vc, "kind") {
-	case "sha":
+	switch field(cardEffect(vs, field(vc, "kind")), "use") {
+	case "attack":
 		if truth(binary("===", field(vp, "bingjianBan"), "active")) {
 			return object(pair{"ok", false}, pair{"reason", "【兵谏】本出牌阶段不能使用【杀】"})
 		}
 		if truth(and(and(and(field(vs, "shaUsed"), func() V { return !truth(hasWeapon(vs, pid, "tommy")) }), func() V { return !truth(hengmeiUnlimited(vs, pid, vc)) }), func() V {
 			return binary(">=", coalesce(field(vs, "shaTimes"), func() V { return float64(1) }), shaLimit(vs, pid))
 		})) {
-			return object(pair{"ok", false}, pair{"reason", concat("本回合【杀】次数已用尽（上限 ", shaLimit(vs, pid), "）", choose(and(field(vc, "virtual"), func() V { return binary("===", field(vp, "charId"), "luxun") }), func() V { return "；虚拟牌仅免距离，须先合法使用虚拟基本牌解锁基本类次数" }, func() V { return "" }), "")})
+			return object(pair{"ok", false}, pair{"reason", concat("本回合【杀】次数已用尽（上限 ", shaLimit(vs, pid), "）", choose(and(field(vc, "virtual"), func() V { return (ownsMechanic(vp, "virtual-use-limit") || packModifier(vp, "virtualNoDistance") > 0) }), func() V { return "；虚拟牌仅免距离，须先合法使用虚拟基本牌解锁基本类次数" }, func() V { return "" }), "")})
 		}
 		if truth(binary("===", field(legalTargets(vs, pid, vc), "length"), float64(0))) {
 			return object(pair{"ok", false}, pair{"reason", "攻击范围内没有可指定的角色"})
 		}
 		return object(pair{"ok", true})
-	case "shan":
+	case "dodge":
 		return object(pair{"ok", false}, pair{"reason", "【闪】只能在成为【杀】的目标时打出"})
-	case "tao":
+	case "heal":
 		return choose(binary("<", field(vp, "hp"), field(vp, "maxHp")), func() V { return object(pair{"ok", true}) }, func() V { return object(pair{"ok", false}, pair{"reason", "体力已满，不能使用【桃】"}) })
-	case "jiu":
+	case "drink":
 		return choose(and(field(vp, "jiuUsed"), func() V { return !truth(hengmeiUnlimited(vs, pid, vc)) }), func() V {
-			return object(pair{"ok", false}, pair{"reason", concat("本回合已使用过【酒】", choose(and(field(vc, "virtual"), func() V { return binary("===", field(vp, "charId"), "luxun") }), func() V { return "；基本类尚未解锁，虚拟酒也受次数限制" }, func() V { return "" }), "")})
+			return object(pair{"ok", false}, pair{"reason", concat("本回合已使用过【酒】", choose(and(field(vc, "virtual"), func() V { return (ownsMechanic(vp, "virtual-use-limit") || packModifier(vp, "virtualNoDistance") > 0) }), func() V { return "；基本类尚未解锁，虚拟酒也受次数限制" }, func() V { return "" }), "")})
 		}, func() V { return object(pair{"ok", true}) })
-	case "wuzhong":
+	case "draw":
 
 		fallthrough
-	case "nanman":
-
-		fallthrough
-	case "wanjian":
+	case "areaResponse":
 		return object(pair{"ok", true})
-	case "juedou":
+	case "duel":
 
 		fallthrough
-	case "chai":
+	case "discardTarget":
 
 		fallthrough
-	case "shun":
+	case "steal":
 
 		fallthrough
-	case "ansha":
+	case "assassination":
 		return choose(field(legalTargets(vs, pid, vc), "length"), func() V { return object(pair{"ok", true}) }, func() V {
 			return object(pair{"ok", false}, pair{"reason", choose(binary("===", field(vc, "kind"), "shun"), func() V { return "距离 1 以内没有区域内有牌的角色" }, func() V {
 				return choose(binary("===", field(vc, "kind"), "ansha"), func() V { return "距离 1 以内没有体力值不小于你的角色" }, func() V { return "没有可指定的角色" })
@@ -446,7 +451,7 @@ func playableCards(args ...V) V {
 	if truth(!truth(vp)) {
 		return array()
 	}
-	return choose(and(binary("===", field(vp, "charId"), "xujiayin"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V {
+	return choose(and(canUseZone(vp, "buildings"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V {
 		return array(spread{field(vp, "hand")}, spread{coalesce(field(vp, "buildings"), func() V { return array() })})
 	}, func() V { return field(vp, "hand") })
 }
@@ -473,7 +478,7 @@ func cardSource(args ...V) V {
 	}))) {
 		return "hand"
 	}
-	if truth(and(and(binary("===", field(vp, "charId"), "xujiayin"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V {
+	if truth(and(and(canUseZone(vp, "buildings"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V {
 		return method(field(vp, "buildings"), "some", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
 			return binary("===", field(vc, "id"), vid)
@@ -556,7 +561,7 @@ func playButtonState(args ...V) V {
 			return u2
 		}
 	}
-	if truth(and(field(field(vCARD_DEFS, field(vc, "kind")), "needsTarget"), func() V { return binary("===", field(field(vs, "selectedTargets"), "length"), float64(0)) })) {
+	if truth(and(field(field(cardDefinitions(vs), field(vc, "kind")), "needsTarget"), func() V { return binary("===", field(field(vs, "selectedTargets"), "length"), float64(0)) })) {
 		return object(pair{"ok", false}, pair{"reason", "请选择一名目标角色"})
 	}
 	return object(pair{"ok", true})

@@ -1,0 +1,45 @@
+{
+  "id": "huobi",
+  "name": "活笔",
+  "tag": "触发技",
+  "text": "每回合你首次使用且失去该类型的牌时，将一张同名虚拟牌置入你的手牌。",
+  "program": {
+    "triggers": [
+      {
+        "event": "card.spent",
+        "when": [
+          {
+            "left": "$event.virtual",
+            "compare": "eq",
+            "right": false
+          },
+          {
+            "left": "$event.equipped",
+            "compare": "eq",
+            "right": false
+          },
+          {
+            "left": "$state.copied",
+            "compare": "excludes",
+            "right": "$event.cardType"
+          }
+        ],
+        "effects": [
+          {
+            "op": "remember",
+            "key": "copied",
+            "value": "$event.cardType",
+            "scope": "turn"
+          },
+          {
+            "op": "virtualCopy",
+            "value": "$event.card"
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

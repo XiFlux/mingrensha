@@ -41,6 +41,7 @@ func AuthenticatedContext(ctx context.Context, user string, hash []byte) context
 }
 
 type Subscription struct {
+	sentCatalog       string
 	Code, User, Token string
 	Views             chan game.View
 	Reason            string
@@ -76,8 +77,8 @@ func (s *Service) isClosed() bool {
 func (s *Service) Done() <-chan struct{} { return s.done }
 func (s *Service) Initialize(ctx context.Context) error {
 	var ready bool
-	if err := s.store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name='008_character_packages.sql')").Scan(&ready); err != nil || !ready {
-		return fmt.Errorf("online lobby unavailable; run migrate before serve (requires 008_character_packages.sql)")
+	if err := s.store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name='009_package_publication.sql')").Scan(&ready); err != nil || !ready {
+		return fmt.Errorf("online lobby unavailable; run migrate before serve (requires 009_package_publication.sql)")
 	}
 	var active, incompatible int
 	if err := s.store.Pool.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE snapshot->>'engine' NOT IN ($1,$2,$3,$4)) FROM game_rooms WHERE NOT closed", game.Engine, game.SkillsEngine, game.PackagesEngine, game.SalonEngine).Scan(&active, &incompatible); err != nil {
@@ -185,11 +186,17 @@ func (s *Service) broadcastCommand(r *game.Room, actor string, receipt *game.Com
 			continue
 		}
 		v := r.View(user, time.Now())
+		key := r.CatalogID + "/" + r.SalonRulesDigest
+		if r.Engine == game.SalonEngine && sub.sentCatalog == key {
+			v.SalonCharacters = nil
+			v.SalonBaseRules = nil
+		}
 		if user == actor {
 			v.Receipt = receipt
 		}
 		select {
 		case sub.Views <- v:
+			sub.sentCatalog = key
 		default:
 			close(sub.Views)
 			delete(s.subs, user)
@@ -322,7 +329,7 @@ func (s *Service) Create(ctx context.Context, u store.User, id string, options .
 		host := game.Member{UserID: u.ID, UID: u.UID, Nickname: u.Nickname}
 		var r *game.Room
 		if opt.SalonRules {
-			r, e = game.NewSalonRoom(id, code, catalogID, opt.Mode, host, time.Now())
+			r, e = game.NewSalonRoom(id, code, catalogID, opt.Mode, host, time.Now(), doc)
 		} else {
 			r, e = game.NewRulesRoom(id, code, catalogID, doc, host, time.Now())
 		}
@@ -475,6 +482,10 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 		s.broadcastCommand(r, u.ID, receipt)
 	}
 	view := r.View(u.ID, time.Now())
+	if c.Kind != "join" {
+		view.SalonCharacters = nil
+		view.SalonBaseRules = nil
+	}
 	view.Receipt = receipt
 	return Ack{view, applied, duplicate}, nil
 }

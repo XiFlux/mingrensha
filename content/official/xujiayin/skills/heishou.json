@@ -1,0 +1,11 @@
+{
+  "id": "heishou",
+  "name": "黑手",
+  "tag": "触发技",
+  "text": "你需要使用牌时，可将“筑建”牌如手牌般使用或打出",
+  "program": {
+    "usableZones": [
+      "buildings"
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "id": "juntong",
+  "name": "军统",
+  "tag": "主动技",
+  "text": "出牌阶段限一次，你可以弃置一张手牌，从牌堆中获得一张【暗杀】并使用。",
+  "program": {
+    "capabilities": [
+      "search-and-play"
+    ]
+  }
+}

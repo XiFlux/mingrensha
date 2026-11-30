@@ -1,0 +1,20 @@
+{
+  "id": "lanping",
+  "name": "蓝萍",
+  "faction": "中立",
+  "female": true,
+  "maxHp": 3,
+  "portrait": "assets/portraits/stories/lanping.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#2f4038",
+    "#5a5444"
+  ],
+  "brief": "上海舞台上，她演过出走的娜拉。",
+  "awakenedName": "江青",
+  "awakenedPortrait": "assets/portraits/stories/jiangqing.webp",
+  "biography": "本名李云鹤，在上海以艺名“蓝苹”演话剧、拍电影，曾出演《娜拉》。后赴延安，改名江青。",
+  "hp": 3,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

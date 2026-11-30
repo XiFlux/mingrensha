@@ -1,0 +1,19 @@
+{
+  "id": "xujiayin",
+  "name": "许家印",
+  "faction": "中立",
+  "female": false,
+  "initialHp": 3,
+  "maxHp": 3,
+  "portrait": "assets/portraits/stories/xujiayin.webp",
+  "focus": "50% 22%",
+  "tone": [
+    "#243c33",
+    "#735737"
+  ],
+  "brief": "高楼起于众筹，暗局藏于楼间。",
+  "biography": "架空演绎。看台上，他摇着折扇观赛；牌桌上，他向众人筹“楼”，再从中出牌。",
+  "hp": 3,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

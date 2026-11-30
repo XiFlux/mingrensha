@@ -18,3 +18,13 @@ mkdirSync(destination);
 for (const file of files) {
   copyFileSync(join(source, file), join(destination, file));
 }
+
+const official = fileURLToPath(new URL('../public/assets/packages/', import.meta.url));
+const index = JSON.parse(readFileSync(join(official, 'index.json'), 'utf8'));
+copyFileSync(join(official, 'index.json'), join(destination, 'index.json'));
+for (const {filename} of index.packages) {
+  if (filename !== basename(filename) || !/^[a-z0-9_.-]+\.mrs-(character|skin)\.zip$/.test(filename)) {
+    throw new Error('Invalid official archive filename');
+  }
+  copyFileSync(join(official, filename), join(destination, filename));
+}

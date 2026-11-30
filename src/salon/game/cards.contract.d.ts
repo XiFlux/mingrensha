@@ -7,6 +7,9 @@ export interface CardDef {
     /** 牌面下方的简短说明 */
     text: string;
     needsTarget: boolean;
+    artwork?: { path: string; zoom?: number; focus?: string; scene?: string };
+    voices?: { male?: string; female?: string };
+    rules?: { timing:string; target:string; effect:string };
     /** 装备牌：所在装备栏与武器射程 */
     equip?: {
         slot: EquipSlot;

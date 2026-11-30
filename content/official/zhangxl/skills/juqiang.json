@@ -1,0 +1,26 @@
+{
+  "id": "juqiang",
+  "name": "惧强",
+  "tag": "锁定技",
+  "text": "你受到伤害时，若伤害来源体力值与手牌数均大于你，此伤害+1。",
+  "program": {
+    "adjustments": [
+      {
+        "stat": "damageTaken",
+        "amount": 1,
+        "when": [
+          {
+            "left": "$other.hp",
+            "compare": "gt",
+            "right": "$owner.hp"
+          },
+          {
+            "left": "$other.handCount",
+            "compare": "gt",
+            "right": "$owner.handCount"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "id": "hengmei",
+  "name": "横眉",
+  "tag": "锁定技",
+  "text": "你的虚拟牌无距离限制。你使用虚拟牌后，该类型的牌本回合无次数限制。",
+  "program": {
+    "modifiers": {
+      "virtualNoDistance": 1
+    },
+    "triggers": [
+      {
+        "event": "card.spent",
+        "when": [
+          {
+            "left": "$event.virtual",
+            "compare": "eq",
+            "right": true
+          },
+          {
+            "left": "$state.types",
+            "compare": "excludes",
+            "right": "$event.cardType"
+          }
+        ],
+        "effects": [
+          {
+            "op": "remember",
+            "key": "types",
+            "scope": "turn",
+            "value": "$event.cardType"
+          },
+          {
+            "op": "unlimitType",
+            "value": "$event.cardType"
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

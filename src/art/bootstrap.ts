@@ -122,11 +122,11 @@ export async function startWithArt(startApp: () => Promise<unknown>): Promise<vo
     }
     if (update.type === 'source') {
       source = update.name;
-      status.textContent = '正在下载美术与动画资源 · ' + source;
+      status.textContent = '正在同步游戏资源 · ' + source;
       return;
     }
     const { completed, total, loaded, totalBytes } = update;
-    const caption = total ? '正在下载美术与动画资源' + (source ? ' · ' + source : '') : '本地资源已就绪';
+    const caption = total ? '正在同步游戏资源' + (source ? ' · ' + source : '') : '本地资源已就绪';
     if (status.textContent !== caption) status.textContent = caption;
     const percent = totalBytes ? Math.min(100, Math.floor(loaded / totalBytes * 100)) : 100;
     progress.max = totalBytes || 1;
