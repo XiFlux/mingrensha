@@ -81,3 +81,9 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 正式目录的 256、257、500 和 501 人边界由 `backend/internal/game` 的 `TestPublishedSalonRosterCapacity` 覆盖。使用专用 PostgreSQL 运行 `TestSalonRoomRestartDuringMulligan` 可核对五个账号实际收到的身份和重启后的牌局。自定义配比写在玩法包的 `profiles.identity5.roles` 中。
 
 浏览器使用本次构建的 Wasm，将 `SALON_URL` 指向本地游戏。运行 `node scripts/salon/package-runtime-ui-check.mjs examples/firstguest-1.0.0.mrs-character.zip` 检查五人、八人身份配比和目录回滚；运行 `node scripts/salon/match-retention-ui-check.mjs` 检查关页后的存档回收、同种子双桌刷新和旧存档保留期。
+
+## 正式配置工作台
+
+在独立的本机数据库中初始化正式分发包及管理账号，启动管理端与 API，先构建本次 Wasm。设置 `CONTENT_ADMIN_URL` 与临时管理员凭据文件 `CONTENT_ADMIN_CREDENTIALS_FILE`（JSON 字段为 username、password）。运行 `node scripts/formal-workbench-check.mjs`，核对复制斗地主牌堆、发布前可见性、蓝萍群攻例局、单机与联机固定种子全牌序及回滚。保留兼容页用例 `npm run check:content-admin`。运行 `node scripts/salon/release-cache-check.mjs` 检查媒体摘要、304、下载中断与恢复。
+
+将 `SALON_URL` 指向运行本次 Wasm 的本地游戏，执行 `node scripts/salon/frozen-media-upgrade-check.mjs`。它会保存一局五人桌，模拟升级后移除旧立绘，依次检查断网续局、清空媒体缓存后联网补图，以及再次断网刷新同一桌。

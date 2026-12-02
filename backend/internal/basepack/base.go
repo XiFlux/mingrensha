@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -29,7 +31,8 @@ type card struct {
 }
 
 type cardPresentation struct {
-	Name    string `json:"name"`
+	Name    string            `json:"name"`
+	Voices  map[string]string `json:"voices"`
 	Artwork *struct {
 		Path  string   `json:"path"`
 		Scene string   `json:"scene"`
@@ -42,9 +45,21 @@ type cardPresentation struct {
 	} `json:"rules"`
 }
 
+var uploadedArtwork = regexp.MustCompile(`^/api/v1/assets/[0-9a-f]{64}$`)
+var packageMedia = regexp.MustCompile(`^/api/v1/package-assets/[0-9a-f]{64}/[0-9a-f]{64}$`)
+
 func validMediaPath(value string) bool {
+	if packageMedia.MatchString(value) {
+		return true
+	}
 	value = strings.TrimPrefix(value, "/")
-	return strings.HasPrefix(value, "assets/") && path.Clean(value) == value && !strings.ContainsAny(value, "\\?#:")
+	decoded, err := url.PathUnescape(value)
+	return err == nil && strings.HasPrefix(value, "assets/") && path.Clean(decoded) == decoded &&
+		strings.Count(decoded, "/") == strings.Count(value, "/") && !strings.ContainsAny(decoded, "\\?#:\x00\r\n")
+}
+
+func validArtworkPath(value string) bool {
+	return uploadedArtwork.MatchString(value) || validMediaPath(value)
 }
 
 type profile struct {
@@ -138,7 +153,12 @@ func Validate(raw json.RawMessage) error {
 		if err := json.Unmarshal(rawCard, &card); err != nil || strings.TrimSpace(card.Name) == "" {
 			return fmt.Errorf("牌 %s 缺少有效的名称或展示资料", kind)
 		}
-		if art := card.Artwork; art != nil && (!validMediaPath(art.Path) || (art.Scene != "" && !validMediaPath(art.Scene)) || (art.Zoom != nil && (*art.Zoom <= 0 || *art.Zoom > 10))) {
+		for _, v := range card.Voices {
+			if !validMediaPath(v) {
+				return fmt.Errorf("牌 %s 的读音需使用有效素材路径", kind)
+			}
+		}
+		if art := card.Artwork; art != nil && (!validArtworkPath(art.Path) || (art.Scene != "" && !validArtworkPath(art.Scene)) || (art.Zoom != nil && (*art.Zoom <= 0 || *art.Zoom > 10))) {
 			return fmt.Errorf("牌 %s 的牌面、场景或缩放无效", kind)
 		}
 		if r := card.Rules; r != nil && (r.Timing == "" || r.Target == "" || r.Effect == "") {

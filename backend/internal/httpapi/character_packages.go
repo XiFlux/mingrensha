@@ -11,9 +11,11 @@ import (
 	"strings"
 	"time"
 
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/characterpkg"
 	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/ruleprogram"
+	"mingrensha/backend/internal/store"
 )
 
 // Sequential image decoding and ZIP construction keep peak memory bounded on
@@ -46,7 +48,7 @@ func packageCapabilities() ([]string, []string) {
 }
 func (a *API) characterPackageCapabilities(w http.ResponseWriter, r *http.Request) {
 	engine, ui := packageCapabilities()
-	write(w, 200, map[string]any{"formatVersion": 2, "supportedFormatVersions": []int{1, 2}, "packageKinds": []string{"character", "skin"}, "ruleLanguage": ruleprogram.Language(), "versionRanges": []string{"exact", "^"}, "engineCapabilities": engine, "uiCapabilities": ui, "skillCapabilities": content.Capabilities(), "limits": map[string]int{"compressedBytes": characterpkg.MaxCompressed, "expandedBytes": characterpkg.MaxExpanded, "files": characterpkg.MaxFiles, "jsonBytes": characterpkg.MaxJSON, "collectionBytes": 80 * 1024 * 1024}, "supportedImageTypes": []string{"image/png", "image/jpeg", "image/webp"}, "supportedAudioTypes": []string{"audio/ogg"}})
+	write(w, 200, map[string]any{"formatVersion": 2, "formalModes": map[string][]string{"online": basepack.PlayableModes("online"), "local": basepack.PlayableModes("local")}, "supportedFormatVersions": []int{1, 2}, "packageKinds": []string{"character", "skin"}, "ruleLanguage": ruleprogram.Language(), "versionRanges": []string{"exact", "^"}, "engineCapabilities": engine, "uiCapabilities": ui, "skillCapabilities": content.Capabilities(), "limits": map[string]int{"compressedBytes": characterpkg.MaxCompressed, "expandedBytes": characterpkg.MaxExpanded, "files": characterpkg.MaxFiles, "jsonBytes": characterpkg.MaxJSON, "collectionBytes": 80 * 1024 * 1024}, "supportedImageTypes": []string{"image/png", "image/jpeg", "image/webp"}, "supportedAudioTypes": []string{"audio/ogg"}})
 }
 func (a *API) characterPackages(w http.ResponseWriter, r *http.Request) {
 	items, err := a.Store.CharacterPackages(r.Context())
@@ -68,6 +70,8 @@ type packageUpload struct {
 	File              []byte
 	Revision          int64
 	Reason, ReplaceID string
+	Retain            []string
+	NewVersion        string
 }
 
 func readPackageUpload(w http.ResponseWriter, r *http.Request) (packageUpload, error) {
@@ -88,12 +92,15 @@ func readPackageUpload(w http.ResponseWriter, r *http.Request) (packageUpload, e
 			return out, fmt.Errorf("上传超过20 MiB或格式错误")
 		}
 		name := part.FormName()
-		if seen[name] || (name != "file" && name != "revision" && name != "reason" && name != "replaceId") {
+		if seen[name] || (name != "file" && name != "revision" && name != "reason" && name != "replaceId" && name != "retain" && name != "newVersion") {
 			part.Close()
 			return out, fmt.Errorf("上传字段重复或不受支持")
 		}
 		seen[name] = true
 		limit := int64(2048)
+		if name == "retain" {
+			limit = 32 << 10
+		}
 		if name == "file" {
 			limit = characterpkg.MaxCompressed
 			if !strings.HasSuffix(strings.ToLower(part.FileName()), ".zip") {
@@ -121,6 +128,12 @@ func readPackageUpload(w http.ResponseWriter, r *http.Request) (packageUpload, e
 	}
 	out.Reason = fields["reason"]
 	out.ReplaceID = fields["replaceId"]
+	if v := fields["retain"]; v != "" {
+		if json.Unmarshal([]byte(v), &out.Retain) != nil || len(out.Retain) == 0 || len(out.Retain) > characterpkg.MaxFiles || !content.ValidPackageVersion(fields["newVersion"]) {
+			return out, fmt.Errorf("请选择有效的保留项及合并版本")
+		}
+		out.NewVersion = fields["newVersion"]
+	}
 	if !content.Text(out.Reason, 1, 500) || (out.ReplaceID != "" && !content.Identifier.MatchString(out.ReplaceID)) {
 		return out, fmt.Errorf("请提供有效的替换角色ID和1至500字操作原因")
 	}
@@ -142,7 +155,23 @@ func (a *API) importCharacterPackage(w http.ResponseWriter, r *http.Request) {
 		write(w, 422, map[string]any{"error": map[string]any{"code": "INVALID_CHARACTER_PACKAGE", "message": err.Error(), "issues": []characterpkg.Issue{characterpkg.Diagnostic(err)}}})
 		return
 	}
-	result, err := a.Store.ImportCharacterPackage(r.Context(), identity(r).user.ID, in.Revision, in.Reason, in.ReplaceID, p, in.File)
+	if r.URL.Query().Get("preview") == "1" {
+		changes := map[string]string{}
+		if p.Manifest.FormatVersion == 2 {
+			changes, err = a.Store.PackageReplacementChanges(r.Context(), identity(r).user.ID, in.Revision, p, in.File)
+			if a.contentError(w, err) {
+				return
+			}
+		}
+		write(w, 200, map[string]any{"manifest": p.Manifest, "digest": p.Digest, "revision": in.Revision, "changes": changes})
+		return
+	}
+	var result store.CharacterPackageImport
+	if len(in.Retain) > 0 {
+		result, err = a.Store.MergePackageUpdate(r.Context(), identity(r).user.ID, in.Revision, in.ReplaceID, in.Reason, p, in.File, in.Retain, in.NewVersion)
+	} else {
+		result, err = a.Store.ImportCharacterPackage(r.Context(), identity(r).user.ID, in.Revision, in.Reason, in.ReplaceID, p, in.File)
+	}
 	if !a.contentError(w, err) {
 		status := 201
 		if result.Duplicate {

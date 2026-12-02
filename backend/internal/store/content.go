@@ -9,9 +9,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/content"
 )
 
@@ -20,6 +22,7 @@ var ErrInvalid = errors.New("invalid content")
 var ErrReferenced = errors.New("asset referenced")
 
 type Draft struct {
+	LegacySalon   bool             `json:"legacySalon,omitempty"`
 	Revision      int64            `json:"revision"`
 	BaseReleaseID string           `json:"baseReleaseId"`
 	Document      content.Document `json:"document"`
@@ -27,6 +30,7 @@ type Draft struct {
 	HasChanges    bool             `json:"hasChanges"`
 }
 type Release struct {
+	FormalCards      int       `json:"formalCards"`
 	FormalCharacters int       `json:"formalCharacters"`
 	ID               string    `json:"id"`
 	CreatedAt        time.Time `json:"createdAt"`
@@ -97,6 +101,7 @@ func readDraft(ctx context.Context, tx pgx.Tx) (Draft, error) {
 	// Legacy immutable catalogs intentionally lacked the formal roster. Keep their
 	// original bytes while allowing the administrator to manage the effective roster.
 	if d.Document.SalonCharacters == nil {
+		d.LegacySalon = true
 		d.Document.SalonCharacters = content.BuiltinSalonCharacters()
 	}
 	if base.SalonCharacters == nil {
@@ -316,10 +321,7 @@ func (s *Store) PublishCatalog(ctx context.Context, actor string, revision int64
 	if current != d.BaseReleaseID {
 		return d, ErrConflict
 	}
-	if err = content.Validate(d.Document, true); err != nil {
-		return d, fmt.Errorf("%w: %s", ErrInvalid, err)
-	}
-	if err = checkAssets(ctx, tx, d.Document); err != nil {
+	if err = validateReleaseCandidate(ctx, tx, d.Document); err != nil {
 		return d, err
 	}
 	id, err := ID()
@@ -329,25 +331,14 @@ func (s *Store) PublishCatalog(ctx context.Context, actor string, revision int64
 	d.Document.ID = "content-" + id
 	raw, _ := json.Marshal(d.Document)
 	sum := sha256.Sum256(raw)
-	if _, err = tx.Exec(ctx, "INSERT INTO catalog_releases(id,checksum,document) VALUES($1,$2,$3)", d.Document.ID, hex.EncodeToString(sum[:]), raw); err != nil {
-		return d, err
-	}
-	for _, asset := range content.Assets(d.Document) {
-		if _, err = tx.Exec(ctx, "INSERT INTO catalog_asset_refs(release_id,asset_id) VALUES($1,$2)", d.Document.ID, asset); err != nil {
-			return d, err
-		}
-	}
-	// Commit the approved immutable release before exposing its files. The current pointer stays unchanged.
+	// Only stage private bytes until the candidate and revision have both been verified.
 	if err = auditContent(ctx, tx, actor, "catalog.prepare", d.Document.ID, reason, nil); err != nil {
 		return d, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return d, err
 	}
-	if err = s.verifyCatalogPackages(d.Document); err != nil {
-		return d, err
-	}
-	if err = s.EnsureCatalogMedia(ctx, d.Document); err != nil {
+	if err = s.prepareReleaseMedia(ctx, d.Document); err != nil {
 		return d, err
 	}
 	prepared := d.Document
@@ -371,6 +362,14 @@ func (s *Store) PublishCatalog(ctx context.Context, actor string, revision int64
 		return d, ErrConflict
 	}
 	d.Document = prepared
+	if _, err = tx.Exec(ctx, "INSERT INTO catalog_releases(id,checksum,document) VALUES($1,$2,$3)", prepared.ID, hex.EncodeToString(sum[:]), raw); err != nil {
+		return d, err
+	}
+	for _, asset := range content.Assets(prepared) {
+		if _, err = tx.Exec(ctx, "INSERT INTO catalog_asset_refs(release_id,asset_id) VALUES($1,$2)", prepared.ID, asset); err != nil {
+			return d, err
+		}
+	}
 	if err = registerPublished(ctx, tx, d.Document); err != nil {
 		return d, err
 	}
@@ -385,7 +384,14 @@ func (s *Store) PublishCatalog(ctx context.Context, actor string, revision int64
 	if err = auditContent(ctx, tx, actor, "catalog.publish", d.BaseReleaseID, reason, map[string]any{"previousReleaseId": current}); err != nil {
 		return d, err
 	}
-	return d, tx.Commit(ctx)
+	if err = tx.Commit(ctx); err != nil {
+		return d, err
+	}
+	// The API already serves the verified private copy. Mirror it to Nginx only after publication.
+	if err = s.EnsureCatalogMedia(ctx, prepared); err != nil {
+		slog.Warn("deferred public media mirror", "release", prepared.ID, "error", err)
+	}
+	return d, nil
 }
 func (s *Store) RollbackCatalog(ctx context.Context, actor string, revision int64, id, reason string) (Draft, error) {
 	tx, err := s.contentTx(ctx, actor)
@@ -415,19 +421,38 @@ func (s *Store) RollbackCatalog(ctx context.Context, actor string, revision int6
 	if previous == id {
 		return d, fmt.Errorf("%w: 已经是当前版本", ErrInvalid)
 	}
-	d.Document = content.Document{}
-	if err = json.Unmarshal(raw, &d.Document); err != nil {
+	var target content.Document
+	if err = json.Unmarshal(raw, &target); err != nil {
 		return d, err
 	}
-	if err = s.verifyCatalogPackages(d.Document); err != nil {
+	// The release is immutable. Verify its bytes outside the draft lock, then
+	// compare the revision again before changing either database pointer.
+	if err = tx.Commit(ctx); err != nil {
 		return d, err
 	}
-	if err = s.EnsureCatalogMedia(ctx, d.Document); err != nil {
+	if err = s.prepareReleaseMedia(ctx, target); err != nil {
 		return d, err
 	}
+	tx, err = s.contentTx(ctx, actor)
+	if err != nil {
+		return d, err
+	}
+	defer tx.Rollback(ctx)
+	d, err = readDraft(ctx, tx)
+	if err != nil {
+		return d, err
+	}
+	if d.Revision != revision || d.BaseReleaseID != previous || d.HasChanges {
+		return d, ErrConflict
+	}
+	d.Document = target
 	d.BaseReleaseID = id
-	if _, err = tx.Exec(ctx, "UPDATE catalog_current SET release_id=$1 WHERE singleton", id); err != nil {
+	tag, err := tx.Exec(ctx, "UPDATE catalog_current SET release_id=$1 WHERE singleton AND release_id=$2", id, previous)
+	if err != nil {
 		return d, err
+	}
+	if tag.RowsAffected() != 1 {
+		return d, ErrConflict
 	}
 	d, err = saveDraft(ctx, tx, actor, d)
 	if err != nil {
@@ -470,7 +495,15 @@ func (s *Store) DiscardCatalogDraft(ctx context.Context, actor string, revision 
 	return d, tx.Commit(ctx)
 }
 func (s *Store) CatalogReleases(ctx context.Context) ([]Release, error) {
-	rows, err := s.Pool.Query(ctx, "SELECT r.id,r.created_at,jsonb_array_length(r.document->'cards'),jsonb_array_length(r.document->'characters'),coalesce(jsonb_array_length(r.document->'salonCharacters'),$1),r.id=c.release_id FROM catalog_releases r JOIN catalog_public_releases p ON p.release_id=r.id CROSS JOIN catalog_current c ORDER BY r.created_at DESC,r.id DESC LIMIT 100", len(content.BuiltinSalonCharacters()))
+	var standard struct{ Cards map[string]json.RawMessage }
+	if err := json.Unmarshal(basepack.Freeze(nil), &standard); err != nil {
+		return nil, err
+	}
+	rows, err := s.Pool.Query(ctx, `SELECT r.id,r.created_at,jsonb_array_length(r.document->'cards'),jsonb_array_length(r.document->'characters'),
+		coalesce(jsonb_array_length(r.document->'salonCharacters'),$1),r.id=c.release_id,
+		CASE WHEN r.document->'baseRules'->'cards' IS NULL THEN $2 ELSE
+		   (SELECT count(*) FROM jsonb_object_keys(r.document->'baseRules'->'cards')) END
+		FROM catalog_releases r JOIN catalog_public_releases p ON p.release_id=r.id CROSS JOIN catalog_current c ORDER BY r.created_at DESC,r.id DESC LIMIT 100`, len(content.BuiltinSalonCharacters()), len(standard.Cards))
 	if err != nil {
 		return nil, err
 	}
@@ -478,7 +511,7 @@ func (s *Store) CatalogReleases(ctx context.Context) ([]Release, error) {
 	items := []Release{}
 	for rows.Next() {
 		var v Release
-		if err = rows.Scan(&v.ID, &v.CreatedAt, &v.Cards, &v.Characters, &v.FormalCharacters, &v.Current); err != nil {
+		if err = rows.Scan(&v.ID, &v.CreatedAt, &v.Cards, &v.Characters, &v.FormalCharacters, &v.Current, &v.FormalCards); err != nil {
 			return nil, err
 		}
 		items = append(items, v)
@@ -509,7 +542,7 @@ func (s *Store) AddAsset(ctx context.Context, actor string, image content.Image)
 	return s.Asset(ctx, image.ID)
 }
 
-const assetColumns = "a.id,a.mime,a.width,a.height,octet_length(a.data),a.created_at,EXISTS(SELECT 1 FROM catalog_asset_refs r WHERE r.asset_id=a.id)"
+const assetColumns = "a.id,a.mime,a.width,a.height,octet_length(a.data),a.created_at,EXISTS(SELECT 1 FROM catalog_asset_refs r JOIN catalog_public_releases pub ON pub.release_id=r.release_id WHERE r.asset_id=a.id)"
 
 func (s *Store) Asset(ctx context.Context, id string) (Asset, error) {
 	var a Asset

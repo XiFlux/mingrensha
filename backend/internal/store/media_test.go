@@ -73,6 +73,10 @@ func TestDiskMigrationAndPublicationFailureKeepsCurrent(t *testing.T) {
 	if err != nil || current != baseline {
 		t.Fatal("failed file publication changed current pointer", err)
 	}
+	meta, err := s.AssetMetadata(ctx, asset.ID)
+	if err != nil || meta.Published {
+		t.Fatal("failed candidate acquired a public release reference", err)
+	}
 	if err = os.Remove(public); err != nil {
 		t.Fatal(err)
 	}

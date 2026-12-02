@@ -7,11 +7,14 @@ import '../src/styles/tokens.css';
 import './style.css';
 import type { User, Session, UserListing as Listing } from '../contracts/account';
 import { api } from './api';
+import { canLeaveEditor } from './leaveEditor';
 import { CatalogManager } from './CatalogManager';
 import { AccountSettings } from './AccountSettings';
 import { InitialSetup } from '../src/ui/InitialSetup';
 
-type Catalog = { id: string; cards: { id: string; name: string; type: string; text: string }[]; characters: { id: string; name: string }[] };
+import type { CatalogDocument } from '../contracts/content';
+import standard from '../content/base/standard.json';
+type Catalog = Pick<CatalogDocument,'id'|'baseRules'|'salonCharacters'>;
 const roleNames = { player: '玩家', system_admin: '唯一管理员' };
 
 function Admin() {
@@ -51,6 +54,7 @@ function Admin() {
     catch (e) { setError((e as Error).message); if ((e as { status?: number }).status === 401) setSession(null); } finally { setBusy(false); }
   };
 
+  const publishedCards = catalog ? Object.entries(catalog.baseRules?.cards ?? standard.cards) : [];
   return <main className="admin-shell">
     <InitialSetup />
     <header className="admin-head"><div><span className="admin-eyebrow">名人杀 · 海上暗局</span><h1>海上管理室</h1></div><div className="admin-head-actions"><a href="/">返回牌局</a>{session && <><span>{session.user.nickname} · {roleNames[session.user.role]}</span><button disabled={busy} onClick={logout}>退出登录</button></>}</div></header>
@@ -60,11 +64,11 @@ function Admin() {
       <label>密码<input required type="password" autoComplete="current-password" maxLength={128} value={password} onChange={e => setPassword(e.target.value)} /></label>
       <button className="admin-primary" disabled={busy}>{busy ? '处理中…' : '登录'}</button>
     </form><a className="admin-link" href="/">返回游戏，注册玩家账号</a></section> : <>
-      <nav className="admin-tabs" aria-label="管理功能"><button aria-current={tab === 'players' ? 'page' : undefined} onClick={() => setTab('players')}>玩家管理</button><button aria-current={tab === 'catalog' ? 'page' : undefined} onClick={() => setTab('catalog')}>卡牌目录</button><button aria-current={tab === 'content' ? 'page' : undefined} onClick={() => { setEditing(null); setTab('content'); }}>卡牌配置</button><button aria-current={tab === 'account' ? 'page' : undefined} onClick={() => {setEditing(null);setError('');setNotice('');setTab('account');}}>账号设置</button></nav>
+      <nav className="admin-tabs" aria-label="管理功能"><button aria-current={tab === 'players' ? 'page' : undefined} onClick={() => {if(canLeaveEditor())setTab('players')}}>玩家管理</button><button aria-current={tab === 'catalog' ? 'page' : undefined} onClick={() => {if(canLeaveEditor())setTab('catalog')}}>卡牌目录</button><button aria-current={tab === 'content' ? 'page' : undefined} onClick={() => { setEditing(null); setTab('content'); }}>卡牌配置</button><button aria-current={tab === 'account' ? 'page' : undefined} onClick={() => {if(!canLeaveEditor())return;setEditing(null);setError('');setNotice('');setTab('account');}}>账号设置</button></nav>
       {tab === 'account' ? <AccountSettings session={session} onExpired={()=>{setSession(null);setError('登录已失效，请重新登录。');}} onChanged={()=>{setUsername(session.user.username);setSession(null);setNotice('管理员密码已修改，请使用新密码重新登录。');}} /> : tab === 'content' ? <CatalogManager key={session.user.id} session={session} /> : tab === 'players' ? <section className="admin-paper"><div className="admin-section-head"><h2>注册玩家</h2><span>共 {listing?.total ?? '…'} 人</span></div><form className="admin-search" onSubmit={e => { e.preventDefault(); setAppliedSearch(search); setOffset(0); }}><label>搜索玩家<input placeholder="用户名或昵称" maxLength={128} value={search} onChange={e => setSearch(e.target.value)} /></label><button>搜索</button></form>
         <div className="admin-table-wrap"><table><thead><tr><th>玩家</th><th>权限</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead><tbody>{listing?.items.map(user => <tr key={user.id}><td><strong>{user.nickname}</strong><small>{user.username}</small></td><td>{roleNames[user.role]}</td><td>{user.status === 'active' ? '正常' : '已封禁'}</td><td>{new Date(user.createdAt).toLocaleString('zh-CN')}</td><td><button onClick={() => edit(user)}>编辑</button></td></tr>)}</tbody></table></div>
         {listing && listing.items.length === 0 && <p>没有找到玩家。</p>}<div className="admin-pagination"><button disabled={offset === 0} onClick={() => setOffset(x => Math.max(0, x - 25))}>上一页</button><button disabled={!listing || offset + 25 >= listing.total} onClick={() => setOffset(x => x + 25)}>下一页</button></div>
-      </section> : <section className="admin-paper"><div className="admin-section-head"><h2>当前卡牌目录</h2><span>{catalog?.cards.length ?? '…'} 类卡牌 · {catalog?.characters.length ?? '…'} 位名人</span></div><p className="admin-muted">已发布目录 · {catalog?.id ?? '正在加载'}</p><div className="admin-card-list">{catalog?.cards.map(card => <article key={card.id}><span>{card.type}</span><h3>{card.name}</h3><p>{card.text}</p></article>)}</div></section>}
+      </section> : <section className="admin-paper"><div className="admin-section-head"><h2>当前卡牌目录</h2><span>{catalog ? publishedCards.length : '…'} 类游戏牌 · {catalog?.salonCharacters ? catalog.salonCharacters.filter(c=>c.enabled!==false).length + ' 位启用角色' : '内置角色目录'}</span></div><p className="admin-muted">已发布目录 · {catalog?.id ?? '正在加载'}</p><div className="admin-card-list">{publishedCards.map(([id,card]) => <article key={id}><span>{card.type}</span><h3>{card.name}</h3><p>{card.text}</p></article>)}</div></section>}
       {editing && <section className="admin-paper admin-editor" aria-label="编辑玩家"><h2>编辑玩家 · {editing.username}</h2>{editing.role==='system_admin'&&<p className="admin-muted">唯一管理员不能删除、降权或封禁；密码请在「账号设置」修改。</p>}<form onSubmit={save}><label>昵称<input required maxLength={32} value={editNickname} onChange={e => setEditNickname(e.target.value)} /></label><p className="admin-muted">权限：{roleNames[editing.role]}</p><label>账号状态<select aria-label="账号状态" disabled={editing.role==='system_admin'} value={editStatus} onChange={e => setEditStatus(e.target.value as User['status'])}><option value="active">正常</option><option value="banned">封禁</option></select></label><label>操作原因<textarea required maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label><div className="admin-pagination"><button type="button" disabled={busy} onClick={() => setEditing(null)}>取消</button><button className="admin-primary" disabled={busy}>保存变更</button></div></form></section>}
     </>}
   </main>;

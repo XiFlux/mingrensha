@@ -15,7 +15,8 @@ const media: Plugin = { name: 'admin-artwork', configureServer(server) {
     try { path = resolve(artwork, decodeURIComponent(match[1])); } catch { res.statusCode = 400; res.end(); return; }
     if (!path.startsWith(artwork + sep)) { res.statusCode = 403; res.end(); return; }
     try { if (!statSync(path).isFile()) return next(); } catch { res.statusCode = 404; res.end(); return; }
-    res.setHeader('Content-Type', path.endsWith('.png') ? 'image/png' : path.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+    const mime: Record<string,string> = {png:'image/png',webp:'image/webp',jpg:'image/jpeg',jpeg:'image/jpeg',ogg:'audio/ogg',mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4'};
+    res.setHeader('Content-Type', mime[path.split('.').pop()?.toLowerCase() ?? ''] ?? 'application/octet-stream');
     createReadStream(path).on('error', () => res.destroy()).pipe(res);
   });
 } };

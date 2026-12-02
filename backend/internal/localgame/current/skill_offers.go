@@ -240,7 +240,7 @@ func skillTargetOptions(args ...V) V {
 		if excludesCard(vp, vk) {
 			return false
 		}
-		if truth(or(binary("===", vk, "wuzhong"), func() V { return binary("===", vk, "jiu") })) {
+		if field(cardEffect(vs, vk), "use") == "draw" || vk == "jiu" {
 			return true
 		}
 		if truth(binary("===", field(vp, "id"), field(pr, "source"))) {
@@ -272,6 +272,10 @@ func startAllyTargets(args ...V) V {
 	}
 	return processTargetEdits(object(spread{vs}, pair{"phase", "skill"}, pair{"pending", nil}, pair{"aim", nil}, pair{"skillPrompt", object(pair{"type", "target"}, pair{"source", source}, pair{"queue", queue}, pair{"card", card}, pair{"targets", targets}, pair{"original", original}, pair{"operation", "add"}, pair{"candidate", nil})}))
 }
+func helpfulTargetCard(state, card V) bool {
+	kind := field(card, "kind")
+	return kind == "tao" || kind == "jiu" || field(cardEffect(state, kind), "use") == "draw"
+}
 func modifiedTargets(args ...V) V {
 	var vs V = argument(args, 0)
 	var pr V = argument(args, 1)
@@ -280,7 +284,7 @@ func modifiedTargets(args ...V) V {
 	var vnext V = vs
 	var targets V = field(pr, "targets")
 	if truth(binary("!==", target, nil)) {
-		var helpful V = method(array("tao", "jiu", "wuzhong"), "includes", field(field(pr, "card"), "kind"))
+		helpful := helpfulTargetCard(vs, field(pr, "card"))
 		vnext = observeAiIntent(vnext, actor, array(target), choose(binary("===", helpful, binary("===", field(pr, "operation"), "add")), func() V { return -number(float64(0.75)) }, func() V { return float64(0.75) }))
 		targets = choose(binary("===", field(pr, "operation"), "add"), func() V { return array(spread{targets}, target) }, func() V {
 			return method(targets, "filter", fn(func(args ...V) V {
@@ -323,7 +327,7 @@ func processTargetEdits(args ...V) V {
 			}
 			return vnext
 		}
-		var helpful V = method(array("tao", "jiu", "wuzhong"), "includes", field(field(pr, "card"), "kind"))
+		helpful := helpfulTargetCard(vs, field(pr, "card"))
 		var friendly V = fn(func(args ...V) V {
 			var pid V = argument(args, 0)
 			return aiAllied(vnext, actor, pid)

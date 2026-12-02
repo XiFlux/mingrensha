@@ -20,6 +20,7 @@ try {
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await page.getByRole('button', { name: '卡牌配置', exact: true }).click();
   await page.getByRole('heading', { name: '卡牌配置工作台' }).waitFor();
+  await page.getByRole('button', { name: '兼容配置', exact: true }).click();
   await page.getByRole('button', { name: '编辑杀', exact: true }).waitFor();
   assert.equal(await page.locator('.admin-definition-list article').count(), 20);
   const me = await (await page.request.get(`${root}/api/v1/me`)).json();
@@ -45,6 +46,7 @@ try {
   await page.getByRole('status').filter({ hasText: '草稿已保存' }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: '卡牌配置', exact: true }).click();
+  await page.getByRole('button', { name: '兼容配置', exact: true }).click();
   await page.getByRole('button', { name: '编辑验收卡牌', exact: true }).click();
   assert.equal(await page.getByLabel('图片路径', { exact: true }).inputValue(), path);
   assert.equal(await page.getByLabel('卡面缩放', { exact: true }).inputValue(), '1.15');
@@ -74,7 +76,7 @@ try {
   assert.equal(beforePublish.document.decks.basic.filter(c => c.kind === 'ui_custom_card').length, 2);
   record('deck references, suits, ranks and copy counts saved');
 
-  await page.getByRole('button', { name: '发布与回滚', exact: true }).click();
+  await page.getByRole('button', { name: '发布记录', exact: true }).click();
   await page.getByLabel('发布或回滚原因', { exact: true }).fill('浏览器验收：发布目录');
   await page.getByRole('button', { name: '发布当前草稿', exact: true }).click();
   await page.getByRole('status').filter({ hasText: '新目录版本已发布' }).waitFor();
@@ -89,7 +91,7 @@ try {
   record('publish and rollback update public catalog atomically');
 
   // Keep unsaved local changes visible when another editor writes first.
-  await page.getByRole('button', { name: '卡牌', exact: true }).click();
+  await page.getByRole('button', { name: '兼容配置', exact: true }).click();
   await page.getByRole('button', { name: '编辑杀', exact: true }).click();
   await page.getByLabel('卡牌名称', { exact: true }).fill('本地未保存名称');
   const latest = await (await page.request.get(`${root}/api/v1/admin/catalog/draft`)).json();
@@ -112,7 +114,7 @@ try {
   await page.getByRole('button', { name: '素材库', exact: true }).click();
   await page.screenshot({ path: `${out}/assets-mobile.png`, fullPage: true });
   record('narrow layout and media library');
-  await page.getByRole('button', { name: '发布与回滚', exact: true }).click();
+  await page.getByRole('button', { name: '发布记录', exact: true }).click();
   await page.getByLabel('发布或回滚原因', { exact: true }).fill('浏览器验收：放弃草稿');
   await page.getByRole('button', { name: '放弃草稿并恢复当前发布版', exact: true }).click();
   await page.getByRole('status').filter({ hasText: '未发布草稿已放弃' }).waitFor();
