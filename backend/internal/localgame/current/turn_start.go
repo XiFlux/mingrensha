@@ -60,6 +60,8 @@ func roundSkills(args ...V) V {
 func beginTurn(args ...V) V {
 	var vs V = argument(args, 0)
 	vs = object(spread{vs}, pair{"turnSerial", binary("+", coalesce(field(vs, "turnSerial"), func() V { return float64(0) }), float64(1))})
+	vs = expirePackageMarks(vs)
+	vs = queuePackage(vs, "turn.start", field(vs, "turn"))
 	var vnext V = pushLog(vs, concat("第 ", field(vs, "round"), " 轮 · ", nameOf(vs, field(vs, "turn")), " 的回合开始。"), "system")
 	vnext = updatePlayer(vnext, field(vnext, "turn"), fn(func(args ...V) V {
 		var vp V = argument(args, 0)
@@ -74,7 +76,7 @@ func beginTurn(args ...V) V {
 			var vp V = argument(args, 0)
 			return object(spread{vp}, pair{"modePrepareDone", true})
 		}))
-		vnext = draw(vnext, field(vnext, "turn"), field(field(vMODE_BALANCE, "landlord3"), "prepareDraw"))
+		vnext = draw(vnext, field(vnext, "turn"), field(modeSetting(vnext, "balance"), "prepareDraw"))
 		vnext = skillActivationCue(vnext, field(vs, "turn"), "bahu")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vnext, "turn")), " 发动模式技能【跋扈】，准备阶段摸一张牌。"), "system")
 	}
@@ -91,6 +93,10 @@ func finishBeginTurn(args ...V) V {
 			return object(spread{field(pl, "wjw")}, pair{"lost", method(vMath, "max", float64(0), binary("-", field(pl, "maxHp"), field(pl, "hp")))}, pair{"converted", float64(0)}, pair{"dealt", float64(0)}, pair{"prepDone", true}, pair{"hitThisTurn", false})
 		}, func() V { return field(pl, "wjw") })})
 	}))
+	pid := field(vnext, "turn")
+	if x := field(field(field(vnext, "players"), pid), "packSuspended"); truth(x) {
+		vnext = packagePlayer(vnext, pid, "packSuspended", undef)
+	}
 	if truth(field(field(field(field(vnext, "players"), field(vnext, "turn")), "lp"), "weianLost")) {
 		vnext = updatePlayer(vnext, field(vnext, "turn"), fn(func(args ...V) V {
 			var pl V = argument(args, 0)
@@ -113,7 +119,7 @@ func continueTurnPrepare(state V) V {
 func finishPrepare(args ...V) V {
 	var vs V = argument(args, 0)
 	var du V = field(field(vs, "players"), field(vs, "turn"))
-	if truth(and(and(and(and(and(binary("===", field(du, "charId"), "du"), func() V { return field(du, "alive") }), func() V { return !truth(field(du, "skillsDisabled")) }), func() V { return !truth(field(du, "duDouble")) }), func() V { return field(du, "duJiuhuLost") }), func() V { return field(du, "duYanliLost") })) {
+	if truth(and(and(and(and(and(ownsMechanic(du, "skill-path-choice"), func() V { return field(du, "alive") }), func() V { return !truth(field(du, "skillsDisabled")) }), func() V { return !truth(field(du, "duDouble")) }), func() V { return field(du, "duJiuhuLost") }), func() V { return field(du, "duYanliLost") })) {
 		if truth(field(du, "isHuman")) {
 			return object(spread{vs}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "duZetu"}, pair{"source", field(du, "id")})})
 		}
@@ -123,7 +129,7 @@ func finishPrepare(args ...V) V {
 	}
 	var vnext V = applyChoujianPrepare(vs)
 	var vp V = field(field(vnext, "players"), field(vnext, "turn"))
-	if truth(and(and(binary("===", field(vp, "charId"), "shinji"), func() V { return field(vp, "alive") }), func() V { return !truth(field(vp, "huomoPrep")) })) {
+	if truth(and(and(ownsMechanic(vp, "target-ink-arrange"), func() V { return field(vp, "alive") }), func() V { return !truth(field(vp, "huomoPrep")) })) {
 		vnext = updatePlayer(vnext, field(vp, "id"), fn(func(args ...V) V {
 			var pl V = argument(args, 0)
 			return object(spread{pl}, pair{"huomoPrep", true})
@@ -161,7 +167,7 @@ func floodDiscard(args ...V) V {
 	var vp V = field(field(vs, "players"), pid)
 	var drop V = floodDropCount(vp)
 	var keepN V = binary("-", field(field(vp, "hand"), "length"), drop)
-	var auto V = call(vSet, aiDiscardPick(vp, drop))
+	var auto V = call(vSet, aiDiscardPick(vp, drop, vs))
 	var keptIds V = call(vSet, choose(keep, func() V {
 		return method(method(keep, "filter", fn(func(args ...V) V {
 			var vid V = argument(args, 0)
@@ -226,8 +232,9 @@ func floodDiscard(args ...V) V {
 }
 func beginDraw(args ...V) V {
 	var vs V = argument(args, 0)
+	vs = queuePackage(vs, "phase.draw", field(vs, "turn"))
 	var vp V = field(field(vs, "players"), field(vs, "turn"))
-	if truth(binary("!==", field(vp, "charId"), "jiang")) {
+	if truth(!ownsMechanic(vp, "alliance-mark")) {
 		return finishDraw(vs, vDRAW_PER_TURN)
 	}
 	var vnext V = object(spread{vs}, pair{"players", method(field(vs, "players"), "map", fn(func(args ...V) V {
@@ -245,13 +252,17 @@ func finishDraw(args ...V) V {
 	var vp V = field(field(vs, "players"), field(vs, "turn"))
 	var firstPenalty V = choose(and(and(binary("===", field(vs, "mode"), "team4"), func() V { return binary("===", field(vp, "logicalSeat"), float64(1)) }), func() V {
 		return binary("===", coalesce(field(vp, "normalDraws"), func() V { return float64(0) }), float64(0))
-	}), func() V { return field(field(vMODE_BALANCE, "team4"), "firstDrawPenalty") }, func() V { return float64(0) })
-	var count V = method(vMath, "max", float64(0), binary("-", binary("+", count0, choose(field(field(vp, "lp"), "luanquan"), func() V { return float64(2) }, func() V { return float64(0) })), firstPenalty))
+	}), func() V { return field(modeSetting(vs, "balance"), "firstDrawPenalty") }, func() V { return float64(0) })
+	var count V = method(vMath, "max", float64(0), binary("-", binary("+", count0, historyBonus(vp, "drawCount", 2)), firstPenalty))
 	var vn V = choose(field(vp, "yuhuo"), func() V { return method(vMath, "ceil", binary("/", count, float64(2))) }, func() V { return count })
 	var before V = field(field(vp, "hand"), "length")
 	var vnext V = draw(object(spread{vs}, pair{"skillPrompt", nil}, pair{"phase", "play"}), field(vp, "id"), vn)
-	if truth(field(field(vp, "lp"), "luanquan")) {
-		vnext = lanpingVoice(vnext, field(vp, "id"), "luanquan", "luanquan-1", "luanquan-2")
+	if historyBonus(vp, "drawCount", 2) > 0 {
+		if missing(field(vp, "packSheet")) {
+			vnext = lanpingVoice(vnext, field(vp, "id"), "luanquan", "luanquan-1", "luanquan-2")
+		} else {
+			vnext = modifierCue(vnext, field(vp, "id"), nil, "drawCount", "luanquan")
+		}
 	}
 	if truth(and(field(vp, "yuhuo"), func() V { return binary("!==", count, vn) })) {
 		vnext = skillActivationCue(vnext, field(vp, "id"), "yuhuo")
@@ -274,6 +285,10 @@ func beginPlay(args ...V) V {
 	vnext = checkFenggong(vnext)
 	if field(field(vnext, "skillPrompt"), "type") == "fenggong" {
 		return vnext
+	}
+	entered := queuePackage(vnext, "phase.play", field(vs, "turn"))
+	if len(items(field(entered, "packQueue"))) > 0 {
+		return settlePackages(object(spread{entered}, pair{"packAfter", "play"}))
 	}
 	return startChoujian(vnext, field(vs, "turn"))
 }

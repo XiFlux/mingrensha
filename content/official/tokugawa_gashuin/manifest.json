@@ -1,0 +1,20 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.tokugawa_gashuin",
+  "version": "2.0.0",
+  "characterId": "tokugawa_gashuin",
+  "entry": "character.json",
+  "skillOrder": [
+    "yuxue",
+    "xuehai",
+    "moshui"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "ink-declaration",
+      "rules.v2"
+    ],
+    "uiCapabilities": []
+  }
+}

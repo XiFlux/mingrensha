@@ -10,6 +10,7 @@ import (
 	"mingrensha/backend/internal/localgame/current"
 	"time"
 
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/content"
 )
 
@@ -54,6 +55,7 @@ type Character struct {
 	Presentation     *content.Presentation   `json:"presentation,omitempty"`
 }
 type Member struct {
+	SkinID    string          `json:"skinId,omitempty"`
 	Bot       bool            `json:"bot,omitempty"`
 	UserID    string          `json:"userId"`
 	UID       string          `json:"uid"`
@@ -83,39 +85,43 @@ type Prompt struct {
 	Deadline  int64  `json:"deadline"`
 }
 type Room struct {
-	Mode            string              `json:"mode,omitempty"`
-	Draft           *SalonDraft         `json:"draft,omitempty"`
-	SurrenderVotes  map[int]bool        `json:"surrenderVotes,omitempty"`
-	Salon           *current.Match      `json:"salon,omitempty"`
-	SalonWindow     string              `json:"salonWindow,omitempty"`
-	ID              string              `json:"id"`
-	Code            string              `json:"code"`
-	Engine          string              `json:"engine"`
-	CatalogID       string              `json:"catalogId"`
-	Host            int                 `json:"host"`
-	Version         int64               `json:"version"`
-	MatchID         string              `json:"matchId"`
-	Status          string              `json:"status"`
-	Preparation     string              `json:"preparation"`
-	PreparationFlow int                 `json:"preparationFlow"`
-	Members         []*Member           `json:"members"`
-	Characters      []Character         `json:"characters"`
-	CardFaces       map[string]CardFace `json:"cardFaces"`
-	Template        []Card              `json:"template"`
-	Deck            []Card              `json:"deck"`
-	Discard         []Card              `json:"discard"`
-	Turn            int                 `json:"turn"`
-	Round           int                 `json:"round"`
-	Turns           int                 `json:"turns"`
-	ShaUsed         bool                `json:"shaUsed"`
-	Discarding      bool                `json:"discarding"`
-	Deadline        int64               `json:"deadline"`
-	Prompt          *Prompt             `json:"prompt"`
-	Result          string              `json:"result"`
-	Log             []string            `json:"log"`
-	Rules           *RulesState         `json:"rules,omitempty"`
+	SalonCharacters  []content.Character `json:"salonCharacters,omitempty"`
+	SalonBaseRules   json.RawMessage     `json:"salonBaseRules,omitempty"`
+	SalonRulesDigest string              `json:"salonRulesDigest,omitempty"`
+	Mode             string              `json:"mode,omitempty"`
+	Draft            *SalonDraft         `json:"draft,omitempty"`
+	SurrenderVotes   map[int]bool        `json:"surrenderVotes,omitempty"`
+	Salon            *current.Match      `json:"salon,omitempty"`
+	SalonWindow      string              `json:"salonWindow,omitempty"`
+	ID               string              `json:"id"`
+	Code             string              `json:"code"`
+	Engine           string              `json:"engine"`
+	CatalogID        string              `json:"catalogId"`
+	Host             int                 `json:"host"`
+	Version          int64               `json:"version"`
+	MatchID          string              `json:"matchId"`
+	Status           string              `json:"status"`
+	Preparation      string              `json:"preparation"`
+	PreparationFlow  int                 `json:"preparationFlow"`
+	Members          []*Member           `json:"members"`
+	Characters       []Character         `json:"characters"`
+	CardFaces        map[string]CardFace `json:"cardFaces"`
+	Template         []Card              `json:"template"`
+	Deck             []Card              `json:"deck"`
+	Discard          []Card              `json:"discard"`
+	Turn             int                 `json:"turn"`
+	Round            int                 `json:"round"`
+	Turns            int                 `json:"turns"`
+	ShaUsed          bool                `json:"shaUsed"`
+	Discarding       bool                `json:"discarding"`
+	Deadline         int64               `json:"deadline"`
+	Prompt           *Prompt             `json:"prompt"`
+	Result           string              `json:"result"`
+	Log              []string            `json:"log"`
+	Rules            *RulesState         `json:"rules,omitempty"`
 }
 type Command struct {
+	SkinID   string          `json:"skinId,omitempty"`
 	Vote     *bool           `json:"vote,omitempty"`
 	Action   json.RawMessage `json:"action,omitempty"`
 	ID       string          `json:"commandId"`
@@ -139,6 +145,7 @@ type Command struct {
 
 // PublicMember deliberately has no internal account ID or other players' cards.
 type PublicMember struct {
+	SkinID         string          `json:"skinId,omitempty"`
 	Bot            bool            `json:"bot,omitempty"`
 	UID            string          `json:"uid"`
 	Nickname       string          `json:"nickname"`
@@ -168,45 +175,48 @@ type SalonClock struct {
 }
 
 type View struct {
-	Mode         string                           `json:"mode"`
-	Capacity     int                              `json:"capacity"`
-	Draft        *SalonDraftView                  `json:"draft,omitempty"`
-	Surrender    *SurrenderView                   `json:"surrender,omitempty"`
-	SalonClock   *SalonClock                      `json:"salonClock,omitempty"`
-	Salon        any                              `json:"salon,omitempty"`
-	SalonActor   *int                             `json:"salonActor,omitempty"`
-	Code         string                           `json:"code"`
-	Engine       string                           `json:"engine"`
-	CatalogID    string                           `json:"catalogId"`
-	Host         int                              `json:"host"`
-	Version      int64                            `json:"version"`
-	MatchID      string                           `json:"matchId"`
-	Status       string                           `json:"status"`
-	Preparation  string                           `json:"preparation"`
-	Self         int                              `json:"self"`
-	Members      []PublicMember                   `json:"members"`
-	Characters   []Character                      `json:"characters"`
-	CardFaces    map[string]CardFace              `json:"cardFaces"`
-	Hand         []Card                           `json:"hand"`
-	DeckCount    int                              `json:"deckCount"`
-	DiscardCount int                              `json:"discardCount"`
-	Turn         int                              `json:"turn"`
-	Round        int                              `json:"round"`
-	ShaUsed      bool                             `json:"shaUsed"`
-	Discarding   bool                             `json:"discarding"`
-	Deadline     int64                            `json:"deadline"`
-	Prompt       *Prompt                          `json:"prompt"`
-	Result       string                           `json:"result"`
-	Log          []string                         `json:"log"`
-	ServerTime   int64                            `json:"serverTime"`
-	Decision     *DecisionView                    `json:"decision,omitempty"`
-	Events       []VisualEvent                    `json:"events"`
-	EventSeq     int64                            `json:"eventSeq"`
-	Table        []TablePlay                      `json:"table"`
-	Phase        string                           `json:"phase"`
-	PlayOptions  map[string]map[string]PlayOption `json:"playOptions,omitempty"`
-	Combat       *CombatView                      `json:"combat,omitempty"`
-	SkillActions []SkillAction                    `json:"skillActions,omitempty"`
+	SalonCharacters  []content.Character              `json:"salonCharacters,omitempty"`
+	SalonBaseRules   json.RawMessage                  `json:"salonBaseRules,omitempty"`
+	SalonRulesDigest string                           `json:"salonRulesDigest,omitempty"`
+	Mode             string                           `json:"mode"`
+	Capacity         int                              `json:"capacity"`
+	Draft            *SalonDraftView                  `json:"draft,omitempty"`
+	Surrender        *SurrenderView                   `json:"surrender,omitempty"`
+	SalonClock       *SalonClock                      `json:"salonClock,omitempty"`
+	Salon            any                              `json:"salon,omitempty"`
+	SalonActor       *int                             `json:"salonActor,omitempty"`
+	Code             string                           `json:"code"`
+	Engine           string                           `json:"engine"`
+	CatalogID        string                           `json:"catalogId"`
+	Host             int                              `json:"host"`
+	Version          int64                            `json:"version"`
+	MatchID          string                           `json:"matchId"`
+	Status           string                           `json:"status"`
+	Preparation      string                           `json:"preparation"`
+	Self             int                              `json:"self"`
+	Members          []PublicMember                   `json:"members"`
+	Characters       []Character                      `json:"characters"`
+	CardFaces        map[string]CardFace              `json:"cardFaces"`
+	Hand             []Card                           `json:"hand"`
+	DeckCount        int                              `json:"deckCount"`
+	DiscardCount     int                              `json:"discardCount"`
+	Turn             int                              `json:"turn"`
+	Round            int                              `json:"round"`
+	ShaUsed          bool                             `json:"shaUsed"`
+	Discarding       bool                             `json:"discarding"`
+	Deadline         int64                            `json:"deadline"`
+	Prompt           *Prompt                          `json:"prompt"`
+	Result           string                           `json:"result"`
+	Log              []string                         `json:"log"`
+	ServerTime       int64                            `json:"serverTime"`
+	Decision         *DecisionView                    `json:"decision,omitempty"`
+	Events           []VisualEvent                    `json:"events"`
+	EventSeq         int64                            `json:"eventSeq"`
+	Table            []TablePlay                      `json:"table"`
+	Phase            string                           `json:"phase"`
+	PlayOptions      map[string]map[string]PlayOption `json:"playOptions,omitempty"`
+	Combat           *CombatView                      `json:"combat,omitempty"`
+	SkillActions     []SkillAction                    `json:"skillActions,omitempty"`
 
 	LocalSelection  bool                  `json:"localSelection,omitempty"`
 	Prediction      *PredictionCapability `json:"prediction,omitempty"`
@@ -312,6 +322,10 @@ func (r *Room) View(user string, now time.Time) View {
 
 	self := r.Seat(user)
 	v := View{Code: r.Code, Engine: r.Engine, CatalogID: r.CatalogID, Host: r.Host, Version: r.Version, MatchID: r.MatchID, Status: r.Status, Self: self, Characters: r.Characters, CardFaces: r.CardFaces, Hand: []Card{}, Members: []PublicMember{}, DeckCount: len(r.Deck), DiscardCount: len(r.Discard), Turn: r.Turn, Round: r.Round, ShaUsed: r.ShaUsed, Discarding: r.Discarding, Deadline: r.Deadline, Prompt: r.Prompt, Result: r.Result, Log: r.Log, ServerTime: now.UnixMilli()}
+	v.SalonCharacters, v.SalonRulesDigest, v.SalonBaseRules = r.SalonCharacters, r.SalonRulesDigest, r.SalonBaseRules
+	if r.Engine == SalonEngine && len(v.SalonBaseRules) == 0 {
+		v.SalonBaseRules = current.FreezeBaseRules(nil)
+	}
 	v.Preparation = r.Preparation
 	v.Mode, v.Capacity = r.mode(), len(r.Members)
 	if r.Draft != nil {
@@ -330,7 +344,7 @@ func (r *Room) View(user string, now time.Time) View {
 		if p.OfflineAt != 0 {
 			until = p.OfflineAt + Grace.Milliseconds()
 		}
-		v.Members = append(v.Members, PublicMember{Bot: p.Bot || p.Departed && r.orderedDraft(), UID: p.UID, Nickname: p.Nickname, Seat: i, CharID: p.CharID, Ready: p.Ready, Confirmed: p.Confirmed, Online: p.OfflineAt == 0, ReconnectUntil: until, Role: role, HP: p.HP, MaxHP: p.MaxHP, Alive: p.Alive, HandCount: r.realCount(i), Skills: r.skillPublic(i), Equips: p.Equips, ActiveSkills: []content.Skill{}})
+		v.Members = append(v.Members, PublicMember{Bot: p.Bot || p.Departed && r.orderedDraft(), UID: p.UID, Nickname: p.Nickname, Seat: i, CharID: p.CharID, SkinID: p.SkinID, Ready: p.Ready, Confirmed: p.Confirmed, Online: p.OfflineAt == 0, ReconnectUntil: until, Role: role, HP: p.HP, MaxHP: p.MaxHP, Alive: p.Alive, HandCount: r.realCount(i), Skills: r.skillPublic(i), Equips: p.Equips, ActiveSkills: []content.Skill{}})
 	}
 	if self >= 0 {
 		v.Hand = append(v.Hand, r.Members[self].Hand...)
@@ -393,6 +407,13 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 		return nil
 	}
 	if r.Status == "waiting" {
+		if c.Kind == "skin" && r.Engine == SalonEngine {
+			if p.CharID == "" || !r.validSalonSkin(p.CharID, c.SkinID) {
+				return invalid("该角色没有这款皮肤")
+			}
+			p.SkinID = c.SkinID
+			return nil
+		}
 		if c.Kind == "ready" {
 			if r.Preparation != "gathering" {
 				return invalid("已进入选角，请确认选角")
@@ -416,6 +437,10 @@ func (r *Room) Apply(actor int, c Command, now time.Time) error {
 							return invalid("该角色已被选择")
 						}
 					}
+					if r.Engine == SalonEngine && !r.validSalonSkin(ch.ID, c.SkinID) {
+						return invalid("该角色没有这款皮肤")
+					}
+					p.SkinID = c.SkinID
 					p.CharID = ch.ID
 					p.Confirmed = false
 					return nil
@@ -654,7 +679,10 @@ func (r *Room) Prepare() bool {
 			r.beginDraft(time.Now())
 			return true
 		}
-		roles := []string{"commander", "staff", "agent", "rebel", "rebel"}
+		roles, err := basepack.IdentityRoles(r.SalonBaseRules, r.mode())
+		if err != nil || len(roles) != len(r.Members) {
+			return changed
+		}
 		shuffle(roles)
 		for i, p := range r.Members {
 			p.Role = roles[i]

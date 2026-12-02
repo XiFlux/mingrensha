@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "ink": {
+      "preset": "ink",
+      "anchor": "deck",
+      "toAnchor": "deck",
+      "durationMs": 1000,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

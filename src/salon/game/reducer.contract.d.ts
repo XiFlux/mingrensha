@@ -1,6 +1,6 @@
 export { wangweiBlocked } from './huang';
 import type { Card, CardKind, GameConfig, GameState, InkDeclaredType, InkReveal, KatsuragiMode, KatsuragiOption, KatsuragiSkill, Pending, Player, Role, Suit, WuxieWindow } from './types';
-export type Action = {
+export type Action = {type:'PACKAGE_USE'; skillId:string; playerId:number} | { type:'PACKAGE_CHOOSE'; windowId:string; choices:string[] } | {
     type: 'BINGJIAN';
     playerId: number;
 } | {
@@ -517,3 +517,4 @@ export declare function rollIdentity(seed: number, mode?: 'identity5' | 'identit
 };
 /** 从角色池中随机取 k 个候选（排除已选） */
 export declare function candidates(pool: string[], exclude: string[], k: number, seed: number): string[];
+export declare function packageActions(s:GameState,pid:number):{id:string;name:string;text:string}[];

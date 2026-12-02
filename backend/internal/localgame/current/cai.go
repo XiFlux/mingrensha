@@ -52,7 +52,7 @@ func settleCai(args ...V) V {
 			}
 			var ally V = field(method(method(targets, "filter", fn(func(args ...V) V {
 				var vp V = argument(args, 0)
-				return and(binary("!==", field(vp, "charId"), "caiyp"), func() V { return aiAllied(vnext, field(giver, "id"), field(vp, "id")) })
+				return and(!ownsMechanic(vp, "legacy-gift"), func() V { return aiAllied(vnext, field(giver, "id"), field(vp, "id")) })
 			})), "sort", fn(func(args ...V) V {
 				var va V = argument(args, 0)
 				var vb V = argument(args, 1)
@@ -62,7 +62,7 @@ func settleCai(args ...V) V {
 				var vpicks V = method(method(array(spread{realHand(giver)}), "sort", fn(func(args ...V) V {
 					var va V = argument(args, 0)
 					var vb V = argument(args, 1)
-					return binary("-", cheapness(giver, vb), cheapness(giver, va))
+					return binary("-", cheapness(giver, vb, vs), cheapness(giver, va, vs))
 				})), "slice", float64(0), field(pr, "count"))
 				vnext = giveQianru(vnext, pr, field(ally, "id"), method(vpicks, "map", fn(func(args ...V) V {
 					var vc V = argument(args, 0)
@@ -78,7 +78,7 @@ func settleCai(args ...V) V {
 			vnext = object(spread{vnext}, pair{"caiEnd", "refilled"})
 			for _, tmp50 := range items(field(vnext, "players")) {
 				var vp V = tmp50
-				if truth(or(or(or(binary("!==", field(vp, "charId"), "caiyp"), func() V { return !truth(field(vp, "alive")) }), func() V { return field(vp, "skillsDisabled") }), func() V {
+				if truth(or(or(or(!ownsMechanic(vp, "legacy-gift"), func() V { return !truth(field(vp, "alive")) }), func() V { return field(vp, "skillsDisabled") }), func() V {
 					return binary("!==", field(vp, "qianruTurn"), coalesce(field(vnext, "turnSerial"), func() V { return float64(0) }))
 				})) {
 					continue

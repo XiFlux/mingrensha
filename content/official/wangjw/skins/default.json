@@ -1,0 +1,16 @@
+{
+  "id": "default",
+  "name": "原画",
+  "portrait": "assets/portraits/stories/wangjw.webp",
+  "focus": "50% 18%",
+  "forms": {
+    "success": {
+      "portrait": "assets/portraits/stories/wangjw-mid.webp",
+      "focus": "50% 18%"
+    },
+    "fail": {
+      "portrait": "assets/portraits/stories/wangjw-old.webp",
+      "focus": "50% 18%"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "effects": {
+    "flood": {
+      "preset": "flood",
+      "anchor": "portrait",
+      "toAnchor": "discard",
+      "durationMs": 1000,
+      "fallback": "icon"
+    },
+    "aftermath": {
+      "preset": "aftermath",
+      "anchor": "deck",
+      "toAnchor": "portrait",
+      "durationMs": 800,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

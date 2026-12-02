@@ -1,3 +1,5 @@
+import { SkinPicker } from '../packages/PackageManager';
+import { packageCharacter, preferredSkin, portraitFor } from '../packages/catalog';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { UiIcon } from '../ui/UiIcon';
 import { SkillVoiceButton } from '../ui/SkillVoiceButton';
@@ -65,16 +67,20 @@ export function MemberDetail({member,room,onClose}:{member:Member;room:TeamRoom;
     {member.charId?<><h3>{charOf(member.charId).name}</h3><SkillList id={member.charId}/></>:<p className="net-muted">尚未选将</p>}</TableDialog>;
 }
 function SkillList({id}:{id:string}){
-  return <div className="net-skill-list">{skillsOf(id).map(s=><div key={s.id}><b>{s.name}</b><SkillVoiceButton skill={s.id}/><p>{s.text}</p></div>)}</div>;
+  return <div className="net-skill-list">{skillsOf(id).map(s=><div key={s.id}><b>{s.name}</b><SkillVoiceButton characterId={id} skill={s.id}/><p>{s.text}</p></div>)}</div>;
 }
-export function DraftTable({room,busy,connected,pick,setPick,confirm,deadline}:{room:TeamRoom;busy:boolean;connected:boolean;pick:string|null;setPick:(v:string)=>void;confirm:()=>void;deadline:number}){
+export function DraftTable({room,busy,connected,pick,setPick,confirm,deadline}:{room:TeamRoom;busy:boolean;connected:boolean;pick:string|null;setPick:(v:string)=>void;confirm:(skinId?:string)=>void;deadline:number}){
+  const [skins,setSkins]=useState<Record<string,string>>({});
   const d=room.draft!,mine=d.seat===room.you,c=pick&&d.candidates?.includes(pick)?charOf(pick):null;
+  const character=c&&packageCharacter(c.id);
+  const skinId=character?(skins[character.id]??preferredSkin(character)):undefined;
   return <section className={'net-draft'+(mine?'':' is-waiting')}>
     <header><span className="net-overline">{TEAM_NAMES[teamAt(room.mode,room.you+1)!]} · {face[room.you]}号位</span><h2>{mine?'选择名人':(room.members.find(m=>m.id===d.seat)?.name??'同桌')+' 正在选将'}</h2>{room.clock&&<DecisionClock clock={room.clock} deadline={deadline} placement="sheet"/>}</header>
-    {mine?<><div className="net-candidates" aria-label="候选名人">{d.candidates?.map((id,i)=>{const ch=charOf(id),hp=startingHealth(id);return <button key={id} style={{'--seat-i':i} as CSSProperties} aria-label={'选择'+ch.name} aria-pressed={pick===id} onClick={()=>setPick(id)}>
-      <img src={ch.portrait} alt="" style={{objectPosition:ch.focus}}/><strong>{ch.name}</strong><small>{hp.hp}/{hp.maxHp}</small></button>;})}</div>
+    {mine?<><div className="net-candidates" aria-label="候选名人">{d.candidates?.map((id,i)=>{const ch=charOf(id),hp=startingHealth(id),data=packageCharacter(id),skin=data?.skins?.find(s=>s.id===(skins[id]??preferredSkin(data!))),p=data?portraitFor(data,"default",skin):ch;return <button key={id} style={{'--seat-i':i} as CSSProperties} aria-label={'选择'+ch.name} aria-pressed={pick===id} onClick={()=>setPick(id)}>
+      <img src={p.portrait} alt="" style={{objectPosition:p.focus}}/><strong>{ch.name}</strong><small>{hp.hp}/{hp.maxHp}</small></button>;})}</div>
       <div className="net-draft-foot">{c&&<details key={c.id} className="net-draft-skills"><summary>{skillsOf(c.id).map(s=>s.name).join(' · ')||'角色技能'} <UiIcon name="info" size={15}/></summary><SkillList id={c.id}/></details>}
-      <button className="net-primary" disabled={!c||busy||!connected} onClick={confirm}>确认选将</button></div></>:
+      {character&&<SkinPicker id={character.id} value={skinId} disabled={busy||!connected} onChange={v=>setSkins(old=>({...old,[character.id]:v}))}/>}
+      <button className="net-primary" disabled={!c||busy||!connected} onClick={()=>confirm(skinId)}>确认选将</button></div></>:
       <div className="net-picked">{room.members.map(m=><div key={m.id}>{m.charId?<img src={charOf(m.charId).portrait} alt={charOf(m.charId).name} style={{objectPosition:charOf(m.charId).focus}}/>:<i/>}<strong>{m.name}</strong></div>)}</div>}
   </section>;
 }
@@ -91,7 +97,7 @@ export function TeamPreparation({view,mode,reduced,connected,busy,command,invite
     <button className="net-link" onClick={()=>setLeaving(true)}>离开房间</button></>;
   return <TableShell title={roomModes[mode]} onBack={onBack} tools={tools} reduced={reduced} className="has-seats">
     {room.draft?<DraftTable room={room} busy={busy} connected={connected} pick={pick} setPick={setPick}
-      confirm={()=>{if(pick)command('choose',{charId:pick});}} deadline={deadline}/>:
+      confirm={skinId=>{if(pick)command('choose',{charId:pick,skinId});}} deadline={deadline}/>:
       <WaitingTable room={room} busy={busy} connected={connected} onInvite={invite} onMember={setDetail} command={command}/>}
     {member&&!room.draft&&<MemberDetail member={member} room={room} onClose={()=>setDetail(null)}/>}
     {leaving&&<TableDialog title="离开房间" onClose={()=>setLeaving(false)}><p>{room.draft?'离开后，同桌将返回等候入席。':'确认离开这桌？'}</p>

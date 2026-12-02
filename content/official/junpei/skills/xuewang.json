@@ -1,0 +1,33 @@
+{
+  "id": "xuewang",
+  "name": "雪王",
+  "tag": "主动技",
+  "text": "本局游戏每种牌名限一次，你可以将墨水牌当作任意基本牌或锦囊牌使用或打出。其他角色使用或打出墨水牌时，你摸一张牌。",
+  "program": {
+    "capabilities": [
+      "ink-conversion"
+    ],
+    "triggers": [
+      {
+        "event": "ink.played",
+        "actor": "any",
+        "when": [
+          {
+            "left": "$event.actor",
+            "compare": "ne",
+            "right": "$owner"
+          }
+        ],
+        "effects": [
+          {
+            "op": "draw",
+            "amount": 1
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

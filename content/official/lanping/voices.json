@@ -1,0 +1,79 @@
+[
+  {
+    "id": "xigu-1",
+    "skill": "xigu",
+    "text": "您认错人了吧？我是在金城演《娜拉》的。",
+    "asset": "assets/audio/voices/lanping/xigu-1.ogg"
+  },
+  {
+    "id": "xigu-2",
+    "skill": "xigu",
+    "text": "要什么拿去便是，只求能让我前往延安。",
+    "asset": "assets/audio/voices/lanping/xigu-2.ogg"
+  },
+  {
+    "id": "weian-1a",
+    "skill": "weian",
+    "text": "接济之恩，来日定会报答。",
+    "asset": "assets/audio/voices/lanping/weian-1a.ogg",
+    "level": 1,
+    "form": "default"
+  },
+  {
+    "id": "weian-1b",
+    "skill": "weian",
+    "text": "阿黄！君里还在上海等你呢！",
+    "asset": "assets/audio/voices/lanping/weian-1b.ogg",
+    "level": 1,
+    "form": "default"
+  },
+  {
+    "id": "weian-2a",
+    "skill": "weian",
+    "text": "文攻武卫，这个口号我很喜欢。",
+    "asset": "assets/audio/voices/lanping/weian-2a.ogg",
+    "level": 2,
+    "form": "awakened"
+  },
+  {
+    "id": "weian-2b",
+    "skill": "weian",
+    "text": "你们要谨防那洋奴哲学和卖国主义路线。",
+    "asset": "assets/audio/voices/lanping/weian-2b.ogg",
+    "level": 2,
+    "form": "awakened"
+  },
+  {
+    "id": "fenggong-1",
+    "skill": "fenggong",
+    "text": "青出于蓝，而青于蓝。",
+    "asset": "assets/audio/voices/lanping/fenggong-1.ogg"
+  },
+  {
+    "id": "fenggong-2",
+    "skill": "fenggong",
+    "text": "生如浮萍，飘零半生。",
+    "asset": "assets/audio/voices/lanping/fenggong-2.ogg"
+  },
+  {
+    "id": "luanquan-1",
+    "skill": "luanquan",
+    "text": "我无法无天！",
+    "asset": "assets/audio/voices/lanping/luanquan-1.ogg",
+    "form": "awakened"
+  },
+  {
+    "id": "luanquan-2",
+    "skill": "luanquan",
+    "text": "这党内是你是主还是我是主？",
+    "asset": "assets/audio/voices/lanping/luanquan-2.ogg",
+    "form": "awakened"
+  },
+  {
+    "id": "death",
+    "skill": "death",
+    "text": "主席，您的学生来看您了……",
+    "asset": "assets/audio/voices/lanping/death.ogg",
+    "form": "awakened"
+  }
+]

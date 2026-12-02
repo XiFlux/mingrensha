@@ -1,0 +1,18 @@
+{
+  "id": "zhang",
+  "name": "张学良",
+  "faction": "群",
+  "female": false,
+  "portrait": "assets/portraits/stories/zhang.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#2d3a46",
+    "#3c4430"
+  ],
+  "brief": "东北易帜，西安兵谏。",
+  "biography": "东北军将领，人称“少帅”。1928 年宣布东北易帜。1936 年与杨虎城发动西安事变，要求停止内战、共同抗日，此后长期被拘禁。",
+  "hp": 4,
+  "maxHp": 4,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

@@ -1,6 +1,7 @@
+import { usesMechanic } from '../packages/mechanics';
 import { CARD_DEFS, isRed, RANK_TEXT, SUIT_SYMBOL } from '../game/cards';
 import {cardScene} from './CardFace';
-import { CARD_RULES } from '../game/cardRules';
+import { cardRule } from '../game/cardRules';
 import type { Card, GameState } from '../game/types';
 import { attackRange, cardUsability } from '../game/reducer';
 
@@ -12,11 +13,11 @@ export function CardDetail({ card, notes, asKind }: { card: Card | null; notes: 
   if (!card) return null;
   const kind = asKind ?? card.kind;
   const def = CARD_DEFS[kind];
-  const rule = CARD_RULES[kind];
+  const rule = cardRule(kind);
   return (
     <aside className="card-detail" aria-live="polite" aria-label={`${def.name}详情`}>
       <header>
-        <img src={import.meta.env.BASE_URL+cardScene(kind)} className="cd-art" aria-hidden="true" alt="" draggable={false}/>
+        {cardScene(kind) && <img src={cardScene(kind)} className="cd-art" aria-hidden="true" alt="" draggable={false}/>}
         <div className="cd-title"><span className="cd-type">{def.type}</span><strong>{def.name}</strong></div>
         <span className={`cd-index ${isRed(card.suit) ? 'red' : ''}`}>
           {SUIT_SYMBOL[card.suit]}
@@ -53,8 +54,8 @@ export function HandCardDetail({card, state, viewer, fromBuilding, converting, s
     notes.push(`当前攻击范围 ${attackRange(state, viewer)}${human.equips.weapon ? `（${CARD_DEFS[human.equips.weapon.kind].name}）` : '（无武器）'}`);
     if (human.drunk) notes.push(`已饮【酒】：这张【杀】伤害为 ${1 + human.drunk}`);
   }
-  if (kind === 'ansha' && human.charId === 'daili') notes.push('戴笠：最多2人；距离1；忽略目标体力。可只选1人。');
-  if (human.charId === 'luxun' && card.virtual) notes.push(`横眉：此虚拟牌免距离；${(human.hengmeiUnlimitedTypes ?? []).includes(CARD_DEFS[kind].type) ? '该类型已解锁免次数' : '该类型尚未解锁，仍须满足次数限制，成功使用后解锁'}`);
+  if (kind === 'ansha' && usesMechanic(human,'assassination-stock')) notes.push('可指定距离 1 的一至两人，忽略体力限制。');
+  if (usesMechanic(human,'virtual-use-limit') && card.virtual) notes.push(`横眉：此虚拟牌免距离；${(human.hengmeiUnlimitedTypes ?? []).includes(CARD_DEFS[kind].type) ? '该类型已解锁免次数' : '该类型尚未解锁，仍须满足次数限制，成功使用后解锁'}`);
   if (showUsability) {
     const u = cardUsability(state, viewer, asKind ? { ...card, kind: asKind } : card);
     if (!u.ok) notes.push(`现在不能使用：${u.reason}`);

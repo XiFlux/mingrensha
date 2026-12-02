@@ -1,8 +1,8 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { UiIcon } from './UiIcon';
 import '../styles/collection-controls.css';
 
-export function GalleryHeader({ title, onBack }: { title: string; onBack: () => void }) {
+export function GalleryHeader({ title, onBack, children }: { title: string; onBack: () => void; children?:ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
     const opener = document.activeElement;
@@ -18,7 +18,7 @@ export function GalleryHeader({ title, onBack }: { title: string; onBack: () => 
   }, []);
   return <header className="codex-header">
     <button type="button" className="collection-icon-button" aria-label="返回" title="返回" onClick={onBack}><UiIcon name="back" /></button>
-    <div className="codex-heading"><h1 ref={heading} tabIndex={-1}>{title}</h1></div>
+    <div className="codex-heading"><h1 ref={heading} tabIndex={-1}>{title}</h1></div>{children}
   </header>;
 }
 

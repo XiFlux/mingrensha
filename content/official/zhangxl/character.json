@@ -1,0 +1,18 @@
+{
+  "id": "zhangxl",
+  "name": "张啸林",
+  "faction": "青帮",
+  "female": false,
+  "maxHp": 5,
+  "portrait": "assets/portraits/stories/zhangxl.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#3a2a1a",
+    "#5a1f1f"
+  ],
+  "brief": "上海沦陷后附敌，1940年遇刺。",
+  "biography": "旧上海青帮头目，参与三鑫公司的鸦片生意。上海沦陷后与日伪势力合作，1940 年遇刺身亡。",
+  "hp": 5,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

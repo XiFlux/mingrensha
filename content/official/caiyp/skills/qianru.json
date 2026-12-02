@@ -1,0 +1,67 @@
+{
+  "id": "qianru",
+  "name": "谦儒",
+  "tag": "触发技",
+  "text": "每次获得牌后，你可将等量手牌交给一名其他存活角色。每个回合结束时，若你本回合以此法交过牌，将手牌摸至体力上限。",
+  "program": {
+    "triggers": [
+      {
+        "event": "cards.gained",
+        "effects": [
+          {
+            "op": "choose",
+            "kind": "cards",
+            "min": "$event.count",
+            "max": "$event.count",
+            "save": "cards",
+            "optional": true,
+            "title": "谦儒 · 选择要赠予的手牌",
+            "ai": {
+              "strategy": "low-cost"
+            }
+          },
+          {
+            "op": "choose",
+            "kind": "target",
+            "save": "recipient",
+            "title": "将手牌交给一名其他角色",
+            "ai": {
+              "strategy": "ally"
+            }
+          },
+          {
+            "op": "give",
+            "target": "$var.recipient",
+            "value": "$var.cards"
+          },
+          {
+            "op": "set",
+            "key": "given",
+            "value": true,
+            "scope": "turn"
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      },
+      {
+        "event": "turn.end",
+        "actor": "any",
+        "when": [
+          {
+            "left": "$state.given",
+            "compare": "eq",
+            "right": true
+          }
+        ],
+        "effects": [
+          {
+            "op": "drawTo",
+            "amount": "$owner.maxHp"
+          }
+        ]
+      }
+    ]
+  }
+}

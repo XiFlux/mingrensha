@@ -188,7 +188,7 @@ try {
           pg = seats[i].page,
           p = curr.prediction;
         if (curr.salon.phase === 'play') {
-          assert.equal(p?.revision, 'salon-prediction-1');
+          assert.equal(p?.revision, 'salon-prediction-2');
           attackRange ||= Number.isFinite(curr.predictionFacts?.attackRange);
           await command(i, 'action', {
             action: {

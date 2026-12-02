@@ -1,8 +1,10 @@
+import { installedBaseRules, subscribeCatalog } from '../packages/catalog';
 import type * as API from './cards.contract';
 import { nativeRule, nativeValue } from '../native';
 export type { EquipSlot } from './cards.contract';
 export type { CardDef } from './cards.contract';
-export const CARD_DEFS = nativeValue<typeof API.CARD_DEFS>("CARD_DEFS");
+export let CARD_DEFS = installedBaseRules()?.cards ?? nativeValue<typeof API.CARD_DEFS>("CARD_DEFS");
+subscribeCatalog(()=>{CARD_DEFS=installedBaseRules()?.cards ?? nativeValue<typeof API.CARD_DEFS>("CARD_DEFS");});
 export const SUIT_SYMBOL = nativeValue<typeof API.SUIT_SYMBOL>("SUIT_SYMBOL");
 export const SUIT_NAME = nativeValue<typeof API.SUIT_NAME>("SUIT_NAME");
 export const RANK_TEXT = nativeValue<typeof API.RANK_TEXT>("RANK_TEXT");

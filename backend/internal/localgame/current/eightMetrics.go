@@ -47,7 +47,7 @@ func recordEightPlayer(args ...V) V {
 	var vnext V = object(spread{row}, pair{"hpLostBeforePlay", binary("+", field(row, "hpLostBeforePlay"), choose(field(row, "firstPlay"), func() V { return float64(0) }, func() V { return hp }))}, pair{"armorSpentBeforePlay", binary("+", field(row, "armorSpentBeforePlay"), choose(or(field(row, "firstPlay"), func() V { return died }), func() V { return float64(0) }, func() V { return armor }))}, spread{choose(and(dying, func() V { return !truth(field(row, "firstDying")) }), func() V { return object(pair{"firstDying", at}) }, func() V { return object() })}, spread{choose(died, func() V { return object(pair{"death", at}) }, func() V { return object() })})
 	var vkind V = coalesce(cause, func() V { return choose(ctx, func() V { return "伤害" }, func() V { return "其他失去体力" }) })
 	var source V = field(ctx, "source")
-	var blocked V = and(and(and(hp, func() V { return binary("!=", source, nil) }), func() V { return binary("===", field(field(field(vs, "players"), source), "charId"), "huang") }), func() V { return wangweiBlocked(vs, field(after, "id"), source, field(after, "id")) })
+	var blocked V = and(and(and(hp, func() V { return binary("!=", source, nil) }), func() V { return ownsMechanic(field(field(vs, "players"), source), "highest-health-response-lock") }), func() V { return wangweiBlocked(vs, field(after, "id"), source, field(after, "id")) })
 	return object(spread{vs}, pair{"eightMetrics", object(spread{vm}, pair{"events", field(at, "event")}, pair{"rows", method(field(vm, "rows"), "map", fn(func(args ...V) V {
 		var vr V = argument(args, 0)
 		return choose(binary("===", field(vr, "pid"), field(after, "id")), func() V { return vnext }, func() V { return vr })
@@ -77,7 +77,7 @@ func recordEightUse(args ...V) V {
 	if truth(or(!truth(vm), func() V { return !truth(method(array("nanman", "wanjian"), "includes", vkind)) })) {
 		return vs
 	}
-	return object(spread{vs}, pair{"eightMetrics", object(spread{vm}, pair{"aoeByRound", object(spread{field(vm, "aoeByRound")}, pair{field(vs, "round"), binary("+", coalesce(field(field(vm, "aoeByRound"), field(vs, "round")), func() V { return float64(0) }), float64(1))})}, pair{"luxunAoe", binary("+", field(vm, "luxunAoe"), choose(and(binary("===", field(field(field(vs, "players"), source), "charId"), "luxun"), func() V {
+	return object(spread{vs}, pair{"eightMetrics", object(spread{vm}, pair{"aoeByRound", object(spread{field(vm, "aoeByRound")}, pair{field(vs, "round"), binary("+", coalesce(field(field(vm, "aoeByRound"), field(vs, "round")), func() V { return float64(0) }), float64(1))})}, pair{"luxunAoe", binary("+", field(vm, "luxunAoe"), choose(and(ownsMechanic(field(field(vs, "players"), source), "copy-lost-kind"), func() V {
 		return field(field(field(field(vs, "table"), binary("-", field(field(vs, "table"), "length"), float64(1))), "card"), "virtual")
 	}), func() V { return float64(1) }, func() V { return float64(0) }))})})
 }
@@ -107,8 +107,8 @@ func observeEight(args ...V) V {
 				})), "length")}, pair{"readableAtFirstPlay", field(method(field(vp, "hand"), "filter", fn(func(args ...V) V {
 					var vc V = argument(args, 0)
 					return and(!truth(field(vc, "virtual")), func() V {
-						return or(or(!truth(field(vc, "ink")), func() V { return binary("===", field(vp, "charId"), "shinji") }), func() V {
-							return and(binary("===", field(vp, "charId"), "tokugawa_gashuin"), func() V {
+						return or(or(!truth(field(vc, "ink")), func() V { return ownsMechanic(vp, "ink-discard-loss") }), func() V {
+							return and(ownsMechanic(vp, "armor-ink"), func() V {
 								return binary(">", coalesce(field(vp, "armorPoints"), func() V { return float64(0) }), float64(0))
 							})
 						})

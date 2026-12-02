@@ -1,10 +1,17 @@
 package current
 
 func completeEndTurn(args ...V) V {
-	var vs V = argument(args, 0)
+	s := argument(args, 0)
+	v := queuePackage(s, "turn.end", field(s, "turn"))
+	if len(items(field(v, "packQueue"))) > 0 {
+		return settlePackages(object(spread{v}, pair{"packAfter", "end"}))
+	}
+	return finishPackageEnd(s)
+}
+func finishPackageEnd(vs V) V {
 	if truth(method(field(vs, "players"), "some", fn(func(args ...V) V {
 		var vp V = argument(args, 0)
-		return and(and(binary("===", field(vp, "charId"), "caiyp"), func() V { return field(vp, "alive") }), func() V { return !truth(field(vp, "skillsDisabled")) })
+		return and(and(ownsMechanic(vp, "legacy-gift"), func() V { return field(vp, "alive") }), func() V { return !truth(field(vp, "skillsDisabled")) })
 	}))) {
 		return settleCai(object(spread{vs}, pair{"turnEnd", nil}, pair{"xuEndReturn", nil}, pair{"caiEnd", "gifts"}))
 	}
@@ -14,7 +21,7 @@ func advanceTurn(args ...V) V {
 	var vs V = argument(args, 0)
 	var vnext V = object(spread{vs}, pair{"turnEnd", nil}, pair{"xuEndReturn", nil})
 	var cur V = field(field(vnext, "players"), field(vnext, "turn"))
-	if truth(and(and(and(binary("===", field(cur, "charId"), "du"), func() V { return field(cur, "alive") }), func() V { return !truth(field(cur, "skillsDisabled")) }), func() V { return !truth(field(cur, "duDouble")) })) {
+	if truth(and(and(and(ownsMechanic(cur, "skill-path-choice"), func() V { return field(cur, "alive") }), func() V { return !truth(field(cur, "skillsDisabled")) }), func() V { return !truth(field(cur, "duDouble")) })) {
 		var vused V = binary("===", field(cur, "duBangzhuTurn"), coalesce(field(vnext, "turnSerial"), func() V { return float64(0) }))
 		if truth(choose(vused, func() V { return !truth(field(cur, "duJiuhuLost")) }, func() V { return !truth(field(cur, "duYanliLost")) })) {
 			vnext = updatePlayer(vnext, field(cur, "id"), fn(func(args ...V) V {

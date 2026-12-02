@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CARD_DEFS, isRed, RANK_TEXT, SUIT_SYMBOL } from '../game/cards';
 import type { Card } from '../game/types';
 import { COLORS, FONT_BRUSH, FONT_DECO, FONT_SANS, FONT_SERIF } from '../theme';
-import { ART_ZOOM, CARD_ART, SEAL_TEXT } from '../ui/CardFace';
+import { SEAL_TEXT } from '../ui/CardFace';
 import { inkMaskCanvas } from '../ui/inkMask';
 
 function canvas(w: number, h: number) {
@@ -205,14 +205,14 @@ const cardCache = new Map<string, Promise<THREE.CanvasTexture>>();
 
 /** 桌面卡牌贴图：与手牌同一套版式（水墨剪影 + 毛笔牌名 + 朱印） */
 export function cardTexture(card: Card): Promise<THREE.CanvasTexture> {
-  const key = `${card.kind}-${card.suit}-${card.rank}`;
+  const def = CARD_DEFS[card.kind];
+  const key = JSON.stringify([card.kind,card.suit,card.rank,def.name,def.type,def.artwork]);
   const hit = cardCache.get(key);
   if (hit) return hit;
   const p = (async () => {
     const W = 512;
     const H = 716;
     const { c, g } = canvas(W, H);
-    const def = CARD_DEFS[card.kind];
     try {
       await Promise.all([
         document.fonts.load(`80px ${FONT_BRUSH}`, def.name),
@@ -234,12 +234,14 @@ export function cardTexture(card: Card): Promise<THREE.CanvasTexture> {
     g.globalAlpha = 1;
     // 插画：先在离屏画布上用水墨遮罩裁切，再贴到牌面
     try {
-      const img = await loadImage(CARD_ART[card.kind]);
+      if(!def.artwork?.path)throw Error('no illustration');
+      const img = await loadImage(def.artwork.path);
       const aw = W - 10;
       const ah = Math.round(W * 1.04);
       const art = canvas(aw, ah);
-      const s = Math.max(aw / img.width, ah / img.height) * ART_ZOOM[card.kind];
-      art.g.drawImage(img, (aw - img.width * s) / 2, (ah - img.height * s) / 2, img.width * s, img.height * s);
+      const s = Math.max(aw / img.width, ah / img.height) * (def.artwork.zoom??1);
+      const [x,y]=(def.artwork.focus??'50% 50%').split(/\s+/).map(value=>parseFloat(value)/100);
+      art.g.drawImage(img, (aw-img.width*s)*(Number.isFinite(x)?x:0.5),(ah-img.height*s)*(Number.isFinite(y)?y:0.5),img.width*s,img.height*s);
       art.g.globalCompositeOperation = 'destination-in';
       art.g.drawImage(inkMaskCanvas(), 0, 0, aw, ah);
       g.globalCompositeOperation = 'multiply';

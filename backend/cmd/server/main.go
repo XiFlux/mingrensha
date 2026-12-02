@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"syscall"
@@ -55,6 +56,19 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	// During an upgrade "current" still targets the previous release. Load
+	// official packages from the same candidate as the executable running seed.
+	if exe, e := os.Executable(); e == nil {
+		if real, e := filepath.EvalSymlinks(exe); e == nil {
+			dir := filepath.Dir(real)
+			candidate := filepath.Dir(dir)
+			if filepath.Base(dir) == "bin" {
+				if _, e = os.Stat(filepath.Join(candidate, "release.json")); e == nil {
+					s.DistributionRoot = candidate
+				}
+			}
+		}
+	}
 	s.StaticAssetRoot = c.StaticDir
 	s.CharacterPackageDir = c.CharacterPackageDir
 	s.AppRoot = c.AppRoot
@@ -87,7 +101,10 @@ func run() error {
 	case "migrate":
 		return s.Migrate(ctx)
 	case "seed":
-		return s.ImportCatalog(ctx, seed.Catalog)
+		if err := s.ImportCatalog(ctx, seed.Catalog); err != nil {
+			return err
+		}
+		return s.SeedOfficialCatalog(ctx)
 	case "rooms-empty":
 		var count int
 		if err := s.Pool.QueryRow(ctx, "SELECT count(*) FROM game_rooms WHERE NOT closed").Scan(&count); err != nil {

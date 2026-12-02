@@ -1,0 +1,18 @@
+{
+  "id": "daili",
+  "name": "戴笠",
+  "faction": "国民党",
+  "female": false,
+  "portrait": "assets/portraits/stories/daili.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#2a2f33",
+    "#1f3a3a"
+  ],
+  "brief": "主持军统，织就秘密情报网络。",
+  "biography": "国民政府情报负责人，长期主持军统，组织对日情报与反间谍工作，也参与政治侦察与镇压。1946 年因飞机失事身亡。",
+  "hp": 4,
+  "maxHp": 4,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

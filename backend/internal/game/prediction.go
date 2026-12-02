@@ -9,12 +9,13 @@ import (
 )
 
 type PredictionCapability struct {
-	Schema    int    `json:"schema"`
-	Revision  string `json:"revision"`
-	CatalogID string `json:"catalogId"`
-	Equipment bool   `json:"equipment"`
-	Draft     string `json:"draft,omitempty"`
-	WindowID  int64  `json:"windowId,omitempty"`
+	RulesDigest string `json:"rulesDigest,omitempty"`
+	Schema      int    `json:"schema"`
+	Revision    string `json:"revision"`
+	CatalogID   string `json:"catalogId"`
+	Equipment   bool   `json:"equipment"`
+	Draft       string `json:"draft,omitempty"`
+	WindowID    int64  `json:"windowId,omitempty"`
 }
 
 type PredictionFacts struct {
@@ -34,7 +35,7 @@ func (r *Room) predictionCapability(seat int, now time.Time) *PredictionCapabili
 		return nil
 	}
 	mode := r.mode()
-	cap := &PredictionCapability{Schema: 1, Revision: current.PredictionRevision, CatalogID: r.CatalogID, Equipment: true}
+	cap := &PredictionCapability{RulesDigest: r.SalonRulesDigest, Schema: 1, Revision: current.PredictionRevision, CatalogID: r.CatalogID, Equipment: true}
 	if now.UnixMilli() < r.Deadline {
 		cap.Draft = r.Salon.DraftKind(seat)
 	}

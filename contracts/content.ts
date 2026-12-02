@@ -11,15 +11,18 @@ export type CharacterPresentation = { forms?:Record<string,{condition:'awakened'
 export type SkillCapability = { type:'native'|'template';handler:string;modes:CharacterMode[];params?:Record<string,{min:number;max:number;default:number}> };
 export type CharacterDefinition = {
   id: string; name: string; faction: string; female: boolean; portrait: string; focus: string; tone: string[];
+  formatVersion?:number;
+  voices?:import('../src/salon/packages/catalog').PackageVoice[];
+  skins?:import('../src/salon/packages/catalog').PackageSkin[];
   brief: string; biography: string; hp: number; maxHp: number; initialHp?: number; skills: SkillDefinition[]; enabled?: boolean;
   awakenedName?: string; awakenedPortrait?: string; forms?: Record<string, { name?: string; portrait: string }>;
   packageRef?:{id:string;version:string;checksum:string};modeProfiles?:Partial<Record<CharacterMode,CharacterModeProfile>>;presentation?:CharacterPresentation;
 };
 export type DeckCard = { id: string; kind: string; suit: string; rank: number };
 export type CatalogDocument = {
-  id: string; schemaVersion: number; cards: CardDefinition[]; characters: CharacterDefinition[];
+  id: string; schemaVersion: number; cards: CardDefinition[]; characters: CharacterDefinition[]; salonCharacters?:CharacterDefinition[];
   decks: Record<string, DeckCard[]>; modes: unknown; modeBalance: unknown;
 };
 export type CatalogDraft = { revision: number; baseReleaseId: string; document: CatalogDocument; updatedAt: string; hasChanges: boolean };
-export type CatalogRelease = { id: string; createdAt: string; cards: number; characters: number; current: boolean };
+export type CatalogRelease = { id: string; createdAt: string; cards: number; characters: number; formalCharacters?:number; current: boolean };
 export type MediaAsset = { id: string; mime: string; width: number; height: number; bytes: number; createdAt: string; published: boolean };

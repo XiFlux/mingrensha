@@ -2,6 +2,8 @@ package game
 
 import (
 	"encoding/json"
+	"mingrensha/backend/internal/basepack"
+	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/localgame/current"
 	"slices"
 	"time"
@@ -12,7 +14,7 @@ const draftTime = 30 * time.Second
 
 // A published expansion room pins its content revision. Standard rooms use the same
 // roster and skill definitions as the portable game. Existing snapshots carry their own engine ID.
-func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time) (*Room, error) {
+func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time, published ...content.Document) (*Room, error) {
 	capacity := current.Capacity(mode)
 	if mode != "identity5" && mode != "team4" && mode != "landlord3" {
 		return nil, invalid("不支持的联机模式")
@@ -20,39 +22,80 @@ func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time) 
 	r := newLobby(id, code, catalogID, host, now)
 	r.Members = r.Members[:capacity]
 	r.Mode = mode
-	defs, e := current.Call("CHARACTERS", nil)
+	var doc content.Document
+	if len(published) > 0 {
+		doc = published[0]
+	}
+	roster := doc.SalonCharacters
+	if roster == nil {
+		roster = content.BuiltinSalonCharacters()
+	}
+	raw, e := json.Marshal(roster)
 	if e != nil {
 		return nil, e
 	}
-	var chars []Character
-	if e = json.Unmarshal(defs, &chars); e != nil {
+	catalog, e := current.NewCatalog(raw)
+	if e != nil {
 		return nil, e
 	}
-	for i := range chars {
-		c := &chars[i]
-		id, _ := json.Marshal(c.ID)
-		args := []json.RawMessage{id}
-		health, e := current.Call("startingHealth", args)
-		if e != nil {
-			return nil, e
+	resolved := catalog.Roster("online." + mode)
+	if e = json.Unmarshal(resolved, &r.SalonCharacters); e != nil {
+		return nil, e
+	}
+	if len(r.SalonCharacters) < capacity {
+		return nil, invalid("当前目录启用的角色不足以开始此模式")
+	}
+	var chars []Character
+	if e = json.Unmarshal(resolved, &chars); e != nil {
+		return nil, e
+	}
+	for i, ch := range r.SalonCharacters {
+		for j := range chars[i].Skills {
+			chars[i].Skills[j].Program = nil
 		}
-		var h struct{ HP, MaxHP int }
-		if e = json.Unmarshal(health, &h); e != nil {
-			return nil, e
-		}
-		c.HP, c.MaxHP = h.HP, h.MaxHP
-		s, e := current.Call("skillsOf", args)
-		if e != nil {
-			return nil, e
-		}
-		if e = json.Unmarshal(s, &c.Skills); e != nil {
-			return nil, e
+		if ch.InitialHP != nil {
+			chars[i].HP = *ch.InitialHP
 		}
 	}
+	r.SalonBaseRules = current.FreezeBaseRules(doc.BaseRules)
+	if e = current.ValidateBaseRules(r.SalonBaseRules); e != nil {
+		return nil, e
+	}
+	if mode == "identity5" {
+		if _, err := basepack.IdentityRoles(r.SalonBaseRules, mode); err != nil {
+			return nil, err
+		}
+	}
+	r.SalonRulesDigest = current.SalonRulesDigest(r.SalonCharacters, r.SalonBaseRules)
 	r.Engine = SalonEngine
 	r.Characters = chars
 	r.Template = nil
 	return r, nil
+}
+func (r *Room) salonPool() []string {
+	if r.SalonCharacters == nil {
+		return nil
+	}
+	out := make([]string, 0, len(r.SalonCharacters))
+	for _, c := range r.SalonCharacters {
+		out = append(out, c.ID)
+	}
+	return out
+}
+func (r *Room) validSalonSkin(id, skin string) bool {
+	if skin == "" || skin == "default" {
+		return true
+	}
+	for _, c := range r.SalonCharacters {
+		if c.ID == id {
+			for _, s := range c.Skins {
+				if s.ID == skin {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 func (r *Room) startSalon(now time.Time) error {
 	var chars, roles []string
@@ -68,7 +111,11 @@ func (r *Room) startSalon(now time.Time) error {
 	if r.Draft != nil {
 		seed = r.Draft.Seed
 	}
-	m, e := current.NewMatch(r.mode(), seed, chars, roles, seats)
+	var catalog json.RawMessage
+	if r.SalonCharacters != nil {
+		catalog, _ = json.Marshal(map[string]any{"id": r.CatalogID, "rulesDigest": r.SalonRulesDigest, "characters": r.SalonCharacters})
+	}
+	m, e := current.NewMatchWithCatalog(r.mode(), seed, chars, roles, seats, catalog, r.SalonBaseRules)
 	if e != nil {
 		return e
 	}
@@ -167,7 +214,7 @@ func (r *Room) orderedDraft() bool {
 
 func (r *Room) beginDraft(now time.Time) {
 	seed := 1 + random(1<<30)
-	_, order, plan := current.Draft(r.Mode, seed)
+	_, order, plan := current.Draft(r.Mode, seed, r.salonPool())
 	r.Draft = &SalonDraft{seed, order, plan}
 	r.Preparation, r.MatchID = "choosing", RandomID()
 	r.note("全桌已准备，按座次选角")
@@ -189,7 +236,7 @@ func (r *Room) draftOptions(seat int) []string {
 			picks[i] = p.CharID
 		}
 	}
-	return current.Options(r.Mode, r.Draft.Seed, seat, picks, r.Draft.Plan)
+	return current.Options(r.Mode, r.Draft.Seed, seat, picks, r.Draft.Plan, r.salonPool())
 }
 func (r *Room) draftView(self int) *SalonDraftView {
 	seat := r.draftingSeat()
@@ -207,6 +254,10 @@ func (r *Room) pickSalon(actor int, c Command, now time.Time) error {
 	if !slices.Contains(r.draftOptions(actor), c.CharID) {
 		return invalid("请选择自己的候选角色")
 	}
+	if !r.validSalonSkin(c.CharID, c.SkinID) {
+		return invalid("该角色没有这款皮肤")
+	}
+	r.Members[actor].SkinID = c.SkinID
 	return r.finishPick(actor, c.CharID, now)
 }
 

@@ -1,0 +1,11 @@
+{
+  "id": "wanzun",
+  "name": "挽尊",
+  "tag": "主动技",
+  "text": "出牌阶段限一次，你可以令至多两名体力值大于你的角色各将一张牌背面朝上置于牌堆底。",
+  "program": {
+    "capabilities": [
+      "deposit-bottom"
+    ]
+  }
+}

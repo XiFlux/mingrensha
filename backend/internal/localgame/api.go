@@ -17,6 +17,20 @@ func (e *Engine) Call(method string, args []json.RawMessage) (result any, err er
 		}
 	}()
 	if name, ok := strings.CutPrefix(method, "salon/"); ok {
+		if name == "installCatalog" {
+			if len(args) != 1 {
+				return nil, fmt.Errorf("需要一个完整目录")
+			}
+			catalog, e2 := current.NewCatalog(args[0])
+			if e2 != nil {
+				return nil, e2
+			}
+			e.salonCatalog = catalog
+			return true, nil
+		}
+		if e.salonCatalog != nil {
+			return e.salonCatalog.Call(name, args)
+		}
 		return current.Call(name, args)
 	}
 	read := func(i int, v any) {

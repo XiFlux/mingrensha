@@ -1,0 +1,23 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.shinji",
+  "version": "2.0.0",
+  "characterId": "shinji",
+  "entry": "character.json",
+  "skillOrder": [
+    "qibi",
+    "huomo",
+    "dafen",
+    "moshui"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "ink-declaration",
+      "rules.v2",
+      "target-ink-arrange",
+      "use-other-ink"
+    ],
+    "uiCapabilities": []
+  }
+}

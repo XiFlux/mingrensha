@@ -1,0 +1,20 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.katsuragi_ren",
+  "version": "2.0.0",
+  "characterId": "katsuragi_ren",
+  "entry": "character.json",
+  "skillOrder": [
+    "lianji",
+    "baoxi"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "chain-ambush",
+      "restore-chain-option",
+      "rules.v2"
+    ],
+    "uiCapabilities": []
+  }
+}

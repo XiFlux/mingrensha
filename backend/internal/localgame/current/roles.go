@@ -1,8 +1,7 @@
 package current
 
 func isIdentityMode(args ...V) V {
-	var vmode V = argument(args, 0)
-	return or(binary("===", vmode, "identity5"), func() V { return binary("===", vmode, "identity8") })
+	return field(modeProfile(standardBase, argument(args, 0)), "family") == "identity"
 }
 
 var vROLES V

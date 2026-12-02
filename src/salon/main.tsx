@@ -1,3 +1,4 @@
+import { PackageBoundary } from './packages/PackageBoundary';
 import '@fontsource/noto-serif-sc/600.css';
 import '@fontsource/noto-serif-sc/900.css';
 import '@fontsource/noto-sans-sc/400.css';
@@ -34,4 +35,4 @@ import { installUiSounds } from './audio/sfx';
 
 installInkMask();
 installUiSounds();
-createRoot(document.getElementById('root')!).render(<LocalEngineBoundary><Suspense fallback={<div className="screen-loading">牌桌布置中…</div>}><App /></Suspense></LocalEngineBoundary>);
+createRoot(document.getElementById('root')!).render(<LocalEngineBoundary><PackageBoundary><Suspense fallback={<div className="screen-loading">牌桌布置中…</div>}><App /></Suspense></PackageBoundary></LocalEngineBoundary>);

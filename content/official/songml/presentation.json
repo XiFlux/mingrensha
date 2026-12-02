@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "seal": {
+      "preset": "seal",
+      "anchor": "portrait",
+      "toAnchor": "deck",
+      "durationMs": 850,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

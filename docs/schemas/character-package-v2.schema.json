@@ -1,0 +1,1146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "名人杀角色包 v2",
+  "$ref": "#/$defs/manifest",
+  "$defs": {
+    "value": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "integer",
+          "minimum": -128,
+          "maximum": 128
+        },
+        {
+          "type": "string",
+          "maxLength": 128
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "condition": {
+      "type": "object",
+      "properties": {
+        "left": {
+          "$ref": "#/$defs/value"
+        },
+        "compare": {
+          "enum": [
+            "eq",
+            "ne",
+            "lt",
+            "lte",
+            "gt",
+            "gte",
+            "contains",
+            "excludes"
+          ]
+        },
+        "right": {
+          "$ref": "#/$defs/value"
+        }
+      },
+      "required": [
+        "left",
+        "compare",
+        "right"
+      ],
+      "additionalProperties": false
+    },
+    "step": {
+      "type": "object",
+      "properties": {
+        "op": {
+          "enum": [
+            "call",
+            "forEach",
+            "return",
+            "draw",
+            "drawTo",
+            "recover",
+            "gainArmor",
+            "changeMaxHP",
+            "changeHP",
+            "choose",
+            "give",
+            "discard",
+            "discardSuit",
+            "virtualCopy",
+            "remember",
+            "unlimitType",
+            "inkCards",
+            "loseHP",
+            "set",
+            "mark",
+            "form",
+            "grantSkill",
+            "loseSkill",
+            "levelSkill",
+            "cue"
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "amount": {
+          "$ref": "#/$defs/value"
+        },
+        "value": {
+          "$ref": "#/$defs/value"
+        },
+        "save": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "scope": {
+          "enum": [
+            "turn",
+            "round",
+            "game"
+          ]
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "title": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 60
+              }
+            },
+            "required": [
+              "id",
+              "label"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
+        "min": {
+          "$ref": "#/$defs/value"
+        },
+        "max": {
+          "$ref": "#/$defs/value"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "contest": {
+          "type": "object",
+          "properties": {
+            "left": {
+              "type": "string"
+            },
+            "right": {
+              "type": "string"
+            },
+            "suit": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "left",
+            "right",
+            "suit"
+          ],
+          "additionalProperties": false
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "maxItems": 12
+        },
+        "ai": {
+          "type": "object",
+          "properties": {
+            "strategy": {
+              "enum": [
+                "own-suit",
+                "low-cost",
+                "ally",
+                "opponent",
+                "preference"
+              ]
+            },
+            "order": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+              },
+              "maxItems": 32
+            }
+          },
+          "required": [
+            "strategy"
+          ],
+          "additionalProperties": false
+        },
+        "procedure": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "as": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "in": {
+          "anyOf": [
+            {
+              "enum": [
+                "alive",
+                "others",
+                "clockwise"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "^\\$(owner|other|event|var|state|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
+            }
+          ]
+        },
+        "bound": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "with": {
+          "type": "object",
+          "maxProperties": 12,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "decider": {
+          "type": "string",
+          "pattern": "^\\$(owner|other|event|var|state|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
+        },
+        "onPass": {
+          "enum": [
+            "return",
+            "continue"
+          ]
+        }
+      },
+      "required": [
+        "op"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "call"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "procedure"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "forEach"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "procedure",
+              "in",
+              "as"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "onPass"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": {
+                "const": "choose"
+              },
+              "optional": {
+                "const": true
+              }
+            },
+            "required": [
+              "optional"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "decider"
+            ]
+          },
+          "then": {
+            "properties": {
+              "op": {
+                "const": "choose"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "trigger": {
+      "type": "object",
+      "properties": {
+        "event": {
+          "enum": [
+            "active",
+            "game.start",
+            "turn.start",
+            "turn.end",
+            "cards.gained",
+            "cards.lost",
+            "dying.enter",
+            "damage.received",
+            "damage.dealt",
+            "phase.play",
+            "phase.draw",
+            "phase.discard",
+            "card.used",
+            "card.responded",
+            "player.died",
+            "attack.dodged",
+            "card.spent",
+            "ink.played",
+            "armor.depleted",
+            "ink.discarded"
+          ]
+        },
+        "actor": {
+          "enum": [
+            "owner",
+            "any"
+          ]
+        },
+        "when": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/condition"
+          },
+          "maxItems": 12
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "maxItems": 32
+        },
+        "limit": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "enum": [
+                "turn",
+                "round",
+                "game"
+              ]
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            }
+          },
+          "required": [
+            "scope",
+            "count"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "event",
+        "effects"
+      ],
+      "additionalProperties": false
+    },
+    "program": {
+      "type": "object",
+      "properties": {
+        "triggers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/trigger"
+          },
+          "maxItems": 16
+        },
+        "modifiers": {
+          "type": "object",
+          "properties": {
+            "handLimit": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "drawCount": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "slashUses": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "skipDiscard": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "damageTaken": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "responseLock": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "seeInk": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "inkHandExempt": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            },
+            "virtualNoDistance": {
+              "type": "integer",
+              "minimum": -16,
+              "maximum": 16
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "aftermath",
+              "alliance-mark",
+              "armor-donation",
+              "armor-ink",
+              "assassination-stock",
+              "chain-ambush",
+              "collector-mode",
+              "conversion-mission",
+              "copy-lost-kind",
+              "damage-choice",
+              "damage-judgment",
+              "delayed-flood",
+              "deposit-bottom",
+              "end-deck-poison",
+              "exchange-ink",
+              "flood-discard",
+              "gift-type-truce",
+              "global-draw-assault",
+              "healing-to-attack",
+              "health-cost-volley",
+              "highest-health-response-lock",
+              "ink-conversion",
+              "ink-declaration",
+              "ink-discard-loss",
+              "loot-unharmed",
+              "lord-assist",
+              "mark-prey",
+              "matching-pair-volley",
+              "mission-assault",
+              "out-of-turn-dodge",
+              "place-building",
+              "red-heal",
+              "redistribute-deck-entries",
+              "restore-chain-option",
+              "search-and-play",
+              "skill-path-choice",
+              "slash-levy",
+              "superior-attacker-damage",
+              "target-ink-arrange",
+              "use-buildings",
+              "use-other-ink",
+              "virtual-card-zone",
+              "virtual-use-limit"
+            ]
+          },
+          "maxItems": 12
+        },
+        "usableZones": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "buildings"
+            ]
+          },
+          "maxItems": 16
+        },
+        "immuneTo": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+          },
+          "maxItems": 20
+        },
+        "deckAdditions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+              },
+              "suit": {
+                "enum": [
+                  "heart",
+                  "diamond",
+                  "club",
+                  "spade"
+                ]
+              },
+              "rank": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 13
+              }
+            },
+            "required": [
+              "kind",
+              "suit",
+              "rank"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 32
+        },
+        "targetRules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "card": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+              },
+              "extraTargets": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 7
+              },
+              "ignoreHP": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "card"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 16
+        },
+        "responses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "card": {
+                "enum": [
+                  "sha"
+                ]
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 4
+              },
+              "cost": {
+                "enum": [
+                  "all-hand",
+                  "source-card"
+                ]
+              },
+              "suspend": {
+                "enum": [
+                  "next-turn"
+                ]
+              }
+            },
+            "required": [
+              "card",
+              "level",
+              "cost"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 8
+        },
+        "adjustments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/condition"
+                },
+                "maxItems": 12
+              },
+              "stat": {
+                "enum": [
+                  "handLimit",
+                  "drawCount",
+                  "slashUses",
+                  "skipDiscard",
+                  "damageTaken",
+                  "responseLock",
+                  "seeInk",
+                  "inkHandExempt",
+                  "virtualNoDistance"
+                ]
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": -16,
+                "maximum": 16
+              },
+              "unlessSkill": {
+                "type": "string",
+                "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+              }
+            },
+            "required": [
+              "stat",
+              "amount"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 8
+        },
+        "procedures": {
+          "type": "object",
+          "maxProperties": 16,
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/$defs/step"
+            }
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "skill": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "tag": {
+          "type": "string"
+        },
+        "derived": {
+          "type": "boolean"
+        },
+        "program": {
+          "$ref": "#/$defs/program"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "text",
+        "program"
+      ],
+      "additionalProperties": false
+    },
+    "form": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "portrait": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "portrait"
+      ],
+      "additionalProperties": false
+    },
+    "voice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "skill": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "asset": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "form": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "level": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        }
+      },
+      "required": [
+        "id",
+        "skill",
+        "asset"
+      ],
+      "additionalProperties": false
+    },
+    "skin": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "portrait": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string"
+        },
+        "forms": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/form"
+          }
+        },
+        "voices": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "effects": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false
+    },
+    "character": {
+      "type": "object",
+      "properties": {
+        "formatVersion": {
+          "const": 2
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "name": {
+          "type": "string"
+        },
+        "faction": {
+          "type": "string"
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "maxHp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "initialHp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "initialArmor": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "female": {
+          "type": "boolean"
+        },
+        "portrait": {
+          "type": "string"
+        },
+        "focus": {
+          "type": "string"
+        },
+        "tone": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^#[a-fA-F0-9]{6}$"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "brief": {
+          "type": "string"
+        },
+        "biography": {
+          "type": "string"
+        },
+        "defaultSkin": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "awakenedName": {
+          "type": "string"
+        },
+        "awakenedPortrait": {
+          "type": "string"
+        },
+        "forms": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/form"
+          }
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "skills": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "maxItems": 0
+        }
+      },
+      "required": [
+        "formatVersion",
+        "id",
+        "name",
+        "faction",
+        "hp",
+        "maxHp",
+        "portrait",
+        "focus",
+        "tone"
+      ],
+      "additionalProperties": false
+    },
+    "presentation": {
+      "type": "object",
+      "properties": {
+        "forms": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "condition": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "portrait": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "condition",
+              "portrait"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "effects": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "preset": {
+                "type": "string"
+              },
+              "anchor": {
+                "type": "string"
+              },
+              "toAnchor": {
+                "type": "string"
+              },
+              "fallback": {
+                "type": "string"
+              },
+              "asset": {
+                "type": "string"
+              },
+              "durationMs": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10000
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "mode": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "initialHp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "maxHp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "skills": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/skill"
+          },
+          "maxItems": 32
+        }
+      },
+      "required": [
+        "enabled"
+      ],
+      "additionalProperties": false
+    },
+    "scenario": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "identity5",
+            "identity8",
+            "team4",
+            "landlord3"
+          ]
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000
+        },
+        "expect": {
+          "type": "object",
+          "properties": {
+            "skill": {
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+            },
+            "winner": {
+              "type": "string"
+            },
+            "minTurns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1000
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mode",
+        "seed",
+        "steps",
+        "expect"
+      ],
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "character",
+            "skin"
+          ]
+        },
+        "formatVersion": {
+          "const": 2
+        },
+        "packageId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_.-]{0,95}$"
+        },
+        "version": {
+          "type": "string"
+        },
+        "characterId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+        },
+        "entry": {
+          "enum": [
+            "character.json",
+            "skin.json"
+          ]
+        },
+        "skillOrder": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]{0,63}$"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "origin": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "checksum": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "required": [
+            "id",
+            "version",
+            "checksum"
+          ],
+          "additionalProperties": false
+        },
+        "dependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "requires": {
+          "type": "object",
+          "properties": {
+            "engineCapabilities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 64
+            },
+            "uiCapabilities": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 64
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "formatVersion",
+        "packageId",
+        "version",
+        "characterId",
+        "entry"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "bingjian": {
+      "preset": "bingjian",
+      "anchor": "portrait",
+      "toAnchor": "portrait",
+      "durationMs": 1000,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

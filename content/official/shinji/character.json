@@ -1,0 +1,18 @@
+{
+  "id": "shinji",
+  "name": "伸治",
+  "faction": "下北泽",
+  "female": false,
+  "maxHp": 3,
+  "portrait": "assets/portraits/stories/shinji.webp",
+  "focus": "50% 20%",
+  "tone": [
+    "#1d2420",
+    "#4a3c26"
+  ],
+  "brief": "一挥墨笔，满纸山水。",
+  "biography": "下北泽阵营的原创画师，取材于网络二创中的“泼墨山水”形象。",
+  "hp": 3,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

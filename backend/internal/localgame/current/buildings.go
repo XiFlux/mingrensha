@@ -14,7 +14,7 @@ func choujianUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	return object(pair{"ok", false}, pair{"reason", choose(binary("===", field(vp, "charId"), "xujiayin"), func() V { return "筹建在出牌阶段开始时自动询问；点击筹建仅切换楼区" }, func() V { return "没有【筹建】" })})
+	return object(pair{"ok", false}, pair{"reason", choose(ownsMechanic(vp, "place-building"), func() V { return "筹建在出牌阶段开始时自动询问；点击筹建仅切换楼区" }, func() V { return "没有【筹建】" })})
 }
 
 /** 本轮受筹建影响、尚可经供楼恢复的减益；旧轮欠额不进入本桶。 */
@@ -41,7 +41,7 @@ func applyChoujianPrepare(args ...V) V {
 	var vs V = argument(args, 0)
 	var source V = field(vs, "turn")
 	var vp V = field(field(vs, "players"), source)
-	if truth(or(or(or(!truth(field(vp, "alive")), func() V { return binary("!==", field(vp, "charId"), "xujiayin") }), func() V { return field(vp, "skillsDisabled") }), func() V { return field(vp, "buildingPrepareDone") })) {
+	if truth(or(or(or(!truth(field(vp, "alive")), func() V { return !ownsMechanic(vp, "place-building") }), func() V { return field(vp, "skillsDisabled") }), func() V { return field(vp, "buildingPrepareDone") })) {
 		return vs
 	}
 	var vnext V = object(spread{vs}, pair{"players", method(field(vs, "players"), "map", fn(func(args ...V) V {
@@ -76,7 +76,7 @@ func aiBuildingDonation(args ...V) V {
 	var card V = field(method(array(spread{cards}), "sort", fn(func(args ...V) V {
 		var va V = argument(args, 0)
 		var vb V = argument(args, 1)
-		return binary("-", cheapness(vp, vb), cheapness(vp, va))
+		return binary("-", cheapness(vp, vb, vs), cheapness(vp, va, vs))
 	})), float64(0))
 	return array(field(card, "id"))
 }
@@ -171,7 +171,7 @@ func startChoujian(args ...V) V {
 	var vs V = argument(args, 0)
 	var source V = argument(args, 1)
 	var vp V = field(field(vs, "players"), source)
-	if truth(or(or(or(!truth(field(vp, "alive")), func() V { return binary("!==", field(vp, "charId"), "xujiayin") }), func() V { return field(vp, "skillsDisabled") }), func() V { return field(vp, "buildingPlayDone") })) {
+	if truth(or(or(or(!truth(field(vp, "alive")), func() V { return !ownsMechanic(vp, "place-building") }), func() V { return field(vp, "skillsDisabled") }), func() V { return field(vp, "buildingPlayDone") })) {
 		return vs
 	}
 	var vnext V = updatePlayer(vs, source, fn(func(args ...V) V {
@@ -187,7 +187,7 @@ func checkBuildingEnd(args ...V) V {
 	var vs V = argument(args, 0)
 	var source V = coalesce(field(field(vs, "turnEnd"), "source"), func() V { return field(vs, "turn") })
 	var vp V = field(field(vs, "players"), source)
-	if truth(or(or(!truth(field(vp, "alive")), func() V { return binary("!==", field(vp, "charId"), "xujiayin") }), func() V { return field(vp, "skillsDisabled") })) {
+	if truth(or(or(!truth(field(vp, "alive")), func() V { return !ownsMechanic(vp, "place-building") }), func() V { return field(vp, "skillsDisabled") })) {
 		return completeEndTurn(object(spread{vs}, pair{"phase", "play"}, pair{"skillPrompt", nil}))
 	}
 	if truth(field(vp, "buildingEndDone")) {
@@ -210,7 +210,7 @@ func checkBuildingEnd(args ...V) V {
 	var selectedIds V = method(method(method(array(spread{coalesce(field(vp, "buildings"), func() V { return array() })}), "sort", fn(func(args ...V) V {
 		var va V = argument(args, 0)
 		var vb V = argument(args, 1)
-		return binary("-", cheapness(vp, vb), cheapness(vp, va))
+		return binary("-", cheapness(vp, vb, vs), cheapness(vp, va, vs))
 	})), "slice", float64(0), vx), "map", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
 		return field(vc, "id")

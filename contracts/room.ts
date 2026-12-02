@@ -28,6 +28,7 @@ export type RoomMember = {
     nickname: string;
     seat: number;
     charId: string;
+    skinId?:string;
     ready: boolean;
     confirmed: boolean;
     bot?: boolean;
@@ -62,7 +63,7 @@ export type RoomView = {
     };
     salonActor?:number;
     localSelection?:boolean;
-    prediction?:{revision:string;schema:1;catalogId:string;equipment:boolean;draft?:'respond'|'wuxie'|'discard';windowId?:number};
+    prediction?:{revision:string;schema:1;catalogId:string;rulesDigest?:string;equipment:boolean;draft?:'respond'|'wuxie'|'discard';windowId?:number};
     predictionFacts?:{attackRange:number};
     receipt?:{matchId:string;commandId:string;appliedVersion:number};
     salonClock?:import('../src/salon/online/DecisionClock').DecisionClockData;
@@ -71,6 +72,9 @@ export type RoomView = {
     draft?: { seat:number; candidates:string[] | null };
     surrender?: {required:number; votes:number; mine:boolean; eligible:boolean};
     catalogId: string;
+    salonCharacters?:import('../src/salon/packages/catalog').PackageCharacter[];
+    salonRulesDigest?:string;
+    salonBaseRules?:import('../src/salon/packages/catalog').BaseRules;
     host: number;
     version: number;
     matchId: string;
@@ -113,12 +117,13 @@ export type RoomCommand = {
     commandId: string;
     expectedVersion: number;
     matchId: string;
-    kind: 'join' | 'choose' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide'|'action'|'bots'|'removeBot'|'rematch'|'surrender'|'escape';
+    kind: 'join' | 'choose' | 'skin' | 'ready' | 'confirm' | 'start' | 'leave' | 'play' | 'respond' | 'pass' | 'discard' | 'end'|'skill'|'decide'|'action'|'bots'|'removeBot'|'rematch'|'surrender'|'escape';
     vote?: boolean;
     action?:import('../src/salon/game/reducer').Action;
     selection?:{cardId:string; targets:number[]};
     decisionSelection?:{windowId:number;cardIds:string[]};
     charId?: string;
+    skinId?:string;
     cardId?: string;
     target?: number;
     promptId?: string;

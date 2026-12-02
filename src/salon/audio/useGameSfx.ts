@@ -1,6 +1,7 @@
+import { pickVoice } from './skillLines';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { GameState } from '../game/types';
-import { charOf } from '../game/characters';
+import { charOf,formOf } from '../game/characters';
 import { afterCardVoices, clearCardVoices } from './cardVoice';
 import { setMusicScene, type MusicScene } from './music';
 import { cardSfx, getSfxPrefs, playCardVoice, playSfx, playVoice, setSfxPrefs, subscribeSfx } from './sfx';
@@ -38,13 +39,14 @@ function decisionKey(g: GameState): string | null {
     pr.type === 'shouxi' ? pr.target === HUMAN :
     'source' in pr ? pr.source === HUMAN : false;
   if (!mine) return null;
+  if(pr.type==='package')return 'package/'+pr.windowId;
   if (pr.type==='qianru') return `qianru:${pr.event}`;
   if (pr.type==='yince') return `yince:${g.round}:${pr.victim}`;
   return `skill:${pr.type}:${'queue' in pr ? pr.queue.length : ''}:${'stage' in pr ? pr.stage : ''}`;
 }
 
 /** 对局音效：对比前后两份对局状态，只由状态变化触发，不改动任何规则逻辑 */
-export function useGameSfx(s: GameState, connected = true) {
+export function useGameSfx(s: GameState, connected = true, openingSound = true) {
   const HUMAN = s.viewerId ?? 0;
   const alive = s.players.filter(player => player.alive).length;
   const late = alive <= 2 || (s.players.length >= 5 && alive <= 3);
@@ -62,16 +64,25 @@ export function useGameSfx(s: GameState, connected = true) {
   const opening = useRef(s);
   useEffect(() => {
     const first = opening.current;
-    if (first.online || first.round !== 1 || first.turnSerial !== 1) return;
-    const cue = first.boardCues?.find(c => c.kind === 'skill-voice');
-    if (cue?.kind !== 'skill-voice') return;
-    const timer = window.setTimeout(() => playVoice(cue.key, first.players[cue.pid]?.seat), 0);
+    if (!openingSound || first.online || first.round !== 1 || first.turnSerial !== 1) return;
+    const voiced=first.boardCues?.filter(c=>c.kind==='skill-voice')??[];
+    const initial=voiced.length?voiced:first.boardCues?.filter(c=>c.kind==='skill-activation')??[];
+    const timer=window.setTimeout(()=>{
+      for(const cue of initial){
+        const actor=first.players[cue.pid];if(!actor)continue;
+        if(cue.kind==='skill-voice'){playVoice(cue.key,actor.seat);continue;}
+        if(cue.kind!=='skill-activation')continue;
+        const form=formOf(actor),key=pickVoice(actor.charId,cue.skill,form===true?'awakened':form||'default',0,cue.level??actor.packLevels?.[cue.skill]);
+        if(key)playVoice(key,actor.seat);
+      }
+    },0);
     return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => () => {
     resultSound.current?.abort();
     clearCardVoices();
   }, []);
+  const rotations=useRef(new Map<string,number>());
   const prev = useRef<GameState | null>(null);
   useEffect(() => {
     const p = prev.current;
@@ -110,13 +121,26 @@ export function useGameSfx(s: GameState, connected = true) {
       playSfx(hit.sound, {seat:seatOf(hit.pid), n:hit.amount, delay:(brokeThrough ? 65 : 25) + i * 75, signal:hitPlayback.current?.signal});
     });
 
+    const lastCue = p.boardCues?.[p.boardCues.length - 1]?.id ?? 0;
+    const fresh=(s.boardCues??[]).filter(c=>c.id>lastCue);
+    const voiced=new Set(fresh.flatMap(c=>c.kind==='skill-voice'?[c.key]:[]));
+    const triggerVoice=(pid:number,skill:string,level?:number)=>{
+      const actor=s.players[pid];if(!actor)return;
+      const form=formOf(actor), label=form===true?'awakened':form||'default';
+      const group=actor.charId+'/'+skill+'/'+label+'/'+(level??'');
+      const count=rotations.current.get(group)??0;
+      const key=pickVoice(actor.charId,skill,label,count,level??actor.packLevels?.[skill]);
+      if(!key || [...voiced].some(c=>c.split('/')[0]===actor.charId && (c.split('/')[1]===skill || c.split('/')[1].startsWith(skill+'-'))))return;
+      rotations.current.set(group,count+1);playVoice(key,actor.seat);
+    };
+    for(const cue of fresh){if(cue.kind==='skill-activation')triggerVoice(cue.pid,cue.skill,cue.level);else if(cue.kind==='death')triggerVoice(cue.pid,'death');}
     // 回复体力 / 阵亡
     s.players.forEach((pl, i) => {
       const before = p.players[i];
       if (!before) return;
       if ((pl.armorPoints ?? 0) < (before.armorPoints ?? 0)) playSfx('armor', { seat: pl.seat, delay: 15 });
       if (pl.alive && pl.hp > before.hp) playSfx('heal', { seat: pl.seat, delay: 120 });
-      if (before.alive && !pl.alive) playSfx('death', { seat: pl.seat, delay: 250 });
+      if (before.alive && !pl.alive){playSfx('death', { seat: pl.seat, delay: 250 });if(!fresh.some(cue=>cue.kind==='death'&&cue.pid===pl.id))triggerVoice(pl.id,'death');}
     });
 
     // 摸牌
@@ -142,7 +166,6 @@ export function useGameSfx(s: GameState, connected = true) {
     }
 
     // 牌的转移：从来源拿起，飞到落点时落下（摸牌另有牌堆音）
-    const lastCue = p.boardCues?.[p.boardCues.length - 1]?.id ?? 0;
     const trickRequests = new Set<number>();
     for (const cue of s.boardCues ?? []) {
       if (cue.id <= lastCue) continue;

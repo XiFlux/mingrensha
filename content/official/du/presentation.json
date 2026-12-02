@@ -1,0 +1,8 @@
+{
+  "effects": {
+    "plate": {
+      "preset": "image",
+      "asset": "assets/portraits/stories/du.webp"
+    }
+  }
+}

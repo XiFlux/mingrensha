@@ -8,7 +8,7 @@ func katsuragiEvent(args ...V) V {
 		return array()
 	}
 	var vp V = field(field(vs, "players"), source)
-	if truth(or(or(binary("!==", field(vp, "charId"), "katsuragi_ren"), func() V { return !truth(field(vp, "alive")) }), func() V { return field(vp, "skillsDisabled") })) {
+	if truth(or(or(!ownsMechanic(vp, str(choose(trigger == "baoxi", func() V { return "restore-chain-option" }, func() V { return "chain-ambush" }))), func() V { return !truth(field(vp, "alive")) }), func() V { return field(vp, "skillsDisabled") })) {
 		return array()
 	}
 	return array(object(pair{"type", "katsuragi"}, pair{"source", source}, pair{"trigger", trigger}))

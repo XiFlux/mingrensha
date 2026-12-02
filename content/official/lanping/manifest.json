@@ -1,0 +1,20 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.lanping",
+  "version": "2.0.0",
+  "characterId": "lanping",
+  "entry": "character.json",
+  "skillOrder": [
+    "xigu",
+    "weian",
+    "fenggong",
+    "luanquan"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "rules.v2"
+    ],
+    "uiCapabilities": []
+  }
+}

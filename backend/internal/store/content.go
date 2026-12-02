@@ -27,11 +27,12 @@ type Draft struct {
 	HasChanges    bool             `json:"hasChanges"`
 }
 type Release struct {
-	ID         string    `json:"id"`
-	CreatedAt  time.Time `json:"createdAt"`
-	Cards      int       `json:"cards"`
-	Characters int       `json:"characters"`
-	Current    bool      `json:"current"`
+	FormalCharacters int       `json:"formalCharacters"`
+	ID               string    `json:"id"`
+	CreatedAt        time.Time `json:"createdAt"`
+	Cards            int       `json:"cards"`
+	Characters       int       `json:"characters"`
+	Current          bool      `json:"current"`
 }
 type Asset struct {
 	ID        string    `json:"id"`
@@ -92,6 +93,14 @@ func readDraft(ctx context.Context, tx pgx.Tx) (Draft, error) {
 	var base content.Document
 	if err = json.Unmarshal(baseline, &base); err != nil {
 		return d, err
+	}
+	// Legacy immutable catalogs intentionally lacked the formal roster. Keep their
+	// original bytes while allowing the administrator to manage the effective roster.
+	if d.Document.SalonCharacters == nil {
+		d.Document.SalonCharacters = content.BuiltinSalonCharacters()
+	}
+	if base.SalonCharacters == nil {
+		base.SalonCharacters = content.BuiltinSalonCharacters()
 	}
 	currentCanonical, err := json.Marshal(d.Document)
 	if err != nil {
@@ -214,6 +223,40 @@ func (s *Store) SaveCatalogItem(ctx context.Context, actor string, revision int6
 				return ErrNotFound
 			}
 			d.Cards = append(d.Cards, item)
+		case "salon-characters":
+			if create {
+				return ErrInvalid
+			}
+			var change struct {
+				Enabled    *bool  `json:"enabled"`
+				RemoveSkin string `json:"removeSkin,omitempty"`
+			}
+			if err := strictContent(raw, &change); err != nil {
+				return err
+			}
+			if (change.Enabled == nil) == (change.RemoveSkin == "") {
+				return ErrInvalid
+			}
+			for i := range d.SalonCharacters {
+				if d.SalonCharacters[i].ID == id {
+					c := &d.SalonCharacters[i]
+					if change.Enabled != nil {
+						c.Enabled = change.Enabled
+						return nil
+					}
+					for j, skin := range c.Skins {
+						if skin.ID == change.RemoveSkin {
+							if skin.PackageRef == nil || c.DefaultSkin == skin.ID {
+								return fmt.Errorf("%w: 仅可移除独立外观", ErrInvalid)
+							}
+							c.Skins = append(c.Skins[:j], c.Skins[j+1:]...)
+							return nil
+						}
+					}
+					return ErrNotFound
+				}
+			}
+			return ErrNotFound
 		case "characters":
 			var item content.Character
 			if err := strictContent(raw, &item); err != nil {
@@ -301,6 +344,9 @@ func (s *Store) PublishCatalog(ctx context.Context, actor string, revision int64
 	if err = tx.Commit(ctx); err != nil {
 		return d, err
 	}
+	if err = s.verifyCatalogPackages(d.Document); err != nil {
+		return d, err
+	}
 	if err = s.EnsureCatalogMedia(ctx, d.Document); err != nil {
 		return d, err
 	}
@@ -325,6 +371,9 @@ func (s *Store) PublishCatalog(ctx context.Context, actor string, revision int64
 		return d, ErrConflict
 	}
 	d.Document = prepared
+	if err = registerPublished(ctx, tx, d.Document); err != nil {
+		return d, err
+	}
 	if _, err = tx.Exec(ctx, "UPDATE catalog_current SET release_id=$1 WHERE singleton", d.Document.ID); err != nil {
 		return d, err
 	}
@@ -355,7 +404,7 @@ func (s *Store) RollbackCatalog(ctx context.Context, actor string, revision int6
 		return d, fmt.Errorf("%w: 请先发布或明确放弃草稿，避免回滚覆盖未发布修改", ErrInvalid)
 	}
 	var raw []byte
-	err = tx.QueryRow(ctx, "SELECT document FROM catalog_releases WHERE id=$1", id).Scan(&raw)
+	err = tx.QueryRow(ctx, "SELECT r.document FROM catalog_releases r JOIN catalog_public_releases p ON p.release_id=r.id WHERE r.id=$1", id).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return d, ErrNotFound
 	}
@@ -368,6 +417,9 @@ func (s *Store) RollbackCatalog(ctx context.Context, actor string, revision int6
 	}
 	d.Document = content.Document{}
 	if err = json.Unmarshal(raw, &d.Document); err != nil {
+		return d, err
+	}
+	if err = s.verifyCatalogPackages(d.Document); err != nil {
 		return d, err
 	}
 	if err = s.EnsureCatalogMedia(ctx, d.Document); err != nil {
@@ -418,7 +470,7 @@ func (s *Store) DiscardCatalogDraft(ctx context.Context, actor string, revision 
 	return d, tx.Commit(ctx)
 }
 func (s *Store) CatalogReleases(ctx context.Context) ([]Release, error) {
-	rows, err := s.Pool.Query(ctx, "SELECT r.id,r.created_at,jsonb_array_length(r.document->'cards'),jsonb_array_length(r.document->'characters'),r.id=c.release_id FROM catalog_releases r CROSS JOIN catalog_current c ORDER BY r.created_at DESC,r.id DESC LIMIT 100")
+	rows, err := s.Pool.Query(ctx, "SELECT r.id,r.created_at,jsonb_array_length(r.document->'cards'),jsonb_array_length(r.document->'characters'),coalesce(jsonb_array_length(r.document->'salonCharacters'),$1),r.id=c.release_id FROM catalog_releases r JOIN catalog_public_releases p ON p.release_id=r.id CROSS JOIN catalog_current c ORDER BY r.created_at DESC,r.id DESC LIMIT 100", len(content.BuiltinSalonCharacters()))
 	if err != nil {
 		return nil, err
 	}
@@ -426,7 +478,7 @@ func (s *Store) CatalogReleases(ctx context.Context) ([]Release, error) {
 	items := []Release{}
 	for rows.Next() {
 		var v Release
-		if err = rows.Scan(&v.ID, &v.CreatedAt, &v.Cards, &v.Characters, &v.Current); err != nil {
+		if err = rows.Scan(&v.ID, &v.CreatedAt, &v.Cards, &v.Characters, &v.FormalCharacters, &v.Current); err != nil {
 			return nil, err
 		}
 		items = append(items, v)

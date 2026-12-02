@@ -1,3 +1,4 @@
+import { usePackageRevision } from '../packages/catalog';
 import { UiIcon } from './UiIcon';
 import { useEffect, useMemo, useState } from 'react';
 import { candidates, rollIdentity } from '../game/reducer';
@@ -12,16 +13,17 @@ import { RoleBadge } from './RoleBadge';
 import '../styles/identity-eight.css';
 
 export function IdentityEightPick({ seed, onStart, onBack }: { seed:number; onStart:(c:GameConfig)=>void; onBack:()=>void }) {
+  usePackageRevision();
   const plan=useMemo(()=>{
     const roles=rollIdentity(seed,'identity8').roles, commander=roles.indexOf('commander');
     return {roles,commander,order:Array.from({length:8},(_,i)=>(commander+i)%8)};
   },[seed]);
   const [picks,setPicks]=useState<Record<number,string>>({}),[step,setStep]=useState(0),[pick,setPick]=useState<string|null>(null);
   const seat=plan.order[step],done=step===8,mine=seat===0;
-  const options=done?[]:candidates(modePool(),Object.values(picks),3,seed+seat*31+13);
+  const options=done?[]:candidates(modePool('identity8'),Object.values(picks),3,seed+seat*31+13);
   useEffect(()=>{
     if(done||mine)return;
-    const timer=setTimeout(()=>{const next=candidates(modePool(),Object.values(picks),3,seed+seat*31+13)[0];setPicks(p=>({...p,[seat]:next}));setStep(v=>v+1);},280);
+    const timer=setTimeout(()=>{const next=candidates(modePool('identity8'),Object.values(picks),3,seed+seat*31+13)[0];setPicks(p=>({...p,[seat]:next}));setStep(v=>v+1);},280);
     return()=>clearTimeout(timer);
   },[done,mine,picks,seat,seed]);
   return <main className="screen pick-screen eight-pick"><div className="pick-panel">

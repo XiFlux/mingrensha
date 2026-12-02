@@ -1,3 +1,5 @@
+import { usesMechanic } from '../packages/mechanics';
+import { usePackageRevision } from '../packages/catalog';
 import type { Member } from '../online/types';
 import { TEAM_NAMES } from '../game/modes';
 import { UiIcon } from './UiIcon';
@@ -20,9 +22,12 @@ import {HandLimitInfo,type LimitBreakdown} from './HandLimitInfo';
 
 /** 立绘：加载失败时明确标注缺失，不用占位图冒充 */
 export const Portrait = memo(function Portrait({ charId, dead = false, awakened = false }: { charId: string; dead?: boolean; awakened?: Form }) {
-  const ch = useMemo(() => ({ ...charOf(charId), ...displayOf(charId, awakened) }), [charId, awakened]);
-  const [missing, setMissing] = useState(false);
-  useEffect(() => setMissing(false), [charId, awakened]);
+  const revision=usePackageRevision();
+  const ch = useMemo(() => ({ ...charOf(charId), ...displayOf(charId, awakened) }), [charId, awakened,revision]);
+  const [failed,setFailed]=useState<string[]>([]);
+  const portrait=[ch.portrait,...ch.fallbacks].find(url=>url&&!failed.includes(url));
+  const missing=!portrait;
+  useEffect(()=>setFailed(list=>list.length?[]:list),[ch.portrait]);
   if (missing && dead) {
     return <div className="portrait missing" style={{ background: `linear-gradient(160deg, ${ch.tone[0]}, ${ch.tone[1]})` }} />;
   }
@@ -38,7 +43,7 @@ export const Portrait = memo(function Portrait({ charId, dead = false, awakened 
   }
   return (
     <div className="portrait" data-character={charId}>
-      <img src={ch.portrait} alt={`${ch.name}立绘`} style={{ objectPosition: ch.focus }} onError={() => setMissing(true)} draggable={false} />
+      <img src={portrait} alt={`${ch.name}立绘`} style={{ objectPosition: ch.focus }} onError={() => {if(portrait)setFailed(v=>[...v,portrait]);}} draggable={false} />
     </div>
   );
 });
@@ -86,7 +91,7 @@ interface SeatProps {
 
 export function Seat({ player, tableState, member, host, connected = true, incomingArmor=0, isTurn, phaseText, targetable, allowInspect = true, targeted, aimedAt, hurt, dodgeKey, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [], dimmed = false, onBlockedClick, flash, arrivingEquipIds, buildingCount=0,buildingThreshold=0,buildingParticipants=[] }: SeatProps) {
   // 立绘形态：觉醒（蓝萍）或任务结局（汪精卫）
-  const awakened = player.lp || player.wjw ? formOf(player) : false;
+  const awakened = player.packForm??(player.lp || player.wjw ? formOf(player) : false);
   const ch = useMemo(() => displayOf(player.charId, awakened), [player.charId, awakened]);
   // GameScreen 统一控制事件寿命；角色框只展示本次有效的受伤反馈。
   const activeHurt = hurt?.playerId === player.id ? hurt : null;
@@ -183,7 +188,7 @@ export function Seat({ player, tableState, member, host, connected = true, incom
       <div className="seat-side">
         <HealthRail hp={player.hp} maxHp={player.maxHp} />
         {((player.armorPoints??0)>0||incomingArmor>0) && <span className={`armor-points has-armor${incomingArmor>0?' receiving-armor':''}`} role="img" aria-label={`护甲 ${player.armorPoints}`} title={`独立护甲 ${player.armorPoints} 点；每点抵挡1点伤害，失去体力不扣甲`}><img className="armor-art" src="assets/ui/armor-shield-v1.png" alt="" draggable={false}/><b>{Math.max(0,(player.armorPoints??0)-incomingArmor)||''}</b></span>}
-        {player.charId==='xujiayin'&&!player.skillsDisabled&&<span className={`building-chip${buildingCount>=buildingThreshold&&buildingThreshold>0?' is-ready':''}`} aria-label={`楼 ${buildingCount} 张，结束阶段条件：楼数不小于 ${buildingThreshold}`} title={`楼 ${buildingCount} 张；结束阶段楼数≥${buildingThreshold}时弃置${buildingThreshold}张楼，仅本回合实际供楼且存活的参与者各选1项奖励。参与者：${buildingParticipants.join('、')||'无'}。楼不是手牌，牌面仅许家印可查看。`}><img src="assets/ui/building-house-v1.png" alt="" draggable={false}/><b>{buildingCount}/{buildingThreshold}</b></span>}
+        {usesMechanic(player,'place-building')&&<span className={`building-chip${buildingCount>=buildingThreshold&&buildingThreshold>0?' is-ready':''}`} aria-label={`楼 ${buildingCount} 张，结束阶段条件：楼数不小于 ${buildingThreshold}`} title={`楼 ${buildingCount} 张；结束阶段楼数≥${buildingThreshold}时弃置${buildingThreshold}张楼，仅本回合实际供楼且存活的参与者各选1项奖励。参与者：${buildingParticipants.join('、')||'无'}。楼不是手牌，牌面仅许家印可查看。`}><img src="assets/ui/building-house-v1.png" alt="" draggable={false}/><b>{buildingCount}/{buildingThreshold}</b></span>}
       </div>
       {targetable && <span className="seat-aim-glyph" data-selected={targeted} aria-hidden="true">
         <svg viewBox="0 0 36 42"><path className="aim-metal" d="M18 1 31 12v12L18 40 5 24V12Z"/><path className="aim-inlay" d="m18 5 10 9v9L18 35 8 23v-9z"/>
@@ -279,7 +284,7 @@ function SkillCard({ player, tableState, member, host, marks, skills, anchor, pa
       <div className="dossier-body">
       {member&&<div className="net-dossier-character"><strong>{ch.name}</strong><span>{ch.faction} · 角色技能</span></div>}
       {tableState&&!member&&<RoleInstrument p={player} s={tableState}/>}
-      {player.charId==='luxun'&&<LuxunTypeStatus player={player}/>}
+      {usesMechanic(player,'virtual-use-limit')&&<LuxunTypeStatus player={player}/>}
       {skills.length ? (
         <ul>
           {skills.map((s) => (

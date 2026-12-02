@@ -1,0 +1,19 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.zhang",
+  "version": "2.0.0",
+  "characterId": "zhang",
+  "entry": "character.json",
+  "skillOrder": [
+    "zhengjun",
+    "bingjian"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "rules.v2",
+      "slash-levy"
+    ],
+    "uiCapabilities": []
+  }
+}

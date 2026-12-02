@@ -1,0 +1,11 @@
+{
+  "id": "huang_bangzhu",
+  "name": "帮主",
+  "tag": "主动技",
+  "text": "出牌阶段限一次，你可以将两张同名牌当作“帮派火并”使用",
+  "program": {
+    "capabilities": [
+      "matching-pair-volley"
+    ]
+  }
+}

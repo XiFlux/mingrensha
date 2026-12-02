@@ -1,0 +1,20 @@
+{
+  "id": "tokugawa_gashuin",
+  "name": "德川我修院",
+  "faction": "下北泽",
+  "female": false,
+  "initialHp": 3,
+  "maxHp": 3,
+  "initialArmor": 1,
+  "portrait": "assets/portraits/stories/tokugawa-gashuin.webp",
+  "focus": "50% 28%",
+  "tone": [
+    "#173c33",
+    "#5c472c"
+  ],
+  "brief": "浴雪奋战，不史不修",
+  "biography": "窗外大雪，两位常客并肩入席。德川与我修院共用一份体力与护甲。",
+  "hp": 3,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

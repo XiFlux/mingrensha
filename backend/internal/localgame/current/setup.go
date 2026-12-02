@@ -1,5 +1,7 @@
 package current
 
+import "maps"
+
 var vHUMAN V
 var humanId V
 var vSTART_HAND V
@@ -10,6 +12,9 @@ func nameOf(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
+	if sheet := field(vp, "packSheet"); !missing(sheet) && sheet != nil {
+		return field(definitionDisplay(sheet, formOf(vp)), "name")
+	}
 	return field(displayOf(field(vp, "charId"), formOf(vp)), "name")
 }
 func roleName(args ...V) V {
@@ -18,7 +23,7 @@ func roleName(args ...V) V {
 }
 func cardLabel(args ...V) V {
 	var vc V = argument(args, 0)
-	return concat("【", field(field(vCARD_DEFS, field(vc, "kind")), "name"), "】")
+	return concat("【", field(field(cardDefinitions(argument(args, 1)), field(vc, "kind")), "name"), "】")
 }
 func pushLog(args ...V) V {
 	var vs V = argument(args, 0)
@@ -105,6 +110,9 @@ func recordMove(args ...V) V {
 			event = object(spread{event}, pair{"card", entered})
 		}
 	}
+	if area := field(from, "area"); area == "hand" || area == "equipment" || area == "weapon" || area == "armor" || area == "plus" || area == "minus" {
+		vs = queuePackage(vs, "cards.lost", field(from, "pid"), object(pair{"count", 1.}, pair{"area", field(from, "area")}))
+	}
 	var vid V = binary("+", coalesce(field(vs, "cardMoveSeq"), func() V { return float64(0) }), float64(1))
 	return object(spread{vs}, pair{"cardMoveSeq", vid}, pair{"cardMoves", method(array(spread{coalesce(field(vs, "cardMoves"), func() V { return array() })}, object(spread{event}, pair{"id", vid})), "slice", -number(float64(128)))})
 }
@@ -185,13 +193,17 @@ var vSONG_OTHER_CONFIG V
 var vJIANG_ALLY_CONFIG V
 
 func createGame(args ...V) V {
-	var config V = argument(args, 0)
+	return newGame(argument(args, 0), false)
+}
+func newGame(config V, privateCardIDs bool) V {
 	if missing(config) {
 		config = vDEMO6_CONFIG
 	}
+	base := baseForConfig(config)
+	profile := modeProfile(base, field(config, "mode"))
 	var vn V = field(field(config, "chars"), "length")
 	if truth(and(isTeamMode(field(config, "mode")), func() V {
-		return or(or(or(binary("!==", vn, field(field(vMODES, field(config, "mode")), "count")), func() V { return binary("!==", field(call(vSet, field(config, "chars")), "size"), vn) }), func() V {
+		return or(or(or(binary("!==", vn, field(profile, "count")), func() V { return binary("!==", field(call(vSet, field(config, "chars")), "size"), vn) }), func() V {
 			return binary("<", coalesce(field(config, "humanSeat"), func() V { return float64(1) }), float64(1))
 		}), func() V {
 			return binary(">", coalesce(field(config, "humanSeat"), func() V { return float64(1) }), vn)
@@ -201,16 +213,16 @@ func createGame(args ...V) V {
 	}
 	if truth(and(binary("===", field(config, "mode"), "identity8"), func() V {
 		return or(or(or(binary("!==", vn, float64(8)), func() V { return binary("!==", field(call(vSet, field(config, "chars")), "size"), float64(8)) }), func() V { return !truth(field(config, "roles")) }), func() V {
-			return binary("!==", method(method(array(spread{field(config, "roles")}), "sort"), "join"), method(method(array(spread{vIDENTITY8_ROLES}), "sort"), "join"))
+			return binary("!==", method(method(array(spread{field(config, "roles")}), "sort"), "join"), method(method(array(spread{field(profile, "roles")}), "sort"), "join"))
 		})
 	})) {
 		panic(call(vError, "八人身份配置不合法"))
 	}
-	var seats V = field(vSEATS_BY_COUNT, vn)
-	var deck0 V = buildDeck(choose(or(binary("!==", field(config, "mode"), "demo6"), func() V { return field(config, "skillDemo") }), func() V { return "junzheng" }, func() V { return "basic" }))
+	var seats V = field(field(base, "seats"), vn)
+	var deck0 V = initializeCardIDs(openingDeck(base, profile, config), privateCardIDs)
 	var fixedHuman V = array()
 	if truth(binary("===", field(config, "mode"), "demo6")) {
-		for _, tmp21 := range items(choose(field(config, "skillDemo"), func() V { return array("sha", "wuzhong", "shan", "tao") }, func() V { return array("sha", "sha", "shan", "tao") })) {
+		for _, tmp21 := range items(choose(field(config, "skillDemo"), func() V { return field(profile, "skillOpeningHand") }, func() V { return field(profile, "openingHand") })) {
 			var vk V = tmp21
 			_ = method(fixedHuman, "push", method(deck0, "find", fn(func(args ...V) V {
 				var vd V = argument(args, 0)
@@ -229,10 +241,8 @@ func createGame(args ...V) V {
 		var logicalSeat V = choose(isTeamMode(field(config, "mode")), func() V {
 			return binary("+", binary("%", binary("+", binary("-", coalesce(field(config, "humanSeat"), func() V { return float64(1) }), float64(1)), vi), vn), float64(1))
 		}, func() V { return binary("+", vi, float64(1)) })
-		var vteam V = teamAt(field(config, "mode"), logicalSeat)
-		var startHand V = choose(isTeamMode(field(config, "mode")), func() V {
-			return choose(and(binary("===", field(config, "mode"), "team4"), func() V { return binary("===", logicalSeat, float64(4)) }), func() V { return field(field(vMODE_BALANCE, "team4"), "fourthHand") }, func() V { return field(field(vMODE_BALANCE, field(config, "mode")), "baseHand") })
-		}, func() V { return vSTART_HAND })
+		var vteam V = profileTeam(profile, logicalSeat)
+		var startHand V = openingHandSize(profile, logicalSeat)
 		var hand V = undef
 		if truth(and(binary("===", vi, vHUMAN), func() V { return field(fixedHuman, "length") })) {
 			hand = fixedHuman
@@ -241,16 +251,22 @@ func createGame(args ...V) V {
 			deck = method(deck, "slice", startHand)
 		}
 		var role V = choose(isIdentityMode(field(config, "mode")), func() V { return coalesce(field(field(config, "roles"), vi), func() V { return nil }) }, func() V { return nil })
-		var vbase V = startingHealth(charId)
-		var bonus V = choose(binary("===", role, "commander"), func() V { return float64(1) }, func() V {
-			return choose(binary("===", vteam, "landlord"), func() V { return field(field(vMODE_BALANCE, "landlord3"), "healthBonus") }, func() V { return float64(0) })
-		})
+		definition := findPack(field(config, "packRoster"), charId)
+		var vbase V
+		if missing(definition) {
+			vbase = startingHealth(charId)
+		} else {
+			vbase = characterHealth(definition, false)
+		}
+		sheet := packageSheet(definition)
+		owner := object(pair{"charId", charId}, pair{"packSheet", sheet})
+		var bonus V = healthBonus(profile, role, vteam)
 		var blank V = and(binary("===", field(config, "mode"), "demo6"), func() V { return !truth(field(config, "skillDemo")) })
 		var hp V = choose(blank, func() V { return float64(4) }, func() V { return binary("+", field(vbase, "hp"), bonus) })
 		var maxHp V = choose(blank, func() V { return float64(4) }, func() V { return binary("+", field(vbase, "maxHp"), bonus) })
-		return object(pair{"id", vi}, pair{"charId", charId}, pair{"hp", hp}, pair{"maxHp", maxHp}, pair{"hand", hand}, pair{"buildings", array()}, pair{"choujianUsed", false}, pair{"buildingPrepareDone", false}, pair{"buildingPlayDone", false}, pair{"buildingEndDone", false}, pair{"choujianDebt", float64(0)}, pair{"choujianRoundDebt", float64(0)}, pair{"choujianParticipants", array()}, pair{"permanentHandLimitBonus", float64(0)}, pair{"armorPoints", choose(blank, func() V { return float64(0) }, func() V { return field(vbase, "armor") })}, pair{"huobiTriggeredTypes", array()}, pair{"hengmeiUnlimitedTypes", array()}, pair{"huangBangzhuUsed", false}, pair{"shuluUsed", false}, pair{"alive", true}, pair{"seat", field(seats, vi)}, pair{"isHuman", choose(field(config, "humanIds"), func() V { return method(field(config, "humanIds"), "includes", vi) }, func() V { return binary("===", vi, vHUMAN) })}, pair{"equips", object()}, pair{"drunk", float64(0)}, pair{"jiuUsed", false}, pair{"role", role}, pair{"roleOpen", binary("===", role, "commander")}, pair{"meng", false}, pair{"chongyan", false}, pair{"yuhuo", false}, pair{"huidiUsed", false}, pair{"juntongUsed", false}, pair{"wanzunUsed", false}, pair{"turns", float64(0)}, pair{"lp", choose(binary("===", charId, "lanping"), func() V {
-			return object(pair{"awakened", false}, pair{"weian", float64(1)}, pair{"weianLost", false}, pair{"xigu", true}, pair{"luanquan", false})
-		}, func() V { return undef })}, pair{"wjw", choose(binary("===", charId, "wangjw"), func() V {
+		return object(pair{"id", vi}, pair{"charId", charId}, pair{"packSheet", sheet}, pair{"hp", hp}, pair{"maxHp", maxHp}, pair{"hand", hand}, pair{"buildings", array()}, pair{"choujianUsed", false}, pair{"buildingPrepareDone", false}, pair{"buildingPlayDone", false}, pair{"buildingEndDone", false}, pair{"choujianDebt", float64(0)}, pair{"choujianRoundDebt", float64(0)}, pair{"choujianParticipants", array()}, pair{"permanentHandLimitBonus", float64(0)}, pair{"armorPoints", choose(blank, func() V { return float64(0) }, func() V { return field(vbase, "armor") })}, pair{"huobiTriggeredTypes", array()}, pair{"hengmeiUnlimitedTypes", array()}, pair{"huangBangzhuUsed", false}, pair{"shuluUsed", false}, pair{"alive", true}, pair{"seat", field(seats, vi)}, pair{"isHuman", choose(field(config, "humanIds"), func() V { return method(field(config, "humanIds"), "includes", vi) }, func() V { return binary("===", vi, vHUMAN) })}, pair{"equips", object()}, pair{"drunk", float64(0)}, pair{"jiuUsed", false}, pair{"role", role}, pair{"roleOpen", binary("===", role, "commander")}, pair{"meng", false}, pair{"chongyan", false}, pair{"yuhuo", false}, pair{"huidiUsed", false}, pair{"juntongUsed", false}, pair{"wanzunUsed", false}, pair{"turns", float64(0)}, pair{"lp", choose(ownsMechanic(owner, "healing-to-attack") || ownsMechanic(owner, "damage-choice") || ownsMechanic(owner, "out-of-turn-dodge"), func() V {
+			return object(pair{"awakened", false}, pair{"weian", float64(1)}, pair{"weianLost", !ownsMechanic(owner, "damage-choice")}, pair{"xigu", ownsMechanic(owner, "out-of-turn-dodge")}, pair{"luanquan", false})
+		}, func() V { return undef })}, pair{"wjw", choose(ownsMechanic(owner, "conversion-mission") || ownsMechanic(owner, "collector-mode"), func() V {
 			return object(pair{"lost", float64(0)}, pair{"converted", float64(0)}, pair{"dealt", float64(0)}, pair{"prepDone", false}, pair{"hitStreak", float64(0)}, pair{"missStreak", float64(0)}, pair{"mission", "pending"}, pair{"kaigeUsed", false})
 		}, func() V { return undef })})
 	}))
@@ -293,7 +309,7 @@ func createGame(args ...V) V {
 	if truth(binary(">", lpTurns, float64(0))) {
 		for _, tmp24 := range items(players) {
 			var vp V = tmp24
-			if truth(field(vp, "lp")) {
+			if truth(field(vp, "lp")) || (field(vp, "id") == 0. && !missing(field(vp, "packSheet"))) {
 				setField(vp, "turns", lpTurns)
 			}
 		}
@@ -338,7 +354,7 @@ func createGame(args ...V) V {
 		}))
 		var zx V = method(players, "find", fn(func(args ...V) V {
 			var vp V = argument(args, 0)
-			return binary("===", field(vp, "charId"), "zhangxl")
+			return ownsMechanic(vp, "superior-attacker-damage")
 		}))
 		if truth(zx) {
 			setField(zx, "fudi", method(method(players, "filter", fn(func(args ...V) V {
@@ -358,7 +374,7 @@ func createGame(args ...V) V {
 				var slot V = tmp26
 				var vi V = method(deck, "findIndex", fn(func(args ...V) V {
 					var vc V = argument(args, 0)
-					return binary("===", field(field(field(vCARD_DEFS, field(vc, "kind")), "equip"), "slot"), slot)
+					return binary("===", field(field(field(field(base, "cards"), field(vc, "kind")), "equip"), "slot"), slot)
 				}))
 				if truth(and(binary(">=", vi, float64(0)), func() V {
 					return binary("!==", binary("%", binary("+", field(vp, "id"), field(slot, "length")), float64(3)), float64(0))
@@ -374,7 +390,7 @@ func createGame(args ...V) V {
 			var vp V = argument(args, 0)
 			var vi V = argument(args, 1)
 			setField(vp, "logicalSeat", binary("+", binary("%", binary("+", binary("-", coalesce(field(config, "humanSeat"), func() V { return float64(1) }), float64(1)), vi), vn), float64(1)))
-			setField(vp, "team", teamAt(field(config, "mode"), field(vp, "logicalSeat")))
+			setField(vp, "team", profileTeam(profile, field(vp, "logicalSeat")))
 			setField(vp, "normalDraws", float64(0))
 			return undef
 		}))
@@ -392,7 +408,16 @@ func createGame(args ...V) V {
 			}))
 		}, func() V { return vHUMAN })
 	})
-	var vs V = object(pair{"online", !truth(!truth(field(config, "humanIds")))}, pair{"mode", field(config, "mode")}, pair{"turnSerial", float64(0)}, pair{"playPhaseSerial", float64(0)}, pair{"damageContext", nil}, pair{"armorFx", nil}, pair{"shuluReturn", nil}, pair{"players", players}, pair{"deck", deck}, pair{"discard", array()}, pair{"turn", vfirst}, pair{"firstTurn", vfirst}, pair{"roundQueue", choose(isTeamMode(field(config, "mode")), func() V {
+	baseMode := frozenMode(base, field(config, "mode"))
+	if field(profile, "family") == "identity" {
+		// Use the roles already dealt, including in a draft restored across an upgrade.
+		counts := identityCounts(field(config, "roles"))
+		standard := identityCounts(field(modeProfile(standardBase, field(config, "mode")), "roles"))
+		if !maps.Equal(counts, standard) {
+			setField(baseMode, "roleCounts", fromWire(counts))
+		}
+	}
+	var vs V = object(pair{"baseMode", baseMode}, pair{"packCatalogId", field(config, "packCatalogId")}, pair{"packRulesDigest", field(config, "packRulesDigest")}, pair{"online", !truth(!truth(field(config, "humanIds")))}, pair{"mode", field(config, "mode")}, pair{"turnSerial", float64(0)}, pair{"playPhaseSerial", float64(0)}, pair{"damageContext", nil}, pair{"armorFx", nil}, pair{"shuluReturn", nil}, pair{"players", players}, pair{"deck", deck}, pair{"discard", array()}, pair{"turn", vfirst}, pair{"firstTurn", vfirst}, pair{"roundQueue", choose(isTeamMode(field(config, "mode")), func() V {
 		return method(method(array(spread{players}), "sort", fn(func(args ...V) V {
 			var va V = argument(args, 0)
 			var vb V = argument(args, 1)
@@ -419,11 +444,19 @@ func createGame(args ...V) V {
 			}, func() V { return "演示对局开始：六人均为 4/4 白板，无角色技能。" }), "system")
 		}
 	}
+	if !missing(field(config, "packRoster")) {
+		setField(vs, "packRuntimeVersion", float64(PackageRuntimeVersion))
+	}
+	setField(vs, "packSubscriptions", buildSubscriptions(players))
 	var anliu V = object()
 	for _, tmp27 := range items(players) {
 		var vp V = tmp27
-		if truth(and(binary("===", field(vp, "charId"), "daili"), func() V { return !truth(field(vp, "skillsDisabled")) })) {
-			setField(anliu, field(vp, "id"), buildAnshaCards(field(vp, "id")))
+		if cards := packOpeningCards(vp); len(items(cards)) > 0 {
+			setField(anliu, field(vp, "id"), initializeCardIDs(cards, privateCardIDs))
+			continue
+		}
+		if truth(and(ownsMechanic(vp, "assassination-stock"), func() V { return !truth(field(vp, "skillsDisabled")) })) {
+			setField(anliu, field(vp, "id"), initializeCardIDs(buildAnshaCards(field(vp, "id")), privateCardIDs))
 		}
 	}
 	if truth(and(and(field(config, "openingMulligan"), func() V { return !truth(field(config, "tutorial")) }), func() V { return !truth(field(config, "skillDemo")) })) {
@@ -453,20 +486,27 @@ func startFirstTurn(args ...V) V {
 		var vp V = tmp28
 		if truth(field(field(anliu, field(vp, "id")), "length")) {
 			var mixed V = shuffle(array(spread{field(vs, "deck")}, spread{field(anliu, field(vp, "id"))}), field(vs, "rng"))
-			vs = skillActivationCue(vs, field(vp, "id"), "anliu")
-			vs = pushLog(object(spread{vs}, pair{"deck", field(mixed, "out")}, pair{"rng", field(mixed, "seed")}), concat("", nameOf(vs, field(vp, "id")), " 发动【暗流】，将3张【暗杀】洗入牌堆。"), "system")
+			vs = noteOpeningAdditions(object(spread{vs}, pair{"deck", field(mixed, "out")}, pair{"rng", field(mixed, "seed")}), vp, len(items(field(anliu, field(vp, "id")))))
 		}
 	}
 	for _, tmp29 := range items(field(vs, "players")) {
 		var vp V = tmp29
-		if truth(and(binary("===", field(vp, "charId"), "songml"), func() V { return !truth(field(vp, "skillsDisabled")) })) {
+		if truth(and(ownsMechanic(vp, "legacy-opening-draw"), func() V { return !truth(field(vp, "skillsDisabled")) })) {
 			var before V = field(field(field(field(vs, "players"), field(vp, "id")), "hand"), "length")
 			vs = draw(vs, field(vp, "id"), float64(2))
 			vs = skillActivationCue(vs, field(vp, "id"), "lizhi")
 			vs = pushLog(vs, concat("", nameOf(vs, field(vp, "id")), " 发动【丽质】，游戏开始时额外摸 ", binary("-", field(field(field(field(vs, "players"), field(vp, "id")), "hand"), "length"), before), " 张牌，手牌上限始终+2。"), "system")
 		}
 	}
-	return observeEight(settleCai(beginTurn(initEightMetrics(vs, vseed, openingProtection))), false)
+	vs = initEightMetrics(vs, vseed, openingProtection)
+	started := queuePackage(vs, "game.start", nil)
+	if started != vs {
+		return settlePackages(object(spread{started}, pair{"packAfter", "opening"}))
+	}
+	return beginPackageOpening(vs)
+}
+func beginPackageOpening(s V) V {
+	return settlePackages(observeEight(settleCai(beginTurn(s)), false))
 }
 func decideMulligan(args ...V) V {
 	var vs V = argument(args, 0)

@@ -6,6 +6,22 @@ func weianLevel(args ...V) V {
 	var pid V = argument(args, 1)
 	var source V = argument(args, 2)
 	var lp V = field(field(field(vs, "players"), pid), "lp")
+	p := field(field(vs, "players"), pid)
+	if !missing(field(p, "packSheet")) {
+		_, r := packDefense(p, "sha")
+		switch field(r, "cost") {
+		case "all-hand":
+			if len(items(realHand(p))) > 0 {
+				return 1.
+			}
+		case "source-card":
+			other := field(field(vs, "players"), source)
+			if source != pid && truth(field(other, "alive")) && number(cardCount(other)) > 0 {
+				return 2.
+			}
+		}
+		return 0.
+	}
 	if truth(or(!truth(lp), func() V { return field(lp, "weianLost") })) {
 		return float64(0)
 	}
@@ -42,7 +58,7 @@ func useWeian(args ...V) V {
 	var who V = nameOf(vs, pid)
 	var vnext V = object(spread{vs}, pair{"ask", nil}, pair{"selectedCardId", nil})
 	if truth(binary("===", lv, float64(1))) {
-		vnext = lanpingVoice(vnext, pid, "weian", "weian-1a", "weian-1b")
+		vnext = responseCue(vnext, pid, 1)
 		var vp V = field(field(vnext, "players"), pid)
 		var all V = realHand(vp)
 		vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
@@ -56,9 +72,16 @@ func useWeian(args ...V) V {
 		vnext = pushLog(vnext, concat("", who, " 发动【危安】，弃置所有 ", field(all, "length"), " 张手牌，", nameOf(vnext, source), " 的【杀】对其无效。"), "system")
 		return object(spread{vnext}, pair{"pending", nil}, pair{"phase", "play"})
 	}
-	vnext = lanpingVoice(vnext, pid, "weian", "weian-2a", "weian-2b")
+	vnext = responseCue(vnext, pid, 2)
 	vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
 		var pl V = argument(args, 0)
+		if !missing(field(pl, "packSheet")) {
+			sk, r := packDefense(pl, "sha")
+			if field(r, "suspend") != "next-turn" {
+				return pl
+			}
+			return object(spread{pl}, pair{"packSuspended", object(spread{field(pl, "packSuspended")}, pair{field(sk, "id"), true})})
+		}
 		return object(spread{pl}, pair{"lp", object(spread{field(pl, "lp")}, pair{"weianLost", true})})
 	}))
 	vnext = pushLog(vnext, concat("", who, " 发动【危安】，", nameOf(vnext, source), " 的【杀】对其无效；", who, " 失去【危安】直至其下个回合开始。"), "system")
@@ -72,6 +95,9 @@ func checkFenggong(args ...V) V {
 	pid := field(state, "turn")
 	player := field(field(state, "players"), pid)
 	lp := field(player, "lp")
+	if !missing(field(player, "packSheet")) && !truth(field(state, "legacyFenggongDraft")) {
+		return state
+	}
 	if !truth(lp) || truth(field(lp, "awakened")) || truth(field(player, "skillsDisabled")) || !truth(field(player, "alive")) || number(field(player, "turns")) < 3 {
 		return state
 	}
@@ -177,7 +203,7 @@ func huidiUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(binary("!==", field(vp, "charId"), "jiang"), func() V { return !truth(field(vp, "alive")) })) {
+	if truth(or(!ownsMechanic(vp, "delayed-flood"), func() V { return !truth(field(vp, "alive")) })) {
 		return object(pair{"ok", false}, pair{"reason", "只有蒋介石可以发动【毁堤】"})
 	}
 	if truth(field(vp, "huidiUsed")) {
@@ -211,7 +237,7 @@ func skillTargetOptions(args ...V) V {
 		if truth(or(binary("===", vk, "tao"), func() V { return binary("===", field(field(pr, "original"), "type"), "rescue") })) {
 			return binary("<", field(vp, "hp"), field(vp, "maxHp"))
 		}
-		if truth(and(or(binary("===", vk, "nanman"), func() V { return binary("===", vk, "wanjian") }), func() V { return xiguActive(vp) })) {
+		if excludesCard(vp, vk) {
 			return false
 		}
 		if truth(or(binary("===", vk, "wuzhong"), func() V { return binary("===", vk, "jiu") })) {
@@ -221,7 +247,7 @@ func skillTargetOptions(args ...V) V {
 			return false
 		}
 		if truth(binary("===", vk, "ansha")) {
-			return or(method(array("daili", "wangyq"), "includes", field(field(field(vs, "players"), field(pr, "source")), "charId")), func() V {
+			return or((ownsMechanic(field(field(vs, "players"), field(pr, "source")), "assassination-stock") || ownsMechanic(field(field(vs, "players"), field(pr, "source")), "mark-prey")), func() V {
 				return binary(">=", field(vp, "hp"), field(field(field(vs, "players"), field(pr, "source")), "hp"))
 			})
 		}
@@ -263,7 +289,7 @@ func modifiedTargets(args ...V) V {
 			}))
 		})
 		vnext = skillActivationCue(vnext, actor, "lianmou")
-		vnext = pushLog(vnext, concat("", nameOf(vnext, actor), " 的“盟”令", cardLabel(field(pr, "card")), "", choose(binary("===", field(pr, "operation"), "add"), func() V { return "增加" }, func() V { return "移除" }), "目标 ", nameOf(vnext, target), "。"), "system")
+		vnext = pushLog(vnext, concat("", nameOf(vnext, actor), " 的“盟”令", cardLabel(field(pr, "card"), vs), "", choose(binary("===", field(pr, "operation"), "add"), func() V { return "增加" }, func() V { return "移除" }), "目标 ", nameOf(vnext, target), "。"), "system")
 		var tag V = concat(" · ", nameOf(vnext, actor), " 盟：", choose(binary("===", field(pr, "operation"), "add"), func() V { return "加入" }, func() V { return "移除" }), " ", nameOf(vnext, target), "")
 		vnext = object(spread{vnext}, pair{"aim", object(pair{"source", actor}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}, pair{"table", method(field(vnext, "table"), "map", fn(func(args ...V) V {
 			var vt V = argument(args, 0)
@@ -274,7 +300,7 @@ func modifiedTargets(args ...V) V {
 			return object(spread{vp}, pair{"meng", false})
 		})), concat("", nameOf(vnext, actor), " 用掉了“盟”。"), "system")
 	} else {
-		vnext = pushLog(vnext, concat("", nameOf(vnext, actor), " 保持", cardLabel(field(pr, "card")), "的目标不变。"), "system")
+		vnext = pushLog(vnext, concat("", nameOf(vnext, actor), " 保持", cardLabel(field(pr, "card"), vs), "的目标不变。"), "system")
 	}
 	return object(spread{vnext}, pair{"skillPrompt", object(spread{pr}, pair{"queue", method(field(pr, "queue"), "slice", float64(1))}, pair{"targets", targets}, pair{"operation", "add"}, pair{"candidate", nil})})
 }
@@ -362,11 +388,11 @@ func finishTargetEdits(args ...V) V {
 		}, func() V { return vt })
 	}))})
 	return pushLog(vnext, choose(field(targets, "length"), func() V {
-		return concat("", cardLabel(field(pr, "card")), "最终目标：", method(method(targets, "map", fn(func(args ...V) V {
+		return concat("", cardLabel(field(pr, "card"), vs), "最终目标：", method(method(targets, "map", fn(func(args ...V) V {
 			var vid V = argument(args, 0)
 			return nameOf(vnext, vid)
 		})), "join", "、"), "。")
 	}, func() V {
-		return concat("", cardLabel(field(pr, "card")), "的目标已全部移除，此牌不产生效果。")
+		return concat("", cardLabel(field(pr, "card"), vs), "的目标已全部移除，此牌不产生效果。")
 	}), "system")
 }

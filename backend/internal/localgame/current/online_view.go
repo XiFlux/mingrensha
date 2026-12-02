@@ -65,6 +65,9 @@ func timedDecision(args ...V) V {
 			return or(binary("===", field(prompt, "type"), "wuxie"), func() V { return binary("in", "queue", prompt) })
 		})
 	})
+	if field(prompt, "type") == "package" {
+		detail = field(prompt, "windowId")
+	}
 	var window V = field(vs, "wuxie")
 	var group V = choose(and(binary("===", field(prompt, "type"), "wuxie"), func() V { return window }), func() V {
 		return array(field(window, "tableSeq"), field(window, "kind"), field(window, "source"), field(window, "target"), field(window, "chain"))
@@ -80,6 +83,9 @@ func defaultDecision(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var me V = field(field(vs, "players"), pid)
+	if pr := field(vs, "skillPrompt"); field(pr, "type") == "package" {
+		return packageDefault(pr)
+	}
 	switch field(vs, "phase") {
 	case "mulligan":
 		return object(pair{"type", "MULLIGAN_KEEP"})
@@ -106,7 +112,7 @@ func defaultDecision(args ...V) V {
 			var vc V = method(field(me, "hand"), "find", fn(func(args ...V) V {
 				var vc V = argument(args, 0)
 				return and(and(!truth(field(vc, "virtual")), func() V {
-					return !truth(and(binary("===", field(me, "charId"), "shinji"), func() V { return field(vc, "ink") }))
+					return !truth(and((ownsMechanic(me, "ink-discard-loss") || packModifier(me, "inkHandExempt") > 0), func() V { return field(vc, "ink") }))
 				}), func() V { return !truth(method(field(vs, "discardSel"), "includes", field(vc, "id"))) })
 			}))
 			return choose(vc, func() V { return object(pair{"type", "TOGGLE_DISCARD"}, pair{"cardId", field(vc, "id")}) }, func() V { return nil })
@@ -248,6 +254,12 @@ func allowedAction(args ...V) V {
 			return and(binary("===", field(va, "type"), "MULLIGAN_REDRAW"), func() V { return binary("<", field(field(vs, "mulligan"), "used"), vMAX_MULLIGANS) })
 		})
 	}
+	if field(va, "type") == "PACKAGE_USE" {
+		return field(va, "playerId") == pid && !missing(findPack(packageActions(vs, pid), field(va, "skillId")))
+	}
+	if field(field(vs, "skillPrompt"), "type") == "package" {
+		return field(va, "type") == "PACKAGE_CHOOSE" && field(va, "windowId") == field(field(vs, "skillPrompt"), "windowId")
+	}
 	var allowed V = choose(binary("===", field(vs, "phase"), "play"), func() V { return play }, func() V {
 		return choose(binary("===", field(vs, "phase"), "respond"), func() V { return "SELECT_CARD RESPOND GIVE_UP MIRROR_JUDGE WEIAN INK_TYPE_REVEAL" }, func() V {
 			return choose(binary("===", field(vs, "phase"), "discard"), func() V { return "TOGGLE_DISCARD CLEAR_DISCARD CONFIRM_DISCARD" }, func() V {
@@ -277,6 +289,15 @@ func playerView(args ...V) V {
 	var sanitize fn
 	var vids fn
 	var vv V = call(vstructuredClone, vs)
+	setField(vv, "packageActionsForViewer", packageActions(vs, viewer))
+	for _, k := range []string{"packSubscriptions", "packQueue", "packCause", "packResume", "packAfter", "packRescue", "packHolds"} {
+		delField(vv, k)
+	}
+	for _, p := range items(field(vv, "players")) {
+		delField(p, "packState")
+		delField(p, "packBotAttempts")
+		delField(p, "packMarkScopes")
+	}
 	_ = delField(vv, "aiPublic")
 	if truth(field(vv, "mulligan")) {
 		_ = delField(field(vv, "mulligan"), "anliu")
@@ -366,7 +387,7 @@ func playerView(args ...V) V {
 	}
 	setField(vv, "publicResponse", responseProgress(vs))
 	setField(vv, "publicTurnStage", interruptedTurnStage(vs))
-	setField(vv, "juntongAvailable", choose(binary("===", field(field(field(vs, "players"), viewer), "charId"), "daili"), func() V {
+	setField(vv, "juntongAvailable", choose(ownsMechanic(field(field(vs, "players"), viewer), "assassination-stock"), func() V {
 		return method(field(vs, "deck"), "some", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
 			return and(binary("===", field(vc, "kind"), "ansha"), func() V { return !truth(field(vc, "virtual")) })

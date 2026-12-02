@@ -1,0 +1,21 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.songml",
+  "version": "2.0.0",
+  "characterId": "songml",
+  "entry": "character.json",
+  "skillOrder": [
+    "lizhi",
+    "wanzun",
+    "ciyou"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "deposit-bottom",
+      "redistribute-deck-entries",
+      "rules.v2"
+    ],
+    "uiCapabilities": []
+  }
+}

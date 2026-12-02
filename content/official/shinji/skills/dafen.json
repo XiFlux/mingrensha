@@ -1,0 +1,35 @@
+{
+  "id": "dafen",
+  "name": "达奋",
+  "tag": "锁定技",
+  "text": "墨水牌不占用你的手牌上限，你可以看清墨水牌。其他角色非因使用或打出而弃置墨水牌时，你令其失去 1 点体力。",
+  "program": {
+    "modifiers": {
+      "seeInk": 1,
+      "inkHandExempt": 1
+    },
+    "triggers": [
+      {
+        "event": "ink.discarded",
+        "actor": "any",
+        "when": [
+          {
+            "left": "$owner",
+            "compare": "ne",
+            "right": "$event.actor"
+          }
+        ],
+        "effects": [
+          {
+            "op": "loseHP",
+            "target": "$event.actor",
+            "amount": "$event.count"
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

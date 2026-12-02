@@ -1,13 +1,23 @@
+import { currentCatalog,catalogInstalled, type PackageCharacter,subscribeCatalog, packageCharacter, portraitFor } from '../packages/catalog';
 import type * as API from './characters.contract';
 import { nativeRule, nativeValue } from '../native';
 export type { Faction } from './characters.contract';
 export type { CharacterDef } from './characters.contract';
-export const CHARACTERS = nativeValue<typeof API.CHARACTERS>("CHARACTERS");
+export let CHARACTERS:PackageCharacter[] = catalogInstalled()?currentCatalog().characters:nativeValue<PackageCharacter[]>("CHARACTERS");
+subscribeCatalog(()=>{CHARACTERS=currentCatalog().characters;});
 export const DEMO_CHARS = nativeValue<typeof API.DEMO_CHARS>("DEMO_CHARS");
 export const SEAT_ORDER = nativeValue<typeof API.SEAT_ORDER>("SEAT_ORDER");
 export const SEAT_LABEL = nativeValue<typeof API.SEAT_LABEL>("SEAT_LABEL");
-export const charOf = nativeRule<typeof API.charOf>("charOf");
+const legacyCharacter = nativeRule<typeof API.charOf>("charOf");
+export function charOf(id:string) {
+  const c=packageCharacter(id);
+  return c?{...c,...portraitFor(c)}:legacyCharacter(id);
+}
 export type { Form } from './characters.contract';
-export const displayOf = nativeRule<typeof API.displayOf>("displayOf");
+const legacyDisplay = nativeRule<typeof API.displayOf>("displayOf");
+export function displayOf(id:string,form:API.Form=false) {
+  const c=packageCharacter(id);
+  return c?portraitFor(c,form===true?'awakened':form||'default'):{...legacyDisplay(id,form),fallbacks:[] as string[],focus:legacyCharacter(id).focus};
+}
 export const formOf = nativeRule<typeof API.formOf>("formOf");
 export const startingHealth = nativeRule<typeof API.startingHealth>("startingHealth");

@@ -9,7 +9,10 @@ func wangweiBlocker(vs, responder, user, effectTarget V) V {
 	var highest V = fn(func(args ...V) V {
 		var vid V = argument(args, 0)
 		var vp V = field(field(vs, "players"), vid)
-		return and(and(and(!truth(!truth(field(vp, "alive"))), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return binary("===", field(vp, "charId"), "huang") }), func() V {
+		if !missing(field(vp, "packSheet")) {
+			return truth(field(vp, "alive")) && contextualModifier(vs, vp, nil, "responseLock") > 0
+		}
+		return and(and(and(!truth(!truth(field(vp, "alive"))), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return ownsMechanic(vp, "highest-health-response-lock") }), func() V {
 			return method(method(field(vs, "players"), "filter", fn(func(args ...V) V {
 				var q V = argument(args, 0)
 				return field(q, "alive")

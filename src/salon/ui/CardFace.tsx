@@ -2,36 +2,7 @@ import { memo } from 'react';
 import { CARD_DEFS, isRed, RANK_TEXT, SUIT_NAME, SUIT_SYMBOL } from '../game/cards';
 import type { Card, CardKind } from '../game/types';
 
-const KINDS: CardKind[] = ['sha', 'shan', 'tao', 'jiu', 'wuzhong', 'tommy', 'browning', 'mauser', 'sniper', 'vest', 'mirror', 'car', 'moto', 'juedou', 'nanman', 'wanjian', 'chai', 'shun', 'ansha', 'shinjibag', 'wuxie'];
-
-export const CARD_ART = Object.fromEntries(KINDS.map((k) => [k, `assets/cards/${k}.jpg`])) as Record<CardKind, string>;
-
-export const cardScene = (kind:CardKind) => kind==='chai'||kind==='shun' ? `assets/cards/scenes/${kind}.webp` : CARD_ART[kind];
-
-/** 插画放大倍数：生成图四周留白较多，放大让主体占满画面 */
-export const ART_ZOOM: Record<CardKind, number> = {
-  sha: 1.3,
-  shan: 1.12,
-  tao: 1.12,
-  wuzhong: 1.22,
-  jiu: 1.2,
-  tommy: 1.2,
-  browning: 1.2,
-  mauser: 1.15,
-  sniper: 1.15,
-  vest: 1.2,
-  mirror: 1.2,
-  car: 1.15,
-  moto: 1.15,
-  juedou: 1.15,
-  nanman: 1.15,
-  wanjian: 1.15,
-  chai: 1.15,
-  shun: 1.2,
-  ansha: 1.15,
-  shinjibag: 1.15,
-  wuxie: 1.15,
-};
+export const cardScene = (kind:CardKind) => CARD_DEFS[kind]?.artwork?.scene ?? CARD_DEFS[kind]?.artwork?.path;
 
 /** 牌面右下角的朱印：基本 / 锦囊 / 装备 */
 export const SEAL_TEXT: Record<string, string> = { 基本牌: '基本', 锦囊牌: '锦囊', 装备牌: '装备' };
@@ -49,7 +20,7 @@ export const CardFace = memo(function CardFace({ card }: Props) {
   return (
     <div className={`card-face kind-${card.kind}`} aria-label={`${SUIT_NAME[card.suit]??''}${RANK_TEXT[card.rank]??''} ${def.name}`}>
       <div className="card-art">
-        <img src={CARD_ART[card.kind]} alt="" draggable={false} style={{ transform: `scale(${ART_ZOOM[card.kind]})` }} />
+        {def.artwork?.path && <img src={def.artwork.path} alt="" draggable={false} style={{ transform:`scale(${def.artwork.zoom??1})`, objectPosition:def.artwork.focus }} />}
       </div>
       <div className="card-inner" />
       <div className={`card-index ${red ? 'red' : ''}`}>

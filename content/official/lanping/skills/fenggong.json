@@ -1,0 +1,117 @@
+{
+  "id": "fenggong",
+  "name": "逢共",
+  "tag": "觉醒技",
+  "text": "出牌阶段开始时，若你已存活两回合，你更名为“江青”，并选择两项：① 失去【戏骨】，强化【危安】；② 失去【戏骨】，获得【乱权】；③ 体力上限加 1，并回复 1 点体力。",
+  "program": {
+    "triggers": [
+      {
+        "event": "phase.play",
+        "when": [
+          {
+            "left": "$owner.turns",
+            "compare": "gte",
+            "right": 3
+          },
+          {
+            "left": "$owner.form",
+            "compare": "ne",
+            "right": true
+          }
+        ],
+        "effects": [
+          {
+            "op": "choose",
+            "kind": "option",
+            "save": "picks",
+            "min": 2,
+            "max": 2,
+            "title": "逢共 · 选择两项",
+            "options": [
+              {
+                "id": "defend",
+                "label": "强化危安"
+              },
+              {
+                "id": "power",
+                "label": "获得乱权"
+              },
+              {
+                "id": "health",
+                "label": "上限 +1，回复 1"
+              }
+            ],
+            "ai": {
+              "strategy": "preference",
+              "order": [
+                "defend",
+                "health",
+                "power"
+              ]
+            }
+          },
+          {
+            "op": "cue"
+          },
+          {
+            "op": "form",
+            "value": true
+          },
+          {
+            "op": "loseSkill",
+            "key": "xigu"
+          },
+          {
+            "op": "levelSkill",
+            "key": "weian",
+            "amount": 2,
+            "when": [
+              {
+                "left": "$var.picks",
+                "compare": "contains",
+                "right": "defend"
+              }
+            ]
+          },
+          {
+            "op": "grantSkill",
+            "key": "luanquan",
+            "when": [
+              {
+                "left": "$var.picks",
+                "compare": "contains",
+                "right": "power"
+              }
+            ]
+          },
+          {
+            "op": "changeMaxHP",
+            "amount": 1,
+            "when": [
+              {
+                "left": "$var.picks",
+                "compare": "contains",
+                "right": "health"
+              }
+            ]
+          },
+          {
+            "op": "recover",
+            "amount": 1,
+            "when": [
+              {
+                "left": "$var.picks",
+                "compare": "contains",
+                "right": "health"
+              }
+            ]
+          },
+          {
+            "op": "loseSkill",
+            "key": "fenggong"
+          }
+        ]
+      }
+    ]
+  }
+}

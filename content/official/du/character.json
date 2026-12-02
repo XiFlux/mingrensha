@@ -1,0 +1,18 @@
+{
+  "id": "du",
+  "name": "杜月笙",
+  "faction": "青帮",
+  "female": false,
+  "portrait": "assets/portraits/stories/du.webp",
+  "focus": "50% 18%",
+  "tone": [
+    "#1f3a2f",
+    "#3b2a1f"
+  ],
+  "brief": "战时上海，他召集人手募捐救护。",
+  "biography": "旧上海青帮头目。早年做过水果行学徒，后来涉足鸦片交易和金融业，参与四一二事件。抗战期间也曾组织募捐与救护。",
+  "hp": 4,
+  "maxHp": 4,
+  "formatVersion": 2,
+  "defaultSkin": "default"
+}

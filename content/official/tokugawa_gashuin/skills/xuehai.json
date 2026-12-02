@@ -1,0 +1,35 @@
+{
+  "id": "xuehai",
+  "name": "雪海",
+  "tag": "锁定技",
+  "text": "如果你有护甲，你可以看清墨水牌。当你失去最后的护甲时，将你的手牌变为墨水牌",
+  "program": {
+    "adjustments": [
+      {
+        "stat": "seeInk",
+        "amount": 1,
+        "when": [
+          {
+            "left": "$owner.armorPoints",
+            "compare": "gt",
+            "right": 0
+          }
+        ]
+      }
+    ],
+    "triggers": [
+      {
+        "event": "armor.depleted",
+        "effects": [
+          {
+            "op": "inkCards",
+            "value": "$event.cards"
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

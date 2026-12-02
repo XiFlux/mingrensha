@@ -1,0 +1,32 @@
+{
+  "id": "anliu",
+  "name": "暗流",
+  "tag": "触发技",
+  "text": "游戏开始时，将3张【暗杀】洗入牌堆。你使用【暗杀】没有对目标的体力限制，且可以额外选择一个目标。",
+  "program": {
+    "deckAdditions": [
+      {
+        "kind": "ansha",
+        "suit": "spade",
+        "rank": 12
+      },
+      {
+        "kind": "ansha",
+        "suit": "club",
+        "rank": 5
+      },
+      {
+        "kind": "ansha",
+        "suit": "spade",
+        "rank": 11
+      }
+    ],
+    "targetRules": [
+      {
+        "card": "ansha",
+        "extraTargets": 1,
+        "ignoreHP": true
+      }
+    ]
+  }
+}

@@ -1,9 +1,11 @@
 import {SheetClock} from '../online/DecisionClock';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import {CARD_RULES} from '../game/cardRules';
+import {cardRule} from '../game/cardRules';
 import { CARD_DEFS } from '../game/cards';
 import type { Action, TakeView } from '../game/reducer';
-import type { TakeArea } from '../game/types';
+import { plateArt } from './SkillStudio';
+import { displayOf,formOf } from '../game/characters';
+import type { Player,TakeArea } from '../game/types';
 import { CardBack } from './CardBack';
 import { CardFace, cardScene } from './CardFace';
 import { rememberPickerOrigin } from './CardTransferLayer';
@@ -11,7 +13,7 @@ import { rememberPickerOrigin } from './CardTransferLayer';
 const LABELS = { weapon: '武器', armor: '防具', plus: '防御座驾', minus: '进攻座驾' };
 type Selection = { area: TakeArea; slot?: number; equipmentId?: string };
 
-export function TargetCardPickerHost({ view, dispatch, reduced }: { view: TakeView | null; dispatch: (a: Action) => void; reduced: boolean }) {
+export function TargetCardPickerHost({ view, dispatch, reduced,players }: {players?:Player[]; view: TakeView | null; dispatch: (a: Action) => void; reduced: boolean }) {
   const previous = useRef(view);
   const [expired, setExpired] = useState(false);
   if (view) previous.current = view;
@@ -25,10 +27,10 @@ export function TargetCardPickerHost({ view, dispatch, reduced }: { view: TakeVi
     return () => clearTimeout(timer);
   }, [view?.id, view?.revision, reduced]);
   const shown = view ?? (!expired && !reduced ? previous.current : null);
-  return shown ? <TargetCardPicker key={shown.id} view={shown} dispatch={dispatch} closing={!view} /> : null;
+  return shown ? <TargetCardPicker key={shown.id} players={players} view={shown} dispatch={dispatch} closing={!view} /> : null;
 }
 
-export function TargetCardPicker({ view, dispatch, closing = false }: { view: TakeView; dispatch: (a: Action) => void; closing?: boolean }) {
+export function TargetCardPicker({ view, dispatch,closing = false,players }: {players?:Player[]; view: TakeView; dispatch: (a: Action) => void; closing?: boolean }) {
   const ref = useRef<HTMLElement>(null), locked = useRef(false);
   const [selected, setSelected] = useState<Selection | null>(null);
   const [previewArea,setPreviewArea]=useState<TakeArea|null>(null);
@@ -50,8 +52,9 @@ export function TargetCardPicker({ view, dispatch, closing = false }: { view: Ta
   const operation = view.mode === 'chai' ? '弃置' : '获得';
   const equips = view.equipment.flatMap(({area,card})=>card ? [{area,card}] : []);
   const handCount = view.slots.length;
-  const skillArt = view.context==='weian' ? 'lanping' : view.context==='lianji' || view.context==='baoxi' ? 'katsuragi_ren' : null;
-  const scene = view.context==='yanli' ? 'assets/portraits/stories/du.webp' : skillArt ? `assets/skill-fx/plates/${skillArt}.webp` : cardScene(view.context==='ansha' ? 'ansha' : view.mode);
+  const source=players?.[view.source],target=players?.[view.target];
+  const scene=view.context && view.context!=='ansha' && source ? plateArt(source.charId) : cardScene(view.context==='ansha'?'ansha':view.mode);
+  const portrait=target?displayOf(target.charId,formOf(target)).portrait:view.portrait;
   const handFace = selected?.area==='hand' ? view.ownHand?.[selected.slot!] : null;
   const choice = equipment ? CARD_DEFS[equipment.kind].name : handFace ? CARD_DEFS[handFace.kind].name : selected ? (view.ownHand?'墨水手牌':'暗手牌') : '选择一张牌';
   const destination = view.mode==='chai' ? '弃牌堆' : '你的手牌';
@@ -82,12 +85,12 @@ export function TargetCardPicker({ view, dispatch, closing = false }: { view: Ta
       }
     }}>
       <header className="target-picker-head">
-        <img className="target-scene" src={import.meta.env.BASE_URL+scene} alt="" draggable={false}/>
+        <img className="target-scene" src={scene} alt="" draggable={false}/>
         <div className="target-title">
-          <span>{skillArt || view.context==='yanli'?'角色技能':'锦囊'}</span>
+          <span>{view.context && view.context!=='ansha'?'角色技能':'锦囊'}</span>
           <h2>{view.label}</h2>
         </div>
-        <div className="target-person"><img src={import.meta.env.BASE_URL+view.portrait} alt="" draggable={false}/><div><small>目标</small><strong>{view.name}</strong></div></div>
+        <div className="target-person"><img src={portrait} alt="" draggable={false}/><div><small>目标</small><strong>{view.name}</strong></div></div>
       </header>
       <SheetClock/>
       <div className="target-picker-body">
@@ -117,7 +120,7 @@ export function TargetCardPicker({ view, dispatch, closing = false }: { view: Ta
           })}</div>
         </section>}
         {equips.length>0 && <p className="target-equipment-description">{preview
-          ? <><strong>{CARD_DEFS[preview.kind].name}</strong>{CARD_RULES[preview.kind].effect}</> : guide}</p>}
+          ? <><strong>{CARD_DEFS[preview.kind].name}</strong>{cardRule(preview.kind).effect}</> : guide}</p>}
       </div>
       <footer className="target-picker-footer">
         <div className="target-destination" aria-live="polite"><span>{choice}</span><i aria-hidden="true">→</i><strong>{destination}</strong></div>

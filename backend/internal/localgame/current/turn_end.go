@@ -16,7 +16,8 @@ func discardCards(args ...V) V {
 		}))})
 	}))
 	vnext = object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, spread{dropped})}, pair{"discardFx", object(pair{"pid", pid}, pair{"cards", dropped}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))})
-	vnext = pushLog(vnext, concat("", nameOf(vnext, pid), " 弃牌阶段弃置 ", field(dropped, "length"), " 张：", method(method(dropped, "map", cardLabel), "join", ""), "。"))
+	vnext = queuePackage(vnext, "cards.lost", pid, object(pair{"count", field(dropped, "length")}, pair{"area", "hand"}))
+	vnext = pushLog(vnext, concat("", nameOf(vnext, pid), " 弃牌阶段弃置 ", field(dropped, "length"), " 张：", method(method(dropped, "map", fn(func(args ...V) V { return cardLabel(argument(args, 0), vs) })), "join", ""), "。"))
 	return choose(method(dropped, "some", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
 		return !truth(field(vc, "virtual"))
@@ -26,6 +27,7 @@ func discardCards(args ...V) V {
 /** 电脑弃牌：保留桃；杀与闪各留两张为宜，多出的先弃；已有同栏装备的装备牌最先弃 */
 func aiDiscardPick(args ...V) V {
 	var vp V = argument(args, 0)
+	vs := argument(args, 2)
 	var need V = argument(args, 1)
 	var count V = object()
 	var score V = fn(func(args ...V) V {
@@ -35,7 +37,7 @@ func aiDiscardPick(args ...V) V {
 			setField(count, field(vc, "kind"), tmp48)
 			return tmp48
 		}()
-		var veq V = field(field(vCARD_DEFS, field(vc, "kind")), "equip")
+		var veq V = field(field(cardDefinitions(vs), field(vc, "kind")), "equip")
 		if truth(veq) {
 			return choose(field(field(vp, "equips"), field(veq, "slot")), func() V { return float64(0) }, func() V { return float64(3) })
 		}
@@ -55,7 +57,7 @@ func aiDiscardPick(args ...V) V {
 	})
 	var scored V = method(method(realHand(vp), "filter", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
-		return !truth(and(field(vc, "ink"), func() V { return binary("===", field(vp, "charId"), "shinji") }))
+		return !truth(and(field(vc, "ink"), func() V { return (ownsMechanic(vp, "ink-discard-loss") || packModifier(vp, "inkHandExempt") > 0) }))
 	})), "map", fn(func(args ...V) V {
 		var vc V = argument(args, 0)
 		return object(pair{"c", vc}, pair{"v", choose(field(vc, "ink"), func() V { return float64(20) }, func() V { return call(score, vc) })})
@@ -83,18 +85,18 @@ func endTurn(args ...V) V {
 	if truth(and(binary("!==", field(vnext, "xiongbo"), nil), func() V { return binary("!==", field(vnext, "xiongbo"), undef) })) {
 		vnext = xiongboSpread(vnext)
 	}
-	if truth(field(cur, "alive")) && truth(field(field(cur, "lp"), "luanquan")) && len(items(realHand(cur))) > int(number(handLimit(vnext, field(cur, "id")))) {
-		vnext = skillActivationCue(vnext, field(cur, "id"), "luanquan")
+	if truth(field(cur, "alive")) && historyBonus(cur, "skipDiscard", 1) > 0 && len(items(realHand(cur))) > int(number(handLimit(vnext, field(cur, "id")))) {
+		vnext = modifierCue(vnext, field(cur, "id"), nil, "skipDiscard", "luanquan")
 	}
 	var need V = discardNeed(vnext, field(cur, "id"))
 	if truth(and(and(!truth(discardIds), func() V { return binary(">", need, float64(0)) }), func() V { return !truth(field(cur, "isHuman")) })) {
-		vnext = discardCards(vnext, field(cur, "id"), aiDiscardPick(cur, need))
+		vnext = discardCards(vnext, field(cur, "id"), aiDiscardPick(cur, need, vs))
 	}
 	var paused V = pauseTurnForKatsuragi(vnext, "end")
 	if truth(binary("!==", paused, vnext)) {
 		return dafen(vs, paused)
 	}
-	if truth(and(and(binary("===", field(cur, "charId"), "xujiayin"), func() V { return !truth(field(cur, "skillsDisabled")) }), func() V { return field(cur, "alive") })) {
+	if truth(and(and(ownsMechanic(cur, "place-building"), func() V { return !truth(field(cur, "skillsDisabled")) }), func() V { return field(cur, "alive") })) {
 		vnext = object(spread{vnext}, pair{"turnEnd", object(pair{"source", field(cur, "id")}, pair{"stage", "afterDiscard"})})
 		if truth(and(call(shinjiAlive, vnext), func() V {
 			return method(field(vnext, "discard"), "some", fn(func(args ...V) V {
@@ -114,7 +116,7 @@ func endTurn(args ...V) V {
 	}), func() V {
 		return method(field(vnext, "players"), "some", fn(func(args ...V) V {
 			var vp V = argument(args, 0)
-			return and(and(binary("===", field(vp, "charId"), "caiyp"), func() V { return field(vp, "alive") }), func() V { return !truth(field(vp, "skillsDisabled")) })
+			return and(and(ownsMechanic(vp, "legacy-gift"), func() V { return field(vp, "alive") }), func() V { return !truth(field(vp, "skillsDisabled")) })
 		}))
 	})) {
 		return settleCai(dafen(vs, object(spread{vnext}, pair{"caiEnd", "gifts"})))

@@ -30,7 +30,7 @@ func humanOrAiPlayRaw(args ...V) V {
 	}
 	if truth(binary("===", field(real, "kind"), "ansha")) {
 		var played V = playAnsha(vs, pid, cardId, coalesce(chosen, func() V { return array() }))
-		if truth(or(or(or(binary("===", played, vs), func() V { return !truth(real) }), func() V { return binary("!==", field(field(field(vs, "players"), pid), "charId"), "jiang") }), func() V { return binary("!==", field(field(played, "pending"), "type"), "ansha") })) {
+		if truth(or(or(or(binary("===", played, vs), func() V { return !truth(real) }), func() V { return !ownsMechanic(field(field(vs, "players"), pid), "alliance-mark") }), func() V { return binary("!==", field(field(played, "pending"), "type"), "ansha") })) {
 			return played
 		}
 		return startAllyTargets(played, pid, object(spread{real}, pair{"kind", "ansha"}), array(field(field(played, "pending"), "target")), field(played, "pending"))
@@ -38,7 +38,7 @@ func humanOrAiPlayRaw(args ...V) V {
 	var target V = field(chosen, float64(0))
 	var vc V = playableCard(vs, pid, cardId)
 	var vnext V = directPlay(vs, pid, cardId, target)
-	if truth(or(or(or(or(binary("===", vnext, vs), func() V { return !truth(vc) }), func() V { return binary("!==", field(field(field(vs, "players"), pid), "charId"), "jiang") }), func() V { return !truth(field(vnext, "pending")) }), func() V { return field(field(vCARD_DEFS, field(vc, "kind")), "equip") })) {
+	if truth(or(or(or(or(binary("===", vnext, vs), func() V { return !truth(vc) }), func() V { return !ownsMechanic(field(field(vs, "players"), pid), "alliance-mark") }), func() V { return !truth(field(vnext, "pending")) }), func() V { return field(field(cardDefinitions(vs), field(vc, "kind")), "equip") })) {
 		return vnext
 	}
 	var pd V = field(vnext, "pending")
@@ -57,13 +57,14 @@ func directPlay(args ...V) V {
 		return vs
 	}
 	var who V = nameOf(vs, pid)
-	switch field(vc, "kind") {
-	case "sha":
+	effect := cardEffect(vs, field(vc, "kind"))
+	switch field(effect, "use") {
+	case "attack":
 		{
 			if truth(or(binary("===", target, undef), func() V { return !truth(method(legalTargets(vs, pid, vc), "includes", target)) })) {
 				return vs
 			}
-			var dmg V = binary("+", float64(1), or(field(field(field(vs, "players"), pid), "drunk"), func() V { return float64(0) }))
+			var dmg V = binary("+", field(effect, "amount"), or(field(field(field(vs, "players"), pid), "drunk"), func() V { return float64(0) }))
 			var vnext V = pushLog(vs, concat("", who, " 对 ", nameOf(vs, target), " 使用【杀】", choose(binary(">", dmg, float64(1)), func() V { return "（酒）" }, func() V { return "" }), "。"))
 			vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
 				var vp V = argument(args, 0)
@@ -72,12 +73,12 @@ func directPlay(args ...V) V {
 			vnext = object(spread{vnext}, pair{"shaUsed", choose(hengmeiUnlimited(vs, pid, vc), func() V { return field(vs, "shaUsed") }, func() V { return true })}, pair{"shaTimes", choose(hengmeiUnlimited(vs, pid, vc), func() V { return field(vs, "shaTimes") }, func() V {
 				return binary("+", coalesce(field(vs, "shaTimes"), func() V { return float64(0) }), float64(1))
 			})}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})})
-			if truth(field(field(field(field(vs, "players"), pid), "lp"), "luanquan")) && !truth(hengmeiUnlimited(vs, pid, vc)) && number(field(vnext, "shaTimes")) == number(shaLimit(vs, pid)) {
-				vnext = skillActivationCue(vnext, pid, "luanquan")
+			if historyBonus(field(field(vs, "players"), pid), "slashUses", 1) > 0 && !truth(hengmeiUnlimited(vs, pid, vc)) && number(field(vnext, "shaTimes")) == number(shaLimit(vs, pid)) {
+				vnext = modifierCue(vnext, pid, nil, "slashUses", "luanquan")
 			}
 			return playCard(vnext, pid, field(vc, "id"), object(pair{"type", "sha"}, pair{"source", pid}, pair{"target", target}, pair{"dmg", dmg}, pair{"black", !truth(isRed(field(vc, "suit")))}), concat("→ ", nameOf(vs, target), ""))
 		}
-	case "jiu":
+	case "drink":
 		{
 			var vnext V = choose(hengmeiUnlimited(vs, pid, vc), func() V { return vs }, func() V {
 				return updatePlayer(vs, pid, fn(func(args ...V) V {
@@ -85,46 +86,45 @@ func directPlay(args ...V) V {
 					return object(spread{vp}, pair{"jiuUsed", true})
 				}))
 			})
-			return playCard(vnext, pid, field(vc, "id"), object(pair{"type", "jiu"}, pair{"source", pid}), "")
+			return playCard(vnext, pid, field(vc, "id"), object(pair{"type", "jiu"}, pair{"cardKind", field(vc, "kind")}, pair{"source", pid}), "")
 		}
-	case "juedou":
+	case "duel":
 
 		fallthrough
-	case "chai":
+	case "discardTarget":
 
 		fallthrough
-	case "shun":
+	case "steal":
 		{
 			if truth(or(binary("===", target, undef), func() V { return !truth(method(legalTargets(vs, pid, vc), "includes", target)) })) {
 				return vs
 			}
-			var vnext V = pushLog(vs, concat("", who, " 对 ", nameOf(vs, target), " 使用", cardLabel(vc), "。"))
+			var vnext V = pushLog(vs, concat("", who, " 对 ", nameOf(vs, target), " 使用", cardLabel(vc, vs), "。"))
 			vnext = object(spread{vnext}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})})
-			var pd V = choose(binary("===", field(vc, "kind"), "juedou"), func() V {
-				return object(pair{"type", "duel"}, pair{"source", pid}, pair{"target", target}, pair{"cur", target})
+			var pd V = choose(binary("===", field(effect, "use"), "duel"), func() V {
+				return object(pair{"type", "duel"}, pair{"cardKind", field(vc, "kind")}, pair{"source", pid}, pair{"target", target}, pair{"cur", target})
 			}, func() V {
-				return object(pair{"type", "take"}, pair{"mode", field(vc, "kind")}, pair{"source", pid}, pair{"target", target})
+				return object(pair{"type", "take"}, pair{"mode", choose(field(effect, "use") == "steal", func() V { return "shun" }, func() V { return "chai" })}, pair{"source", pid}, pair{"target", target})
 			})
 			return playCard(vnext, pid, field(vc, "id"), pd, concat("→ ", nameOf(vs, target), ""))
 		}
-	case "nanman":
-
-		fallthrough
-	case "wanjian":
+	case "areaResponse":
 		{
 			var queue V = aoeTargets(vs, pid, field(vc, "kind"))
-			var vnext V = pushLog(vs, concat("", who, " 使用", cardLabel(vc), "。"))
+			var vnext V = pushLog(vs, concat("", who, " 使用", cardLabel(vc, vs), "。"))
 			if truth(field(queue, "length")) {
 				vnext = object(spread{vnext}, pair{"aim", object(pair{"source", pid}, pair{"target", field(queue, float64(0))}, pair{"targets", queue}, pair{"key", field(vnext, "seq")})})
 			}
 			return playCard(vnext, pid, field(vc, "id"), object(pair{"type", "aoe"}, pair{"kind", field(vc, "kind")}, pair{"source", pid}, pair{"queue", queue}), "→ 所有其他角色")
 		}
-	case "tao":
-		return playCard(vs, pid, field(vc, "id"), object(pair{"type", "tao"}, pair{"source", pid}), "")
-	case "wuzhong":
-		return playCard(vs, pid, field(vc, "id"), object(pair{"type", "wuzhong"}, pair{"source", pid}), "")
-	default:
+	case "heal":
+		return playCard(vs, pid, field(vc, "id"), object(pair{"type", "tao"}, pair{"cardKind", field(vc, "kind")}, pair{"source", pid}), "")
+	case "draw":
+		return playCard(vs, pid, field(vc, "id"), object(pair{"type", "wuzhong"}, pair{"cardKind", field(vc, "kind")}, pair{"source", pid}), "")
+	case "equip":
 		return equipCard(vs, pid, vc)
+	default:
+		return vs
 	}
 }
 
@@ -160,7 +160,7 @@ func playJuntong(args ...V) V {
 	}))
 	vnext = recordMove(object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, cost)}, pair{"discardFx", object(pair{"pid", pid}, pair{"cards", array(cost)}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}), object(pair{"reason", "discard"}, pair{"from", object(pair{"pid", pid}, pair{"area", "hand"})}, pair{"to", object(pair{"area", "discard"})}, pair{"card", cost}))
 	vnext = skillActivationCue(vnext, pid, "juntong")
-	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【军统】，弃置", cardLabel(cost), "。"), "system")
+	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【军统】，弃置", cardLabel(cost, vs), "。"), "system")
 	return object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "juntong"}, pair{"source", pid}, pair{"targets", picked})}, pair{"juntongMode", false}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"aim", nil})
 }
 func finishJuntong(args ...V) V {

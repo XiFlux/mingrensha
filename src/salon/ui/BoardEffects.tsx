@@ -1,3 +1,4 @@
+import { boundEffect } from '../packages/PackageEffects';
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import type { BoardCue, GameState, Player } from '../game/types';
 import { YinceDuel, yinceDuration } from './YinceDuel';
@@ -7,7 +8,7 @@ import { PlacedCards } from './PlacedCards';
 import { currentProgress, elementCenter, floodSource, INK_MS, SHIELD_MS, WAVE_LIFT_MS, WAVE_MS, type Point } from './boardTiming';
 import '../styles/board-effects.css';
 
-type VisualCue = Exclude<BoardCue, {kind:'trick'|'skill-voice'|'skill-activation'}>;
+type VisualCue = Exclude<BoardCue, {kind:'trick'|'skill-voice'|'skill-activation'|'death'}>;
 export type LiveCue = VisualCue & {started:number; ends:number; origin?:Point|null};
 let riverSprite:HTMLImageElement|undefined;
 function riverArt() {
@@ -22,7 +23,7 @@ const duration = {bingjian:1250, armor:SHIELD_MS, ink:INK_MS, flood:WAVE_MS, aft
 
 export function useBoardEffects(s: GameState, reduced: boolean, connected = true) {
   const history = s.boardCues;
-  const hasFlood=s.players.some(p=>p.charId==='jiang'&&!p.skillsDisabled||p.chongyan);
+  const hasFlood=s.players.some(p=>p.chongyan||boundEffect(p,'flood')?.preset==='flood');
   useEffect(()=>{if(hasFlood&&!reduced)riverArt();},[hasFlood,reduced]);
   const latest = history?.[history.length-1]?.id ?? 0;
   const seen = useRef(latest);
@@ -38,7 +39,7 @@ export function useBoardEffects(s: GameState, reduced: boolean, connected = true
       return;
     }
     const fresh = (history ?? []).filter((c): c is VisualCue =>
-      c.id > previous && c.kind !== 'skill-activation' && c.kind !== 'skill-voice' && c.kind !== 'trick' && (c.kind !== 'place-jian' || (!reduced && !document.hidden))
+      c.id > previous && (boundEffect(s.players[c.pid],c.kind)?.preset??c.kind)===c.kind && c.kind !== 'death' && c.kind !== 'skill-activation' && c.kind !== 'skill-voice' && c.kind !== 'trick' && (c.kind !== 'place-jian' || (!reduced && !document.hidden))
     );
     if (!fresh.length) return;
     const now = performance.now();

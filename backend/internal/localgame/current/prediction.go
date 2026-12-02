@@ -6,7 +6,7 @@ import (
 )
 
 // Increment when the shared prediction semantics or visible inputs change.
-const PredictionRevision = "salon-prediction-1"
+const PredictionRevision = "salon-prediction-2"
 
 // DecisionSelection binds a local draft to the server's decision clock. The
 // outer command separately binds the player, match and exact room version.
@@ -77,13 +77,13 @@ func previewEquipment(args ...V) V {
 		return nil
 	}
 	card := physicalHandCard(state, seat, id)
-	slot, ok := field(field(field(vCARD_DEFS, field(card, "kind")), "equip"), "slot").(string)
+	slot, ok := field(cardEffect(state, field(card, "kind")), "slot").(string)
 	if card == nil || !ok || slot == "" {
 		return nil
 	}
 	afterRange := equipmentRange(state, seat)
 	if slot == "weapon" {
-		afterRange = weaponRange(card)
+		afterRange = weaponRange(state, card)
 	}
 	return object(pair{"slot", slot}, pair{"cardId", id}, pair{"attackRange", afterRange})
 }

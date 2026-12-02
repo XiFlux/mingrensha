@@ -2,14 +2,14 @@ import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalS
 import { createPortal } from 'react-dom';
 import { auditionVoice, type AuditionState } from '../audio/cardVoice';
 import { getSfxPrefs, subscribeSfx, unlockAudio } from '../audio/sfx';
-import { skillRecordings } from '../audio/skillLines';
+import { recordingFor,type Recording } from '../audio/skillLines';
 import { charOf, displayOf } from '../game/characters';
 import { UiIcon } from './UiIcon';
 import '../styles/skill-voice.css';
 
-export function SkillVoiceButton({ skill }: { skill: string }) {
+export function SkillVoiceButton({ skill,characterId }: { skill: string; characterId:string }) {
   const [open, setOpen] = useState(false);
-  const recording = skillRecordings.get(skill);
+  const recording = recordingFor(characterId,skill);
   if (!recording) return null;
   const label = `试听${recording.name}台词`;
   return <>
@@ -17,21 +17,21 @@ export function SkillVoiceButton({ skill }: { skill: string }) {
       aria-haspopup="dialog" data-sfx="none" onClick={e => { e.stopPropagation(); unlockAudio(); setOpen(true); }}>
       <UiIcon name="sound" size={16} />
     </button>
-    {open && createPortal(<VoiceSheet skill={skill} onClose={() => setOpen(false)} />, document.body)}
+    {open && createPortal(<VoiceSheet recording={recording} onClose={() => setOpen(false)} />, document.body)}
   </>;
 }
 
-function VoiceSheet({ skill, onClose }: { skill: string; onClose: () => void }) {
-  const recording = skillRecordings.get(skill)!;
+function VoiceSheet({recording,onClose}:{recording:Recording;onClose:()=>void}) {
   const character = charOf(recording.character);
   const dialog = useRef<HTMLDialogElement>(null);
   const stop = useRef<(() => void) | undefined>();
   const [selected, setSelected] = useState(0);
   const [state, setState] = useState<AuditionState>('loading');
   const prefs = useSyncExternalStore(subscribeSfx, getSfxPrefs);
-  const muted = !prefs.on || !prefs.voiceVol;
+  const muted = !prefs.on || !prefs.skillVol;
   const titleId = useId();
-  const portrait = displayOf(character.id, skill === 'luanquan' || skill === 'death' || (skill === 'weian' && selected >= 2));
+  const form=recording.lines[selected]?.form;
+  const portrait=displayOf(character.id,form??false);
 
   const play = useCallback((index: number) => {
     stop.current?.();
@@ -63,7 +63,7 @@ function VoiceSheet({ skill, onClose }: { skill: string; onClose: () => void }) 
             data-sfx="none" aria-label={`播放：${line.text}`} disabled={muted} onClick={() => play(index)}>
             <span className="voice-play" aria-hidden="true">{playing
               ? <span className="voice-meter"><i/><i/><i/></span> : <UiIcon name="play" size={16} />}</span>
-            <span>{skill === 'weian' && <small className="voice-level">{index < 2 ? '一级' : '二级'}</small>}{line.text}</span>
+            <span>{line.level!=null && <small className="voice-level">{['','一级','二级','三级'][line.level]??('等级 '+line.level)}</small>}{line.text}</span>
           </button>;
         })}
       </div>

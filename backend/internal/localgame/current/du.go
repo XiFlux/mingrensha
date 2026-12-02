@@ -4,7 +4,7 @@ func duBangzhuUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(or(binary("!==", field(vp, "charId"), "du"), func() V { return !truth(field(vp, "alive")) }), func() V { return field(vp, "skillsDisabled") })) {
+	if truth(or(or(!ownsMechanic(vp, "global-draw-assault"), func() V { return !truth(field(vp, "alive")) }), func() V { return field(vp, "skillsDisabled") })) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") }), func() V { return field(vs, "inkCommit") })) {
@@ -54,6 +54,7 @@ func decideDuZetu(args ...V) V {
 }
 func enterDiscard(args ...V) V {
 	var vs V = argument(args, 0)
+	vs = queuePackage(vs, "phase.discard", field(vs, "turn"))
 	var vp V = field(field(vs, "players"), field(vs, "turn"))
 	var need V = discardNeed(vs)
 	if truth(or(!truth(field(vp, "isHuman")), func() V { return binary("<=", need, float64(0)) })) {
@@ -108,7 +109,7 @@ func offerDuJiuhu(args ...V) V {
 	var card V = field(method(cards, "sort", fn(func(args ...V) V {
 		var va V = argument(args, 0)
 		var vb V = argument(args, 1)
-		return binary("-", cheapness(du, vb), cheapness(du, va))
+		return binary("-", cheapness(du, vb, vs), cheapness(du, va, vs))
 	})), float64(0))
 	return finishDuJiuhu(vs, pr, ally, card)
 }
@@ -135,7 +136,7 @@ func finishDuJiuhu(args ...V) V {
 		return object(spread{vp}, pair{"hp", method(vMath, "min", binary("+", field(vp, "hp"), float64(1)), field(vp, "maxHp"))})
 	}), "救护")
 	vnext = skillActivationCue(vnext, field(pr, "source"), "jiuhu")
-	vnext = pushLog(vnext, concat("杜月笙 发动【救护】，弃置", cardLabel(card), "，", nameOf(vnext, target), "回复1点体力。"), "heal")
+	vnext = pushLog(vnext, concat("杜月笙 发动【救护】，弃置", cardLabel(card, vs), "，", nameOf(vnext, target), "回复1点体力。"), "heal")
 	return vnext
 }
 func offerDuYanli(args ...V) V {

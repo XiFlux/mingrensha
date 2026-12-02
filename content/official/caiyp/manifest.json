@@ -1,0 +1,18 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.caiyp",
+  "version": "2.0.0",
+  "characterId": "caiyp",
+  "entry": "character.json",
+  "skillOrder": [
+    "qianru",
+    "yince"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "rules.v2"
+    ],
+    "uiCapabilities": []
+  }
+}

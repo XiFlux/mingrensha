@@ -37,7 +37,7 @@ export declare function allied(s: Pick<GameState, 'mode' | 'players'>, a: number
 export declare function allegiance(p: Player): string;
 export declare function modeGoal(s: Pick<GameState, 'mode' | 'players' | 'viewerId'>): string;
 export declare const MODE_ROSTER_VERSION = "2026-11-28.1";
-export declare function modePool(): string[];
+export declare function modePool(mode?:FormalMode): string[];
 export interface DraftPlan {
     mode: 'team4' | 'landlord3';
     seed: number;

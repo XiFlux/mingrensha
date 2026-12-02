@@ -7,19 +7,10 @@ var vTEAM_NAMES V
 var vMODE_BALANCE V
 
 func isTeamMode(args ...V) V {
-	var vmode V = argument(args, 0)
-	return or(binary("===", vmode, "team4"), func() V { return binary("===", vmode, "landlord3") })
+	return field(modeProfile(standardBase, argument(args, 0)), "family") == "team"
 }
 func teamAt(args ...V) V {
-	var vmode V = argument(args, 0)
-	var vseat V = argument(args, 1)
-	return choose(binary("===", vmode, "team4"), func() V {
-		return choose(or(binary("===", vseat, float64(1)), func() V { return binary("===", vseat, float64(4)) }), func() V { return "alpha" }, func() V { return "beta" })
-	}, func() V {
-		return choose(binary("===", vmode, "landlord3"), func() V {
-			return choose(binary("===", vseat, float64(1)), func() V { return "landlord" }, func() V { return "farmers" })
-		}, func() V { return undef })
-	})
+	return profileTeam(modeProfile(standardBase, argument(args, 0)), argument(args, 1))
 }
 func allied(args ...V) V {
 	var vs V = argument(args, 0)

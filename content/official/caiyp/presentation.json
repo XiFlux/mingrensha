@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "yince": {
+      "preset": "yince",
+      "anchor": "portrait",
+      "toAnchor": "discard",
+      "durationMs": 1000,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

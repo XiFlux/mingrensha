@@ -1,0 +1,22 @@
+{
+  "id": "zhengjun",
+  "name": "整军",
+  "tag": "锁定技",
+  "text": "你的【杀】被【闪】抵消后，摸一张牌。",
+  "program": {
+    "triggers": [
+      {
+        "event": "attack.dodged",
+        "effects": [
+          {
+            "op": "draw",
+            "amount": 1
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

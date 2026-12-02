@@ -100,3 +100,5 @@ export const equipList = nativeRule<typeof API.equipList>("equipList");
 export const aiDecide = nativeRule<typeof API.aiDecide>("aiDecide");
 export const rollIdentity = nativeRule<typeof API.rollIdentity>("rollIdentity");
 export const candidates = nativeRule<typeof API.candidates>("candidates");
+
+export const packageActions = nativeRule<typeof API.packageActions>("packageActions");

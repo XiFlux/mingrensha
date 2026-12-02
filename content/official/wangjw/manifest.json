@@ -1,0 +1,22 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.wangjw",
+  "version": "2.0.0",
+  "characterId": "wangjw",
+  "entry": "character.json",
+  "skillOrder": [
+    "guilu",
+    "chaocuo",
+    "kaige"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "collector-mode",
+      "conversion-mission",
+      "mission-assault",
+      "rules.v2"
+    ],
+    "uiCapabilities": []
+  }
+}

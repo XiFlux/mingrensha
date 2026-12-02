@@ -13,7 +13,9 @@ func hengmeiDistance(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vc V = argument(args, 2)
-	return or(and(!truth(!truth(field(vc, "virtual"))), func() V { return binary("===", field(field(field(vs, "players"), pid), "charId"), "luxun") }), func() V {
+	return or(and(!truth(!truth(field(vc, "virtual"))), func() V {
+		return (ownsMechanic(field(field(vs, "players"), pid), "virtual-use-limit") || packModifier(field(field(vs, "players"), pid), "virtualNoDistance") > 0)
+	}), func() V {
 		return and(!truth(!truth(field(vs, "huomoFree"))), func() V { return binary("===", field(vs, "huomoFree"), field(vc, "id")) })
 	})
 }
@@ -23,9 +25,12 @@ func hengmeiUnlimited(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vc V = argument(args, 2)
+	if free := field(field(field(vs, "players"), pid), "packFreeTypes"); field(free, "turn") == packageScope(vs, "turn") && truth(method(packField(free, "types", array()), "includes", field(field(cardDefinitions(vs), field(vc, "kind")), "type"))) {
+		return true
+	}
 	return or(and(!truth(!truth(field(vs, "huomoFree"))), func() V { return binary("===", field(vs, "huomoFree"), field(vc, "id")) }), func() V {
-		return and(binary("===", field(field(field(vs, "players"), pid), "charId"), "luxun"), func() V {
-			return method(coalesce(field(field(field(vs, "players"), pid), "hengmeiUnlimitedTypes"), func() V { return array() }), "includes", field(field(vCARD_DEFS, field(vc, "kind")), "type"))
+		return and(ownsMechanic(field(field(vs, "players"), pid), "virtual-use-limit"), func() V {
+			return method(coalesce(field(field(field(vs, "players"), pid), "hengmeiUnlimitedTypes"), func() V { return array() }), "includes", field(field(cardDefinitions(vs), field(vc, "kind")), "type"))
 		})
 	})
 }
@@ -36,10 +41,21 @@ func huobi(args ...V) V {
 	var pid V = argument(args, 1)
 	var card V = argument(args, 2)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(or(binary("!==", field(vp, "charId"), "luxun"), func() V { return !truth(field(vp, "alive")) })) {
+	if len(items(field(field(vs, "packSubscriptions"), "card.spent"))) > 0 {
+		equipped := false
+		for _, v := range items(equipList(vp)) {
+			if field(v, "id") == field(card, "id") {
+				equipped = true
+				break
+			}
+		}
+		public := object(pair{"kind", field(card, "kind")}, pair{"suit", field(card, "suit")}, pair{"rank", field(card, "rank")})
+		vs = queuePackage(vs, "card.spent", pid, object(pair{"card", public}, pair{"cardType", field(field(cardDefinitions(vs), field(card, "kind")), "type")}, pair{"virtual", truth(field(card, "virtual"))}, pair{"equipped", equipped}))
+	}
+	if truth(or(!ownsMechanic(vp, "copy-lost-kind"), func() V { return !truth(field(vp, "alive")) })) {
 		return vs
 	}
-	var vtype V = field(field(vCARD_DEFS, field(card, "kind")), "type")
+	var vtype V = field(field(cardDefinitions(vs), field(card, "kind")), "type")
 	if truth(field(card, "virtual")) {
 		if truth(method(coalesce(field(vp, "hengmeiUnlimitedTypes"), func() V { return array() }), "includes", vtype)) {
 			return vs
@@ -67,7 +83,7 @@ func huobi(args ...V) V {
 	}))
 	var vnext V = receiveCards(marked, pid, array(vcopy))
 	vnext = skillActivationCue(vnext, pid, "huobi")
-	return pushLog(vnext, concat("", nameOf(vs, pid), " 的【活笔】：", vtype, "首次使用，获得一张虚拟", cardLabel(card), "。"), "system")
+	return pushLog(vnext, concat("", nameOf(vs, pid), " 的【活笔】：", vtype, "首次使用，获得一张虚拟", cardLabel(card, vs), "。"), "system")
 }
 
 /** 附敌：user 是否被禁止对张啸林 zhang 使用或用来响应此类型的牌 */
@@ -80,7 +96,7 @@ func fudiBlocked(args ...V) V {
 	if truth(!truth(field(vf, "length"))) {
 		return false
 	}
-	var vtype V = field(field(vCARD_DEFS, vkind), "type")
+	var vtype V = field(field(cardDefinitions(vs), vkind), "type")
 	return method(vf, "some", fn(func(args ...V) V {
 		var ve V = argument(args, 0)
 		return and(binary("===", field(ve, "pid"), user), func() V { return binary("===", field(ve, "type"), vtype) })

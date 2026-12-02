@@ -1,0 +1,15 @@
+{
+  "formatVersion": 2,
+  "kind": "skin",
+  "packageId": "org.neutrdice.skin.lanping.stage",
+  "version": "1.0.0",
+  "characterId": "lanping",
+  "entry": "skin.json",
+  "requires": {
+    "engineCapabilities": [],
+    "uiCapabilities": []
+  },
+  "dependencies": {
+    "org.neutrdice.character.lanping": "^2.0.0"
+  }
+}

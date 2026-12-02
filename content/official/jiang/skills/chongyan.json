@@ -1,0 +1,12 @@
+{
+  "id": "chongyan",
+  "name": "冲淹",
+  "tag": "衍生技能",
+  "derived": true,
+  "text": "准备阶段，你弃置装备区的所有牌和一半手牌（向上取整）。若你有“盟”，改为只弃置一半手牌（向下取整）。",
+  "program": {
+    "capabilities": [
+      "flood-discard"
+    ]
+  }
+}

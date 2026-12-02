@@ -55,7 +55,7 @@ Go 能力与预设
     public/_engine/ 中的 Wasm 与运行库、output/local-engine/assets.json
 ```
 
-正式角色的资料和立绘索引位于 `backend/internal/localgame/current/characters.json`，正式技能的 Go 结算位于同目录。下述生成链路用于可由后台发布的角色包。
+正式 v2 角色及其语音、皮肤和表现位于 `content/official` 与 `content/skins`。生成器将目录和独立 ZIP 写入 `public/assets/packages`。Go 服务端和离线 Wasm 共享规则解释器；角色按新房或新档固定的目录查询。基础牌组、胜负条件与组队数据在 `content/base/standard.json`。下述 v1 内容链继续支持历史目录。
 
 角色包源目录包含 `manifest.json`、`character.json`、`skills/`（有技能时）、`modes.json`、`presentation.json` 和资源。manifest 的 `skillOrder` 明确技能顺序，不能依赖文件名排序。角色包结构与版本约束见 `docs/v0.1.5.8角色包使用说明.md`。
 

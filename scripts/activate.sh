@@ -7,6 +7,7 @@ next="$(mrs_release "$MRS_ROOT/releases/$1")" || mrs_die 'Candidate release is i
 [[ -z "$(mrs_pids)" ]] || mrs_die 'Stop the backend before activating a release.'
 chmod 755 "$MRS_ROOT/releases" "$next" "$next/bin"
 chmod 755 "$next/bin/mingrensha"
+if [[ -f "$next/bin/packctl" ]]; then chmod 755 "$next/bin/packctl"; fi
 find "$next/web" -type d -exec chmod 755 {} +
 find "$next/web" -type f -exec chmod 644 {} +
 if [[ -L current ]]; then old="$(mrs_release "$MRS_ROOT/current")" || mrs_die 'Invalid current release.'; [[ "$old" != "$next" ]] || exit 0; mrs_switch previous "$old"; fi

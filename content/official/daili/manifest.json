@@ -1,0 +1,19 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.daili",
+  "version": "2.0.0",
+  "characterId": "daili",
+  "entry": "character.json",
+  "skillOrder": [
+    "anliu",
+    "juntong"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "rules.v2",
+      "search-and-play"
+    ],
+    "uiCapabilities": []
+  }
+}

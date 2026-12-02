@@ -98,7 +98,7 @@ func (a *API) saveContent(w http.ResponseWriter, r *http.Request) {
 	}
 	kind, id := r.PathValue("kind"), r.PathValue("id")
 	create := r.Method == "POST"
-	if kind != "cards" && kind != "characters" && kind != "decks" {
+	if kind != "cards" && kind != "characters" && kind != "salon-characters" && kind != "decks" {
 		problem(w, 400, "INVALID_FIELDS", "不支持的内容类型")
 		return
 	}

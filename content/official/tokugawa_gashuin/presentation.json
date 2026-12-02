@@ -1,0 +1,15 @@
+{
+  "effects": {
+    "armor": {
+      "preset": "armor",
+      "anchor": "portrait",
+      "toAnchor": "armor",
+      "durationMs": 850,
+      "fallback": "icon"
+    },
+    "plate": {
+      "preset": "image",
+      "asset": "assets/effects/plate.webp"
+    }
+  }
+}

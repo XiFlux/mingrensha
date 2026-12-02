@@ -1,0 +1,24 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.junpei",
+  "version": "2.0.0",
+  "characterId": "junpei",
+  "entry": "character.json",
+  "skillOrder": [
+    "xuewang",
+    "jinfu",
+    "xiongbo",
+    "moshui"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "end-deck-poison",
+      "exchange-ink",
+      "ink-conversion",
+      "ink-declaration",
+      "rules.v2"
+    ],
+    "uiCapabilities": []
+  }
+}

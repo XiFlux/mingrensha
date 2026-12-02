@@ -17,6 +17,23 @@ func normalizeRoleState(args ...V) V {
 	}))})
 }
 func reducer(args ...V) V {
+	s, a := argument(args, 0), argument(args, 1)
+	if field(a, "type") == "PACKAGE_USE" {
+		return startPackageAction(s, a)
+	}
+	if field(field(s, "skillPrompt"), "type") == "package" {
+		if field(a, "type") == "AUTO_FINISH" {
+			a = packageDefault(field(s, "skillPrompt"))
+		}
+		next := answerPackage(s, a)
+		if next == s {
+			return s
+		}
+		return settlePackages(reduceAllAfter(next))
+	}
+	return settlePackages(reduceRules(args...))
+}
+func reduceRules(args ...V) V {
 	var vs V = argument(args, 0)
 	var va V = argument(args, 1)
 	if truth(binary("===", field(vs, "phase"), "mulligan")) {
@@ -245,7 +262,7 @@ func reduce(args ...V) V {
 	case "KATSURAGI_PASS":
 		return chooseKatsuragi(vs, va)
 	case "XU_TOGGLE_VIEW":
-		return choose(and(and(binary("===", field(field(field(vs, "players"), call(humanId, vs)), "charId"), "xujiayin"), func() V { return field(field(field(vs, "players"), call(humanId, vs)), "alive") }), func() V { return !truth(field(vs, "inkCommit")) }), func() V {
+		return choose(and(and(canUseZone(field(field(vs, "players"), call(humanId, vs)), "buildings"), func() V { return field(field(field(vs, "players"), call(humanId, vs)), "alive") }), func() V { return !truth(field(vs, "inkCommit")) }), func() V {
 			return object(spread{vs}, pair{"xuView", !truth(field(vs, "xuView"))}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"inkDeclare", nil})
 		}, func() V { return vs })
 	case "CHOUJIAN_START":
@@ -1229,14 +1246,14 @@ func reduce(args ...V) V {
 					return playCard(base0, call(humanId, vs), field(vc, "id"), object(pair{"type", "shan"}, pair{"source", field(pd, "source")}, pair{"target", call(humanId, vs)}), "响应", vc)
 				}, func() V {
 					return choose(binary("===", field(pd, "type"), "aoe"), func() V {
-						return stepAoe(respondCard(base0, call(humanId, vs), field(vc, "id"), field(field(vCARD_DEFS, field(pd, "kind")), "name"), need), pd)
+						return stepAoe(respondCard(base0, call(humanId, vs), field(vc, "id"), field(field(cardDefinitions(vs), field(pd, "kind")), "name"), need), pd)
 					}, func() V {
 						return choose(binary("===", field(pd, "type"), "duel"), func() V {
 							return stepDuel(respondCard(base0, call(humanId, vs), field(vc, "id"), "决斗", need), object(spread{pd}, pair{"cur", choose(binary("===", field(pd, "cur"), field(pd, "source")), func() V { return field(pd, "target") }, func() V { return field(pd, "source") })}))
 						}, func() V { return vs })
 					})
 				})
-				return tagTable(vout, field(vc, "id"), concat("雪王·", field(field(vCARD_DEFS, need), "name"), ""))
+				return tagTable(vout, field(vc, "id"), concat("雪王·", field(field(cardDefinitions(vs), need), "name"), ""))
 			}
 			if truth(binary("!==", field(vc, "kind"), field(field(vs, "ask"), "need"))) {
 				return vs
@@ -1246,7 +1263,7 @@ func reduce(args ...V) V {
 				return playCard(vbase, call(humanId, vs), field(vc, "id"), object(pair{"type", "shan"}, pair{"source", field(pd, "source")}, pair{"target", call(humanId, vs)}), "响应")
 			}
 			if truth(binary("===", field(pd, "type"), "aoe")) {
-				return stepAoe(respondCard(vbase, call(humanId, vs), field(vc, "id"), field(field(vCARD_DEFS, field(pd, "kind")), "name")), pd)
+				return stepAoe(respondCard(vbase, call(humanId, vs), field(vc, "id"), field(field(cardDefinitions(vs), field(pd, "kind")), "name")), pd)
 			}
 			if truth(binary("===", field(pd, "type"), "duel")) {
 				return stepDuel(respondCard(vbase, call(humanId, vs), field(vc, "id"), "决斗"), object(spread{pd}, pair{"cur", choose(binary("===", field(pd, "cur"), field(pd, "source")), func() V { return field(pd, "target") }, func() V { return field(pd, "source") })}))
@@ -1363,7 +1380,7 @@ func reduce(args ...V) V {
 				vs = object(spread{vs}, pair{"wyq", nil})
 			}
 			var vp V = field(field(vs, "players"), field(vs, "turn"))
-			return choose(and(and(binary("===", field(vp, "charId"), "du"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return !truth(field(vp, "duJiuhuLost")) }), func() V {
+			return choose(and(and(ownsMechanic(vp, "red-heal"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return !truth(field(vp, "duJiuhuLost")) }), func() V {
 				return offerDuJiuhu(vs, choose(binary("===", field(vp, "duDouble"), "jiuhu"), func() V { return float64(2) }, func() V { return float64(1) }))
 			}, func() V { return enterDiscard(vs) })
 		}
@@ -1378,7 +1395,7 @@ func reduce(args ...V) V {
 			}))
 			if truth(or(!truth(dc), func() V {
 				return and(field(dc, "ink"), func() V {
-					return binary("===", field(field(field(vs, "players"), call(humanId, vs)), "charId"), "shinji")
+					return (ownsMechanic(field(field(vs, "players"), call(humanId, vs)), "ink-discard-loss") || packModifier(field(field(vs, "players"), call(humanId, vs)), "inkHandExempt") > 0)
 				})
 			})) {
 				return vs

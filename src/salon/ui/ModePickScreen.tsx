@@ -1,6 +1,7 @@
+import { usePackageRevision } from '../packages/catalog';
 import { UiIcon } from './UiIcon';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { createDraft, draftCandidates, draftConfig, MODES, teamAt, type DraftPlan, type PracticeRole } from '../game/modes';
+import { createDraft, modePool, draftCandidates, draftConfig, MODES, teamAt, type DraftPlan, type PracticeRole } from '../game/modes';
 import { charOf, startingHealth } from '../game/characters';
 import { skillsOf } from '../game/skills';
 import type { GameConfig } from '../game/types';
@@ -11,7 +12,8 @@ import { ModeRules } from './ModeRules';
 import { playSfx } from '../audio/sfx';
 
 export function ModePickScreen({mode,seed,practice,onStart,onBack}:{mode:DraftPlan['mode'];seed:number;practice:PracticeRole;onStart:(cfg:GameConfig)=>void;onBack:()=>void}) {
- const init=useMemo(()=>{try{return {plan:createDraft(mode,seed,practice),error:''};}catch(e){return {plan:null,error:String(e)};}},[mode,seed,practice]);
+ usePackageRevision();
+ const init=useMemo(()=>{try{return {plan:createDraft(mode,seed,practice,modePool(mode)),error:''};}catch(e){return {plan:null,error:String(e)};}},[mode,seed,practice]);
  const [picks,setPicks]=useState<Record<number,string>>({}),[step,setStep]=useState(0),[pick,setPick]=useState<string|null>(null),[suggest,setSuggest]=useState<string|null>(null),[rules,setRules]=useState(false);
  const plan=init.plan,seat=plan?.order[step],mine=seat===plan?.humanSeat,done=!!plan&&step===plan.order.length;
  const options=plan&&!done?draftCandidates(plan,picks,seat!):[];

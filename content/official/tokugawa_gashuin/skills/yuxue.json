@@ -1,0 +1,46 @@
+{
+  "id": "yuxue",
+  "name": "浴雪",
+  "tag": "触发技",
+  "text": "当你受到伤害时，如果你没有护甲，你可以令一名角色获得x点护甲（x为你已损体力值）",
+  "program": {
+    "triggers": [
+      {
+        "event": "damage.received",
+        "when": [
+          {
+            "left": "$owner.armorPoints",
+            "compare": "eq",
+            "right": 0
+          },
+          {
+            "left": "$owner.hp",
+            "compare": "gt",
+            "right": 0
+          }
+        ],
+        "effects": [
+          {
+            "op": "choose",
+            "kind": "target",
+            "from": "all",
+            "save": "recipient",
+            "optional": true,
+            "title": "浴血 · 选择获得护甲的角色",
+            "ai": {
+              "strategy": "ally"
+            }
+          },
+          {
+            "op": "gainArmor",
+            "target": "$var.recipient",
+            "amount": "$owner.lostHp"
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

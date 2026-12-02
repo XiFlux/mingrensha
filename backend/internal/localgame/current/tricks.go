@@ -56,17 +56,17 @@ func resolve(args ...V) V {
 			var target V = coalesce(field(pd, "target"), func() V { return field(pd, "source") })
 			vnext = updatePlayer(vnext, target, fn(func(args ...V) V {
 				var vp V = argument(args, 0)
-				return object(spread{vp}, pair{"hp", method(vMath, "min", field(vp, "maxHp"), binary("+", field(vp, "hp"), float64(1)))})
+				return object(spread{vp}, pair{"hp", method(vMath, "min", field(vp, "maxHp"), binary("+", field(vp, "hp"), field(pendingEffect(vnext, pd), "amount")))})
 			}))
 			var vp V = field(field(vnext, "players"), target)
-			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【桃】回复 1 点体力，体力 ", field(vp, "hp"), "/", field(vp, "maxHp"), "。"), "heal")
+			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【桃】回复 ", field(pendingEffect(vnext, pd), "amount"), " 点体力，体力 ", field(vp, "hp"), "/", field(vp, "maxHp"), "。"), "heal")
 		}
 	case "jiu":
 		{
 			var target V = coalesce(field(pd, "target"), func() V { return field(pd, "source") })
 			vnext = updatePlayer(vnext, target, fn(func(args ...V) V {
 				var vp V = argument(args, 0)
-				return object(spread{vp}, pair{"drunk", binary("+", or(field(vp, "drunk"), func() V { return float64(0) }), float64(1))})
+				return object(spread{vp}, pair{"drunk", binary("+", or(field(vp, "drunk"), func() V { return float64(0) }), field(pendingEffect(vnext, pd), "amount"))})
 			}))
 			var nd V = field(field(field(vnext, "players"), target), "drunk")
 			return pushLog(vnext, concat("", nameOf(vnext, target), " 饮下 ", nameOf(vnext, field(pd, "source")), " 的【酒】，下一张【杀】伤害 +", nd, "", choose(binary(">", nd, float64(1)), func() V { return "（已叠加）" }, func() V { return "" }), "。"))
@@ -74,8 +74,8 @@ func resolve(args ...V) V {
 	case "wuzhong":
 		{
 			var target V = coalesce(field(pd, "target"), func() V { return field(pd, "source") })
-			vnext = draw(vnext, target, float64(2))
-			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【无中生有】摸两张牌。"))
+			vnext = draw(vnext, target, field(pendingEffect(vnext, pd), "amount"))
+			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【无中生有】摸", field(pendingEffect(vnext, pd), "amount"), "张牌。"))
 		}
 	case "ansha":
 		{
@@ -93,7 +93,7 @@ func resolve(args ...V) V {
 				}
 				return anshaHit(removeJian(vnext, field(pd, "target"), field(pd, "source")), field(pd, "source"), field(pd, "target"), float64(2))
 			}
-			return anshaHit(vnext, field(pd, "source"), field(pd, "target"), float64(1))
+			return anshaHit(vnext, field(pd, "source"), field(pd, "target"), effectAmount(vnext, pd, "ansha"))
 		}
 	case "rescue":
 		{
@@ -195,8 +195,9 @@ func respondCard(args ...V) V {
 	vnext = xuewangDraw(vnext, pid, card)
 	vnext = recordBuildingUse(vnext, pid, card, cardSource(vs, pid, cardId))
 	vnext = object(spread{vnext}, pair{"table", array(spread{field(vnext, "table")}, object(pair{"card", card}, pair{"from", pid}, pair{"fromZone", cardSource(vs, pid, cardId)}, pair{"seq", field(vnext, "seq")}, pair{"note", note}))}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))})
+	vnext = queuePackage(vnext, "card.responded", pid, object(pair{"kind", packField(card, "kind", nil)}))
 	vnext = recordCardCall(vnext, pid, coalesce(asKind, func() V { return field(card, "kind") }))
-	return pushLog(vnext, concat("", nameOf(vnext, pid), " 打出", cardLabel(card), "（", note, "）。"))
+	return pushLog(vnext, concat("", nameOf(vnext, pid), " 打出", cardLabel(card, vs), "（", note, "）。"))
 }
 
 /** 濒死结束后继续未完成的群体锦囊 */
@@ -237,8 +238,8 @@ func stepAoe(args ...V) V {
 	var pd V = argument(args, 1)
 	var vnext V = object(spread{vs}, pair{"phase", "play"})
 	var queue V = field(pd, "queue")
-	var need V = choose(binary("===", field(pd, "kind"), "nanman"), func() V { return "sha" }, func() V { return "shan" })
-	var cardName V = field(field(vCARD_DEFS, field(pd, "kind")), "name")
+	var need V = field(cardEffect(vs, field(pd, "kind")), "response")
+	var cardName V = field(field(cardDefinitions(vs), field(pd, "kind")), "name")
 	for truth(field(queue, "length")) {
 		var vt V = field(queue, float64(0))
 		queue = method(queue, "slice", float64(1))
@@ -259,7 +260,7 @@ func stepAoe(args ...V) V {
 			var dying V = and(binary("!==", field(vnext, "mode"), "demo6"), func() V {
 				return binary("<=", binary("-", field(tp, "hp"), method(vMath, "max", float64(0), binary("-", float64(1), coalesce(field(tp, "armorPoints"), func() V { return float64(0) })))), float64(0))
 			})
-			vnext = damage(object(spread{vnext}, pair{"pending", rest}), vt, float64(1), field(pd, "source"))
+			vnext = damage(object(spread{vnext}, pair{"pending", rest}), vt, effectAmount(vnext, pd, field(pd, "kind")), field(pd, "source"))
 			if truth(or(dying, func() V { return binary("!==", field(vnext, "phase"), "play") })) {
 				return vnext
 			}
@@ -267,7 +268,7 @@ func stepAoe(args ...V) V {
 		}
 		if truth(field(tp, "isHuman")) {
 			var mirror V = and(binary("===", need, "shan"), func() V { return binary("===", field(field(field(tp, "equips"), "armor"), "kind"), "mirror") })
-			var ask V = askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：", choose(mirror, func() V { return "可发动【护心镜】判定，或" }, func() V { return "" }), "打出一张【", field(field(vCARD_DEFS, need), "name"), "】，否则受到 1 点伤害"), vt)
+			var ask V = askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：", choose(mirror, func() V { return "可发动【护心镜】判定，或" }, func() V { return "" }), "打出一张【", field(field(cardDefinitions(vs), need), "name"), "】，否则受到 1 点伤害"), vt)
 			return choose(mirror, func() V {
 				return object(spread{ask}, pair{"ask", object(spread{field(ask, "ask")}, pair{"mirror", true})})
 			}, func() V { return ask })
@@ -281,7 +282,7 @@ func stepAoe(args ...V) V {
 			}
 		}
 		if truth(field(tp, "isHuman")) {
-			return askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：打出一张【", field(field(vCARD_DEFS, need), "name"), "】，否则受到 1 点伤害"), vt)
+			return askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：打出一张【", field(field(cardDefinitions(vs), need), "name"), "】，否则受到 1 点伤害"), vt)
 		}
 		var card V = choose(fudiBlocked(vnext, vt, field(pd, "source"), need), func() V { return undef }, func() V {
 			return method(knownHand(vnext, vt), "find", fn(func(args ...V) V {
@@ -298,11 +299,11 @@ func stepAoe(args ...V) V {
 			vnext = respondCard(vnext, vt, field(card, "id"), cardName)
 			continue
 		}
-		vnext = pushLog(vnext, concat("", nameOf(vnext, vt), " 没有打出【", field(field(vCARD_DEFS, need), "name"), "】。"))
+		vnext = pushLog(vnext, concat("", nameOf(vnext, vt), " 没有打出【", field(field(cardDefinitions(vs), need), "name"), "】。"))
 		var entersDying V = and(binary("!==", field(vnext, "mode"), "demo6"), func() V {
 			return binary("<=", binary("-", field(tp, "hp"), method(vMath, "max", float64(0), binary("-", float64(1), coalesce(field(tp, "armorPoints"), func() V { return float64(0) })))), float64(0))
 		})
-		vnext = damage(object(spread{vnext}, pair{"pending", rest}), vt, float64(1), field(pd, "source"))
+		vnext = damage(object(spread{vnext}, pair{"pending", rest}), vt, effectAmount(vnext, pd, field(pd, "kind")), field(pd, "source"))
 		if truth(or(entersDying, func() V { return binary("!==", field(vnext, "phase"), "play") })) {
 			return vnext
 		}
@@ -328,7 +329,7 @@ func stepDuel(args ...V) V {
 			if owner := wangweiBlocker(vnext, cur, field(pd, "source"), field(pd, "target")); owner != nil {
 				vnext = skillActivationCue(vnext, owner, "wangwei")
 				vnext = pushLog(vnext, concat("【妄为】生效：", nameOf(vnext, cur), " 不能响应此【决斗】。"), "system")
-				return damage(object(spread{vnext}, pair{"pending", nil}), cur, float64(1), call(other, cur))
+				return damage(object(spread{vnext}, pair{"pending", nil}), cur, effectAmount(vnext, pd, "juedou"), call(other, cur))
 			}
 			if truth(field(vp, "isHuman")) {
 				return askHuman(vnext, object(spread{pd}, pair{"cur", cur}), "sha", concat("", nameOf(vnext, call(other, cur)), " 与你【决斗】：打出一张【杀】，否则受到 1 点伤害"))
@@ -350,7 +351,7 @@ func stepDuel(args ...V) V {
 				continue
 			}
 			vnext = pushLog(vnext, concat("", nameOf(vnext, cur), " 没有打出【杀】，决斗落败。"))
-			return damage(object(spread{vnext}, pair{"pending", nil}), cur, float64(1), call(other, cur))
+			return damage(object(spread{vnext}, pair{"pending", nil}), cur, effectAmount(vnext, pd, "juedou"), call(other, cur))
 		}
 	}
 	return object(spread{vnext}, pair{"pending", nil})
@@ -481,11 +482,11 @@ func takeCard(args ...V) V {
 		}))}, pair{"equips", choose(binary("===", area, "hand"), func() V { return field(vp, "equips") }, func() V { return object(spread{field(vp, "equips")}, pair{area, undef}) })})
 	}))
 	vnext = recordEightRemoved(vnext, field(pd, "target"))
-	var what V = choose(binary("===", area, "hand"), func() V { return "一张手牌" }, func() V { return cardLabel(vc) })
+	var what V = choose(binary("===", area, "hand"), func() V { return "一张手牌" }, func() V { return cardLabel(vc, vs) })
 	if truth(binary("===", field(pd, "mode"), "chai")) {
 		vnext = object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, vc)})
 		var cause V = choose(binary("===", field(pd, "context"), "ansha"), func() V { return "因【暗杀】" }, func() V { return "" })
-		vnext = pushLog(vnext, concat("", nameOf(vnext, field(pd, "source")), " ", cause, "弃置了 ", nameOf(vnext, field(pd, "target")), " 的", what, "", choose(binary("===", area, "hand"), func() V { return cardLabel(vc) }, func() V { return "" }), "。"))
+		vnext = pushLog(vnext, concat("", nameOf(vnext, field(pd, "source")), " ", cause, "弃置了 ", nameOf(vnext, field(pd, "target")), " 的", what, "", choose(binary("===", area, "hand"), func() V { return cardLabel(vc, vs) }, func() V { return "" }), "。"))
 	} else {
 		vnext = receiveCards(vnext, field(pd, "source"), array(vc))
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(pd, "source")), " 获得了 ", nameOf(vnext, field(pd, "target")), " 的", what, "。"))

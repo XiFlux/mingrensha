@@ -5,7 +5,7 @@ func equipCard(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vc V = argument(args, 2)
-	var slot V = field(field(field(vCARD_DEFS, field(vc, "kind")), "equip"), "slot")
+	var slot V = field(cardEffect(vs, field(vc, "kind")), "slot")
 	if truth(!truth(slot)) {
 		return vs
 	}
@@ -29,7 +29,7 @@ func equipCard(args ...V) V {
 		vnext = recordMove(vnext, object(pair{"reason", "equip"}, pair{"from", object(pair{"pid", pid}, pair{"area", area})}, pair{"to", object(pair{"pid", pid}, pair{"area", slot})}, pair{"card", equipped}))
 	}
 	vnext = object(spread{vnext}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
-	return pushLog(vnext, concat("", nameOf(vnext, pid), " 装备", cardLabel(vc), "", choose(old, func() V { return concat("，替换", cardLabel(old), "") }, func() V { return "" }), "。"))
+	return pushLog(vnext, concat("", nameOf(vnext, pid), " 装备", cardLabel(vc, vs), "", choose(old, func() V { return concat("，替换", cardLabel(old, vs), "") }, func() V { return "" }), "。"))
 }
 func equipList(args ...V) V {
 	var vp V = argument(args, 0)
@@ -92,12 +92,15 @@ func aiDecide(args ...V) V {
 	if truth(or(field(me, "isHuman"), func() V { return !truth(field(me, "alive")) })) {
 		return nil
 	}
+	if act := nextBotPackageAction(vs, me); !missing(act) {
+		return object(pair{"type", "PACKAGE_USE"}, pair{"playerId", field(me, "id")}, pair{"skillId", field(act, "id")})
+	}
 	if truth(bingjianReady(vs, field(me, "id"))) {
 		return object(pair{"type", "BINGJIAN"}, pair{"playerId", field(me, "id")})
 	}
 	var huang V = method(field(vs, "players"), "find", fn(func(args ...V) V {
 		var vp V = argument(args, 0)
-		return and(and(and(field(vp, "alive"), func() V { return field(vp, "roleOpen") }), func() V { return binary("===", field(vp, "charId"), "huang") }), func() V { return binary("===", field(vp, "role"), "commander") })
+		return and(and(and(field(vp, "alive"), func() V { return field(vp, "roleOpen") }), func() V { return ownsMechanic(vp, "lord-assist") }), func() V { return binary("===", field(vp, "role"), "commander") })
 	}))
 	var shulu V = choose(and(and(and(and(huang, func() V { return aiAllied(vs, field(me, "id"), field(huang, "id")) }), func() V { return binary(">=", field(huang, "hp"), float64(3)) }), func() V {
 		return binary("<", method(vMath, "max", float64(0), coalesce(field(huang, "armorPoints"), func() V { return float64(0) })), float64(2))
@@ -117,7 +120,7 @@ func aiDecide(args ...V) V {
 	if truth(field(huidiUsability(vs, field(me, "id")), "ok")) {
 		return object(pair{"type", "USE_HUIDI"}, pair{"playerId", field(me, "id")})
 	}
-	if truth(binary("===", field(me, "charId"), "wangyq")) {
+	if truth(ownsMechanic(me, "mark-prey")) {
 		var w V = aiWangyq(vs, me)
 		if truth(w) {
 			return w
@@ -127,7 +130,7 @@ func aiDecide(args ...V) V {
 		var fodder V = field(method(array(spread{realHand(me)}), "sort", fn(func(args ...V) V {
 			var va V = argument(args, 0)
 			var vb V = argument(args, 1)
-			return binary("-", cheapness(me, vb), cheapness(me, va))
+			return binary("-", cheapness(me, vb, vs), cheapness(me, va, vs))
 		})), float64(0))
 		if truth(!truth(fodder)) {
 			return object(pair{"type", "END_TURN"})
@@ -159,14 +162,14 @@ func aiDecide(args ...V) V {
 		if truth(vplan) {
 			return object(pair{"type", "INK_REVEAL"}, pair{"playerId", field(me, "id")}, pair{"cardId", field(ink, "id")}, pair{"as", field(vplan, "kind")}, pair{"targets", field(vplan, "targets")})
 		}
-		if truth(and(binary("===", field(me, "charId"), "daili"), func() V { return field(juntongUsability(vs, field(me, "id")), "ok") })) {
+		if truth(and(ownsMechanic(me, "search-and-play"), func() V { return field(juntongUsability(vs, field(me, "id")), "ok") })) {
 			continue
 		}
 		if truth(!truth(call(shinjiAlive, vs))) {
 			return object(pair{"type", "INK_TYPE_REVEAL"}, pair{"playerId", field(me, "id")}, pair{"cardId", field(ink, "id")}, pair{"declaredType", "基本牌"})
 		}
 	}
-	if truth(binary("===", field(me, "charId"), "junpei")) {
+	if truth(ownsMechanic(me, "ink-conversion")) {
 		if truth(and(field(xiongboUsability(vs, field(me, "id")), "ok"), func() V {
 			return binary(">=", field(method(field(vs, "deck"), "filter", fn(func(args ...V) V {
 				var vc V = argument(args, 0)
@@ -182,7 +185,7 @@ func aiDecide(args ...V) V {
 			})), "sort", fn(func(args ...V) V {
 				var va V = argument(args, 0)
 				var vb V = argument(args, 1)
-				return binary("-", cheapness(me, vb), cheapness(me, va))
+				return binary("-", cheapness(me, vb, vs), cheapness(me, va, vs))
 			})), "slice", float64(0), float64(2))
 			var vleft V = binary("-", float64(12), field(coalesce(field(me, "xuewang"), func() V { return array() }), "length"))
 			if truth(field(fodder, "length")) {
@@ -235,10 +238,12 @@ func aiDecide(args ...V) V {
 			return and(binary("===", field(vc, "kind"), vk), func() V { return field(cardUsability(vs, field(me, "id"), vc), "ok") })
 		}))
 	})
-	if truth(binary("===", field(me, "charId"), "luxun")) {
+	if truth((ownsMechanic(me, "virtual-use-limit") || packModifier(me, "virtualNoDistance") > 0)) {
 		var opener V = method(knownHand(vs, field(me, "id")), "find", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
-			return and(and(and(field(vc, "virtual"), func() V { return binary("===", field(field(vCARD_DEFS, field(vc, "kind")), "type"), "基本牌") }), func() V { return !truth(hengmeiUnlimited(vs, field(me, "id"), vc)) }), func() V { return field(cardUsability(vs, field(me, "id"), vc), "ok") })
+			return and(and(and(field(vc, "virtual"), func() V {
+				return binary("===", field(field(cardDefinitions(vs), field(vc, "kind")), "type"), "基本牌")
+			}), func() V { return !truth(hengmeiUnlimited(vs, field(me, "id"), vc)) }), func() V { return field(cardUsability(vs, field(me, "id"), vc), "ok") })
 		}))
 		if truth(opener) {
 			var ts V = legalTargets(vs, field(me, "id"), opener)
@@ -246,14 +251,14 @@ func aiDecide(args ...V) V {
 				var vp V = argument(args, 0)
 				return method(ts, "includes", field(vp, "id"))
 			}))
-			if truth(or(!truth(field(field(vCARD_DEFS, field(opener, "kind")), "needsTarget")), func() V { return foe })) {
+			if truth(or(!truth(field(field(cardDefinitions(vs), field(opener, "kind")), "needsTarget")), func() V { return foe })) {
 				return object(pair{"type", "AI_PLAY"}, pair{"playerId", field(me, "id")}, pair{"cardId", field(opener, "id")}, pair{"target", field(foe, "id")})
 			}
 		}
 	}
 	for _, tmp92 := range items(knownHand(vs, field(me, "id"))) {
 		var vc V = tmp92
-		var veq V = field(field(vCARD_DEFS, field(vc, "kind")), "equip")
+		var veq V = field(field(cardDefinitions(vs), field(vc, "kind")), "equip")
 		if truth(!truth(veq)) {
 			continue
 		}
@@ -332,7 +337,7 @@ func aiDecide(args ...V) V {
 				var vb V = argument(args, 1)
 				return or(choose(call(shinjiAlive, vs), func() V {
 					return binary("-", call(vNumber, !truth(!truth(field(va, "ink")))), call(vNumber, !truth(!truth(field(vb, "ink")))))
-				}, func() V { return float64(0) }), func() V { return binary("-", cheapness(me, vb), cheapness(me, va)) })
+				}, func() V { return float64(0) }), func() V { return binary("-", cheapness(me, vb, vs), cheapness(me, va, vs)) })
 			})), float64(0))
 			if truth(and(and(field(ts, "length"), func() V { return fodder }), func() V {
 				return or(binary("!==", field(fodder, "kind"), "tao"), func() V { return inkHidden(vs, field(me, "id"), fodder) })
@@ -447,14 +452,14 @@ func aiInkPlan(args ...V) V {
 		var vo V = argument(args, 0)
 		return array(field(vo, "kind"), field(vo, "xuewang"))
 	})))
-	if truth(binary("===", field(me, "charId"), "junpei")) {
+	if truth(ownsMechanic(me, "ink-conversion")) {
 		var vorder V = array(spread{choose(binary("<", field(me, "hp"), field(me, "maxHp")), func() V { return array("tao") }, func() V { return array() })}, "wuzhong", "ansha", "sha", "juedou", "shun", "chai", spread{choose(binary(">=", field(foes, "length"), float64(2)), func() V { return array("nanman", "wanjian") }, func() V { return array() })})
 		for _, tmp95 := range items(vorder) {
 			var vk V = tmp95
 			if truth(!truth(method(opts, "get", vk))) {
 				continue
 			}
-			if truth(!truth(field(field(vCARD_DEFS, vk), "needsTarget"))) {
+			if truth(!truth(field(field(cardDefinitions(vs), vk), "needsTarget"))) {
 				return object(pair{"kind", vk})
 			}
 			var vt V = call(pickT, vk)
@@ -472,7 +477,7 @@ func cheapness(args ...V) V {
 	if truth(and(field(vc, "ink"), func() V { return !truth(canReadInk(me)) })) {
 		return float64(6)
 	}
-	var veq V = field(field(vCARD_DEFS, field(vc, "kind")), "equip")
+	var veq V = field(field(cardDefinitions(argument(args, 2)), field(vc, "kind")), "equip")
 	if truth(veq) {
 		return choose(field(field(me, "equips"), field(veq, "slot")), func() V { return float64(9) }, func() V { return float64(4) })
 	}
@@ -499,7 +504,12 @@ func rollIdentity(args ...V) V {
 	if missing(vmode) {
 		vmode = "identity5"
 	}
-	var vr V = shuffle(choose(binary("===", vmode, "identity8"), func() V { return vIDENTITY8_ROLES }, func() V { return vIDENTITY5_ROLES }), vseed)
+	roles := field(modeProfile(standardBase, vmode), "roles")
+	return shuffleIdentityRoles(roles, vseed)
+}
+
+func shuffleIdentityRoles(roles, seed V) V {
+	vr := shuffle(roles, seed)
 	return object(pair{"roles", field(vr, "out")}, pair{"rng", field(vr, "seed")})
 }
 

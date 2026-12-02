@@ -43,6 +43,9 @@ func (m *Match) UnmarshalJSON(b []byte) error {
 	if !ok {
 		return errors.New("缺少对局快照")
 	}
+	if v := field(m.state, "packRuntimeVersion"); !missing(v) && v != float64(PackageRuntimeVersion) {
+		return errors.New("此存档需要兼容的角色包运行时")
+	}
 	// Client-only reconciliation facts never belong to an authoritative match.
 	delField(m.state, "viewerAttackRange")
 	for _, player := range items(field(m.state, "players")) {
@@ -71,77 +74,66 @@ func guard(err *error) {
 	}
 }
 func NewMatch(mode string, seed int, chars, roles []string, humans []int) (match *Match, err error) {
+	return NewMatchWithCatalog(mode, seed, chars, roles, humans, nil, nil)
+}
+
+func NewMatchWithCatalog(mode string, seed int, chars, roles []string, humans []int, roster, base json.RawMessage) (match *Match, err error) {
 	defer guard(&err)
+	var pool V = modePool()
+	config := map[string]any{"mode": mode, "seed": seed, "chars": chars, "roles": roles, "humanIds": humans, "humanSeat": 1, "openingMulligan": true}
+	if len(roster) > 0 {
+		c, e := NewCatalog(roster)
+		if e != nil {
+			return nil, e
+		}
+		rows := c.resolve(mode, "online")
+		pool = catalogIDs(rows)
+		config["packRoster"] = plain(rows)
+		config["packCatalogId"] = c.id
+		config["packRulesDigest"] = c.digest
+	}
+	if len(base) > 0 {
+		if e := ValidateBaseRules(base); e != nil {
+			return nil, e
+		}
+		config["baseRules"] = base
+	}
 	capacity := Capacity(mode)
 	if capacity == 0 || len(chars) != capacity {
 		return nil, errors.New("人数和模式不符")
 	}
 	seen := map[string]bool{}
 	for _, id := range chars {
-		if seen[id] || !truth(method(modePool(), "includes", id)) {
+		if seen[id] || !truth(method(pool, "includes", id)) {
 			return nil, errors.New("角色无效或重复")
 		}
 		seen[id] = true
 	}
-	state := createGame(fromWire(map[string]any{"mode": mode, "seed": seed, "chars": chars, "roles": roles, "humanIds": humans, "humanSeat": 1, "openingMulligan": true})).(*record)
-	// Physical IDs carry deck information in a local match. Assign opaque IDs before serving any view.
-	ids := map[string]string{}
-	var visit func(V)
-	visit = func(v V) {
-		switch x := v.(type) {
-		case *record:
-			if s, ok := field(x, "id").(string); ok && !missing(field(x, "suit")) && !missing(field(x, "kind")) {
-				if _, ok := ids[s]; !ok {
-					var token [16]byte
-					if _, err := rand.Read(token[:]); err != nil {
-						panic(err)
-					}
-					ids[s] = hex.EncodeToString(token[:])
-				}
-			}
-			for _, v := range x.data {
-				visit(v)
-			}
-		case *list:
-			for _, v := range x.values {
-				visit(v)
-			}
-		}
-	}
-	visit(state)
-	var mask func(V) V
-	mask = func(v V) V {
-		switch x := v.(type) {
-		case string:
-			if id, ok := ids[x]; ok {
-				return id
-			}
-		case *record:
-			for k, v := range x.data {
-				x.data[k] = mask(v)
-			}
-		case *list:
-			for i, v := range x.values {
-				x.values[i] = mask(v)
-			}
-		}
-		return v
-	}
-	mask(state)
+	state := newGame(fromWire(config), true).(*record)
 	return &Match{state}, nil
 }
-func Capacity(mode string) int {
-	switch mode {
-	case "identity8":
-		return 8
-	case "identity5":
-		return 5
-	case "landlord3":
-		return 3
-	case "team4":
-		return 4
+
+// Each card batch is freshly allocated by the deck recipe or by a declared
+// opening addition. Assign public-safe IDs before a choice can reference a card.
+func initializeCardIDs(cards V, privateIDs bool) V {
+	if !privateIDs {
+		return cards
 	}
-	return 0
+	for _, card := range items(cards) {
+		var token [16]byte
+		if _, err := rand.Read(token[:]); err != nil {
+			panic(err)
+		}
+		setField(card, "id", hex.EncodeToString(token[:]))
+	}
+	return cards
+}
+func Capacity(mode string) int {
+	p := modeProfile(standardBase, mode)
+	if field(p, "family") == "practice" || missing(p) {
+		return 0
+	}
+	return idx(field(p, "count"))
 }
 func (m *Match) Phase() string { return str(field(m.state, "phase")) }
 func (m *Match) Owner() int {
@@ -439,7 +431,7 @@ func (m *Match) Surrender(team string) {
 	}
 	m.state = object(spread{m.state}, pair{"phase", "over"}, pair{"mulligan", undef}, pair{"pending", nil}, pair{"ask", nil}, pair{"dying", nil}, pair{"skillPrompt", nil}, pair{"wuxie", nil}, pair{"takeRequest", nil}, pair{"effectQueue", array()}, pair{"result", object(pair{"winners", winners}, pair{"title", str(field(vTEAM_NAMES, enemy)) + "获胜"}, pair{"detail", str(field(vTEAM_NAMES, team)) + "投降，本局结束。"})})
 }
-func Draft(mode string, seed int) (roles []string, order []int, plan any) {
+func Draft(mode string, seed int, pools ...[]string) (roles []string, order []int, plan any) {
 	if strings.HasPrefix(mode, "identity") {
 		for _, x := range items(field(rollIdentity(float64(seed), mode), "roles")) {
 			roles = append(roles, str(x))
@@ -455,20 +447,28 @@ func Draft(mode string, seed int) (roles []string, order []int, plan any) {
 		}
 		return
 	}
-	p := createDraft(mode, float64(seed))
+	var pool V = undef
+	if len(pools) > 0 && pools[0] != nil {
+		pool = fromWire(pools[0])
+	}
+	p := createDraft(mode, float64(seed), undef, pool)
 	for _, x := range items(field(p, "order")) {
 		order = append(order, idx(x)-1)
 	}
 	return nil, order, plain(p)
 }
-func Options(mode string, seed, seat int, picks map[int]string, plan any) []string {
+func Options(mode string, seed, seat int, picks map[int]string, plan any, pools ...[]string) []string {
 	var v V
 	if strings.HasPrefix(mode, "identity") {
 		used := array()
 		for _, p := range picks {
 			used.values = append(used.values, p)
 		}
-		v = candidates(modePool(), used, float64(3), float64(seed+seat*31+13))
+		pool := modePool()
+		if len(pools) > 0 && pools[0] != nil {
+			pool = fromWire(pools[0])
+		}
+		v = candidates(pool, used, float64(3), float64(seed+seat*31+13))
 	} else {
 		p := object()
 		for i, k := range picks {

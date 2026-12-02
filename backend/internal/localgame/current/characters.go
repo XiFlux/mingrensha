@@ -61,6 +61,9 @@ func displayOf(args ...V) V {
 /** 某名角色当前的立绘形态 */
 func formOf(args ...V) V {
 	var vp V = argument(args, 0)
+	if form := field(vp, "packForm"); !missing(form) {
+		return form
+	}
 	if truth(field(field(vp, "lp"), "awakened")) {
 		return true
 	}

@@ -63,30 +63,23 @@ func aiKnownRole(args ...V) V {
 	if truth(!truth(isIdentityMode(field(vs, "mode")))) {
 		return nil
 	}
-	var remaining V = object(pair{"commander", float64(0)}, pair{"staff", float64(0)}, pair{"rebel", float64(0)}, pair{"agent", float64(0)})
-	for _, tmp13 := range items(choose(binary("===", field(vs, "mode"), "identity8"), func() V { return vIDENTITY8_ROLES }, func() V { return vIDENTITY5_ROLES })) {
-		var role V = tmp13
-		_ = func() V {
-			var tmp14 V = field(remaining, role)
-			setField(remaining, role, number(tmp14)+1)
-			return tmp14
-		}()
-	}
-	for _, tmp15 := range items(field(vs, "players")) {
-		var known V = tmp15
-		if truth(and(or(binary("===", field(known, "id"), observer), func() V { return field(known, "roleOpen") }), func() V { return field(known, "role") })) {
-			_ = func() V {
-				var tmp16 V = field(remaining, field(known, "role"))
-				setField(remaining, field(known, "role"), number(tmp16)-1)
-				return tmp16
-			}()
+	remaining := publicRoleCounts(vs)
+	for _, p := range items(field(vs, "players")) {
+		if field(p, "id") == observer || truth(field(p, "roleOpen")) {
+			remaining[str(field(p, "role"))]--
 		}
 	}
-	var possible V = method(method(vObject, "keys", remaining), "filter", fn(func(args ...V) V {
-		var role V = argument(args, 0)
-		return binary(">", field(remaining, role), float64(0))
-	}))
-	return choose(binary("===", field(possible, "length"), float64(1)), func() V { return field(possible, float64(0)) }, func() V { return nil })
+	var last V
+	for role, n := range remaining {
+		if n <= 0 {
+			continue
+		}
+		if last != nil {
+			return nil
+		}
+		last = role
+	}
+	return last
 }
 
 /** Signed estimate of loyalty to the commander, built separately for each observer. */

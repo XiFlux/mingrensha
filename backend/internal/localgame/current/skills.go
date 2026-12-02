@@ -25,6 +25,19 @@ func currentSkills(args ...V) V {
 	if truth(field(vp, "skillsDisabled")) {
 		return array()
 	}
+	if sheet := field(vp, "packSheet"); !missing(sheet) && sheet != nil {
+		out := array()
+		for _, sk := range items(field(sheet, "skills")) {
+			if packSkillActive(vp, sk) {
+				v := sk
+				if n := field(field(vp, "packLevels"), field(sk, "id")); number(n) > 1 {
+					v = object(spread{sk}, pair{"name", str(field(sk, "name")) + "·" + str(n)})
+				}
+				out.values = append(out.values, v)
+			}
+		}
+		return out
+	}
 	if truth(binary("===", field(vp, "charId"), "du")) {
 		return method(method(vDU_SKILLS, "filter", fn(func(args ...V) V {
 			var vs V = argument(args, 0)

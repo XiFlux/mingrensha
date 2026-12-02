@@ -1,3 +1,4 @@
+import { installedBaseRules, voiceAssets } from '../packages/catalog';
 import type { CardKind, SkillVoiceKey } from '../game/types';
 import { duckMusic } from './music';
 
@@ -5,6 +6,7 @@ export type VoiceKey = `${'male' | 'female'}/${CardKind}` | SkillVoiceKey;
 
 export type AuditionState = 'loading' | 'playing' | 'ended' | 'unavailable';
 type Request = {
+  key:VoiceKey;
   buffer: Promise<AudioBuffer | null>;
   pan: number;
   offset?: number;
@@ -13,7 +15,9 @@ type Request = {
 let ctx: AudioContext | undefined;
 let channel: GainNode | undefined;
 let effects: GainNode | undefined;
-let volume = 0;
+let cardVolume = 0, skillVolume = 0;
+const isCard = (key:string)=>key.startsWith('male/')||key.startsWith('female/');
+const volumeFor = (key:string)=>isCard(key)?cardVolume:skillVolume;
 let version = 0;
 let pending: Request | undefined;
 let current: { source: AudioBufferSourceNode; gain: GainNode; start: number } | undefined;
@@ -21,20 +25,31 @@ const queue: Request[] = [];
 const buffers = new Map<string, Promise<AudioBuffer | null>>();
 const idle = new Set<() => void>();
 
-function sample(key: string, context: AudioContext) {
-  let buffer = buffers.get(key);
+function loadSample(url: string, context: AudioContext) {
+  let buffer = buffers.get(url);
   if (!buffer) {
-    buffer = fetch(import.meta.env.BASE_URL + 'assets/audio/voices/' + key + '.ogg')
+    buffer = fetch(url)
       .then(response => {
         if (!response.ok) throw new Error('Voice HTTP ' + response.status);
         return response.arrayBuffer();
       }).then(bytes => context.decodeAudioData(bytes)).catch(() => {
-        buffers.delete(key);
+        buffers.delete(url);
         return null;
       });
-    buffers.set(key, buffer);
+    buffers.set(url, buffer);
   }
   return buffer;
+}
+
+async function sample(key:VoiceKey,context:AudioContext){
+  const [actor,kind]=key.split('/');
+  const path=isCard(key)?installedBaseRules()?.cards[kind as CardKind]?.voices?.[actor as 'male'|'female']:undefined;
+  const urls=isCard(key)?(path?[import.meta.env.BASE_URL+path.replace(/^\//,'')]:[]):voiceAssets(key);
+  for(const url of urls){
+    const buffer=await loadSample(url,context);
+    if(buffer)return buffer;
+  }
+  return null;
 }
 
 function release() {
@@ -70,7 +85,9 @@ async function playNext() {
   const item = pending = queue.shift()!;
   const buffer = await item.buffer;
   if (token !== version) return;
-  if (!volume || document.hidden || ctx.state !== 'running') { clearCardVoices(); return; }
+  if (document.hidden || ctx.state !== 'running') { clearCardVoices(); return; }
+  if(!volumeFor(item.key)){pending=undefined;item.notify?.('ended');void playNext();return;}
+  channel.gain.setValueAtTime(volumeFor(item.key),ctx.currentTime);
   const offset = item.offset ?? 0;
   if (!buffer || offset >= buffer.duration) {
     pending = undefined;
@@ -101,11 +118,12 @@ async function playNext() {
   item.notify?.('playing');
 }
 
-export function connectCardVoices(context: AudioContext, output: AudioNode, effectsChannel: GainNode, initial: number) {
+export function connectCardVoices(context: AudioContext, output: AudioNode, effectsChannel: GainNode, initial: number, skillInitial=initial) {
   ctx = context;
   effects = effectsChannel;
   channel = context.createGain();
-  channel.gain.value = volume = initial;
+  channel.gain.value = cardVolume = initial;
+  skillVolume=skillInitial;
   channel.connect(output);
   context.addEventListener('statechange', () => {
     if (context.state === 'running') void playNext();
@@ -114,28 +132,31 @@ export function connectCardVoices(context: AudioContext, output: AudioNode, effe
   document.addEventListener('visibilitychange', () => { if (document.hidden) clearCardVoices(); });
 }
 
-export function setCardVoiceVolume(next: number) {
-  volume = next;
-  if (!next) clearCardVoices();
-  if (ctx && channel) channel.gain.setTargetAtTime(next, ctx.currentTime, 0.02);
+export function setCardVoiceVolume(cards:number,skills=cards) {
+  cardVolume=cards;skillVolume=skills;
+  if(!cards&&!skills){clearCardVoices();return;}
+  if(pending && ctx && channel) {
+    if(!volumeFor(pending.key)){interrupt()?.notify?.('ended');void playNext();}
+    else channel.gain.setTargetAtTime(volumeFor(pending.key),ctx.currentTime,.02);
+  }
 }
 
 export function enqueueVoice(key: VoiceKey, pan: number) {
-  if (!ctx || !volume || document.hidden) return;
-  queue.push({ buffer: sample(key, ctx), pan });
+  if (!ctx || !volumeFor(key) || document.hidden) return;
+  queue.push({ key, buffer: sample(key, ctx), pan });
   void playNext();
 }
 
 /** Give the listener immediate control, then resume the interrupted battle line. */
 export function auditionVoice(key: VoiceKey, notify: (state: AuditionState) => void) {
-  if (!ctx || !volume || document.hidden) {
+  if (!ctx || !volumeFor(key) || document.hidden) {
     notify('unavailable');
     return;
   }
   const previous = interrupt();
   if (previous?.notify) previous.notify('ended');
   else if (previous) queue.unshift(previous);
-  const item: Request = { buffer: sample(key, ctx), pan: 0, notify };
+  const item: Request = { key, buffer: sample(key, ctx), pan: 0, notify };
   queue.unshift(item);
   notify('loading');
   void playNext();
