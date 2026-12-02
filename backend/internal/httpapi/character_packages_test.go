@@ -102,10 +102,12 @@ func TestCharacterPackageHTTPPermissionsImportAndDownload(t *testing.T) {
 		}
 		return w
 	}
-	for _, p := range []string{"/api/v1/admin/character-packages", "/api/v1/admin/character-packages/capabilities", "/api/v1/admin/character-packages/export-all"} {
+	for _, p := range []string{"/api/v1/admin/character-packages", "/api/v1/admin/character-packages/capabilities", "/api/v1/admin/character-packages/export-all", "/api/v1/admin/character-packages/lanping/source", "/api/v1/admin/character-packages/lanping/source-media"} {
 		call("GET", p, "", "", "", nil, 401)
 		call("GET", p, tokens[player.ID], "", "", nil, 403)
 	}
+	call("PUT", "/api/v1/admin/character-packages/lanping/source", tokens[owner.ID], "", "application/json", []byte("{}"), 403)
+	call("PUT", "/api/v1/admin/character-packages/lanping/source", tokens[player.ID], auth.CSRF(tokens[player.ID]), "application/json", []byte("{}"), 403)
 	d, err := s.CatalogDraft(ctx, owner.ID)
 	if err != nil {
 		t.Fatal(err)

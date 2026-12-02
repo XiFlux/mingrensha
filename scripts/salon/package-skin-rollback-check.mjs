@@ -30,9 +30,7 @@ export async function checkSkinRollback(browser, url, bundled, skinFile) {
     await page.getByRole('button', {name: '查看蓝萍', exact: true}).click();
   }
   try {
-    await page.route('**/api/v1/catalog/current', r => r.fulfill({json: {releaseId: published.id}}));
-    await page.route('**/api/v1/catalog/releases/*/manifest', r =>
-      r.fulfill(r.request().url().endsWith('/' + published.id + '/manifest') ? {json: published} : {status: 404}));
+    await page.route('**/api/v1/catalog/releases/current/manifest', r => r.fulfill({json:published}));
     await page.goto(codex);
     await openManager();
     await page.getByLabel('角色或外观 ZIP').setInputFiles(skinFile);

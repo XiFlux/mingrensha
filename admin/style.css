@@ -61,3 +61,12 @@ input, select, textarea { width: 100%; border: 1px solid #8a7757; border-radius:
 .package-json { overflow:auto; max-height:380px; padding:12px; background:#f5eddd; border:1px solid #b5986080; font-size:12px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .package-download { display:inline-block; color:#174438; padding:12px 0; }
 .admin-paper td a { color:#174438; }
+.workbench-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:14px 0; }
+.workbench-toolbar > div { flex:1 1 230px; min-width:0; }
+.workbench-toolbar strong,.workbench-toolbar small { display:block; overflow-wrap:anywhere; }
+.admin-tabs button[aria-current=page]:hover { background:var(--brass); color:var(--ink); }
+.workbench-toolbar label { margin:0; }
+.workbench-trial-options,.workbench-seats { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr)); gap:12px; }
+.workbench-seats { margin:16px 0; }
+.workbench-seats > div { border-top:2px solid #ad925c; padding:8px 0; min-width:0; }
+.workbench-trial details { margin:12px 0; overflow-wrap:anywhere; }

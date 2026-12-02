@@ -1,38 +1,15 @@
 import { memo } from 'react';
 import { CARD_DEFS, isRed, RANK_TEXT, SUIT_NAME, SUIT_SYMBOL } from '../game/cards';
 import type { Card, CardKind } from '../game/types';
+import { PrintedCard } from './PrintedCard';
 
+export { SEAL_TEXT } from './PrintedCard';
 export const cardScene = (kind:CardKind) => CARD_DEFS[kind]?.artwork?.scene ?? CARD_DEFS[kind]?.artwork?.path;
 
-/** 牌面右下角的朱印：基本 / 锦囊 / 装备 */
-export const SEAL_TEXT: Record<string, string> = { 基本牌: '基本', 锦囊牌: '锦囊', 装备牌: '装备' };
-
-interface Props {
-  card: Card;
-}
-
-/** 卡牌正面：宣纸底、水墨化开的剪影插画、毛笔牌名、朱印 */
-export const CardFace = memo(function CardFace({ card }: Props) {
+export const CardFace = memo(function CardFace({card}: {card:Card}) {
   const def = CARD_DEFS[card.kind];
-  const red = isRed(card.suit);
-  const long = def.name.length > 2;
-  const eq = def.equip;
-  return (
-    <div className={`card-face kind-${card.kind}`} aria-label={`${SUIT_NAME[card.suit]??''}${RANK_TEXT[card.rank]??''} ${def.name}`}>
-      <div className="card-art">
-        {def.artwork?.path && <img src={def.artwork.path} alt="" draggable={false} style={{ transform:`scale(${def.artwork.zoom??1})`, objectPosition:def.artwork.focus }} />}
-      </div>
-      <div className="card-inner" />
-      <div className={`card-index ${red ? 'red' : ''}`}>
-        <span className="card-rank">{RANK_TEXT[card.rank]??''}</span>
-        <span className="card-suit">{card.rank>0 ? SUIT_SYMBOL[card.suit]??'' : ''}</span>
-        <span className={`card-vname ${long ? 'long' : ''}`}>{def.name}</span>
-      </div>
-      {eq && <div className="card-equip">{eq.slot === 'weapon' ? `射程 ${eq.range}` : eq.slot === 'armor' ? '防具' : eq.slot === 'plus' ? '+1 座驾' : '−1 座驾'}</div>}
-      <div className={`card-title ${long ? 'long' : ''}`}>{def.name}</div>
-      <div className="card-seal" aria-label={def.type}>
-        {SEAL_TEXT[def.type]}
-      </div>
-    </div>
-  );
+  const rank = RANK_TEXT[card.rank] ?? '';
+  const symbol = card.rank > 0 ? SUIT_SYMBOL[card.suit] ?? '' : '';
+  return <PrintedCard def={def} rank={rank} symbol={symbol} red={isRed(card.suit)}
+    label={`${SUIT_NAME[card.suit] ?? ''}${rank} ${def.name}`}/>;
 });

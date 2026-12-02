@@ -166,6 +166,9 @@ func Validate(d Document, publishing bool) error {
 			if err := ValidateSalonPackages(d.SalonCharacters, d.BaseRules); err != nil {
 				return err
 			}
+			if err := validateCardReferences(d); err != nil {
+				return err
+			}
 		} else {
 			seen := map[string]bool{}
 			for _, c := range d.SalonCharacters {

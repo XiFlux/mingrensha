@@ -153,6 +153,15 @@ func (d *Disk) Ensure(id, mime string, data, thumb []byte, published bool) error
 			if err = d.write(filepath.Join("public", v.name), v.data, 0644); err != nil {
 				return err
 			}
+		} else {
+			// A stale mirror left by an interrupted restore must match before this hash can go live.
+			b, e := d.root.ReadFile(filepath.Join("public", v.name))
+			if e == nil && !bytes.Equal(b, v.data) {
+				return fmt.Errorf("public media checksum mismatch")
+			}
+			if e != nil && !errors.Is(e, fs.ErrNotExist) {
+				return e
+			}
 		}
 	}
 	return nil

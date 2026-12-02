@@ -5,7 +5,7 @@ func trickOf(args ...V) V {
 	var pd V = argument(args, 0)
 	switch field(pd, "type") {
 	case "wuzhong":
-		return "wuzhong"
+		return coalesce(field(pd, "cardKind"), func() V { return "wuzhong" })
 	case "ansha":
 		return "ansha"
 	case "duel":
@@ -105,7 +105,7 @@ func playWuxie(args ...V) V {
 	}
 	var vname V = field(field(cardDefinitions(vs), field(w, "kind")), "name")
 	var vnext V = bump(removePlayable(vs, pid, cardId), "cards", pid)
-	var helpful V = binary("===", field(w, "kind"), "wuzhong")
+	var helpful V = field(cardEffect(vs, field(w, "kind")), "use") == "draw"
 	vnext = observeAiIntent(vnext, pid, array(field(w, "target")), binary("*", choose(helpful, func() V { return float64(0.5) }, func() V { return -number(float64(0.5)) }), choose(binary("%", field(w, "chain"), float64(2)), func() V { return -number(float64(1)) }, func() V { return float64(1) })))
 	if truth(snow) {
 		vnext = markXuewang(vnext, pid, "wuxie", "使用")
@@ -174,7 +174,7 @@ func aiWantsWuxie(args ...V) V {
 		if truth(or(binary("===", field(w, "kind"), "nanman"), func() V { return binary("===", field(w, "kind"), "wanjian") })) {
 			want = and(binary("===", field(w, "target"), pid), func() V { return binary("<=", field(me, "hp"), float64(2)) })
 		} else {
-			if truth(binary("===", field(w, "kind"), "wuzhong")) {
+			if field(cardEffect(vs, field(w, "kind")), "use") == "draw" {
 				want = binary("<", aiAttitude(vs, pid, field(w, "target")), -number(float64(0.2)))
 			}
 		}

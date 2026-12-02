@@ -16,7 +16,7 @@ const draftTime = 30 * time.Second
 // roster and skill definitions as the portable game. Existing snapshots carry their own engine ID.
 func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time, published ...content.Document) (*Room, error) {
 	capacity := current.Capacity(mode)
-	if mode != "identity5" && mode != "team4" && mode != "landlord3" {
+	if !basepack.SupportsMode("online", mode) {
 		return nil, invalid("不支持的联机模式")
 	}
 	r := newLobby(id, code, catalogID, host, now)

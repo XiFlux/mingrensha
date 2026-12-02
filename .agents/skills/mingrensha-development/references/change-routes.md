@@ -43,3 +43,7 @@
 读 `package.json`、`.gitignore`、受影响脚本及 `deploy/baota/DEPLOY.md`。`predev`、`prebuild` 会先构建角色内容和引擎；`build:admin` 是独立检查。使用 `GO_BIN` 或 PATH，不硬编码本机工具链。
 
 源码生成物中有跟踪文件，也有忽略文件；按当前 Git 跟踪与脚本约定提交，不把整个 `dist/`、`output/`、`public/_engine/` 或本地工具目录加入 PR。指定发布号时，核对 `package.json` 的 `releaseVersion` 与 npm SemVer、锁文件根版本、`desktop/Salon.cs` 的文件版本及对应更新说明。Windows 交付用 `scripts/build-windows.ps1`，Linux 宝塔包用 `npm run build:release`。生产部署与源码 PR 分开执行。
+
+## 管理端正式牌桌配置
+
+从 `admin/CatalogManager.tsx` 进入。正式游戏牌和模式修改经 `internal/store/formal_rules.go` 写入 `baseRules`，角色与独立皮肤基于原包派生，再进入目录草稿。旧配置页写入兼容目录。修改字段时检查预览、发布、回滚、旧房续局和 Web 增量下载是否取同一份数据。管理员试打在新建的独立牌局中调用共用 Go 引擎；其完整手牌和剩余牌序只供管理员查看。

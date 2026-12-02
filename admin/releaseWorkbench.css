@@ -1,0 +1,28 @@
+.admin-release-workbench {
+  display: grid;
+  gap: .75rem;
+  margin-block: 1rem;
+}
+.admin-release-workbench details {
+  border-bottom: 1px solid #ab916247;
+  padding-block: .45rem;
+}
+.admin-release-workbench summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.admin-release-workbench details[open] > summary {
+  margin-bottom: .75rem;
+}
+.admin-release-workbench li,
+.admin-release-workbench td {
+  overflow-wrap: anywhere;
+}
+.admin-release-workbench li {
+  padding-block: .12rem;
+}
+.admin-release-workbench label {
+  display: grid;
+  gap: .35rem;
+  margin-block: .5rem;
+}

@@ -276,9 +276,10 @@ func aiDecide(args ...V) V {
 	if truth(and(tao, func() V { return binary("<", field(me, "hp"), field(me, "maxHp")) })) {
 		return object(pair{"type", "AI_PLAY"}, pair{"playerId", field(me, "id")}, pair{"cardId", field(tao, "id")})
 	}
-	var wz V = call(usable, "wuzhong")
-	if truth(wz) {
-		return object(pair{"type", "AI_PLAY"}, pair{"playerId", field(me, "id")}, pair{"cardId", field(wz, "id")})
+	for _, card := range items(knownHand(vs, field(me, "id"))) {
+		if field(cardEffect(vs, field(card, "kind")), "use") == "draw" && truth(field(cardUsability(vs, field(me, "id"), card), "ok")) {
+			return object(pair{"type", "AI_PLAY"}, pair{"playerId", field(me, "id")}, pair{"cardId", field(card, "id")})
+		}
 	}
 	var foes V = aiEnemies(vs, me)
 	var foeIds V = call(vSet, method(foes, "map", fn(func(args ...V) V {

@@ -82,6 +82,12 @@ func TestContentPersistencePermissionsAndPublication(t *testing.T) {
 	request(editor, "GET", "/api/v1/admin/users", nil, "", 200)
 	var draft store.Draft
 	_ = json.Unmarshal(request(editor, "GET", "/api/v1/admin/catalog/draft", nil, "", 200), &draft)
+	preview := "/api/v1/admin/workbench/preview"
+	candidate := map[string]any{"revision": draft.Revision}
+	request(anon, "POST", preview, candidate, "", 401)
+	request(player, "POST", preview, candidate, playerCSRF, 403)
+	request(editor, "POST", preview, candidate, "", 403)
+	request(editor, "POST", preview, candidate, csrf, 200)
 	baseline := draft.BaseReleaseID
 	imageBytes := func(red uint8) []byte {
 		im := image.NewRGBA(image.Rect(0, 0, 64, 96))
@@ -147,6 +153,7 @@ func TestContentPersistencePermissionsAndPublication(t *testing.T) {
 	card.Artwork.Path = path
 	staleRevision := draft.Revision
 	save("cards", card.ID, card, false, 200)
+	request(editor, "POST", preview, candidate, csrf, 409)
 	request(editor, "PUT", "/api/v1/admin/catalog/cards/sha", map[string]any{"revision": staleRevision, "reason": "stale write", "item": card}, csrf, 409)
 	public := request(anon, "GET", "/api/v1/catalog/current", nil, "", 200)
 	var current content.Document
