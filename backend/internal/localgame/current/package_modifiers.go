@@ -3,8 +3,20 @@ package current
 // Card target exclusions and response costs belong to the skill declaring them.
 // A package can attach either rule to a new ID without changing combat code.
 func packageExclusion(p, kind V) V {
+	if truth(field(p, "skillsDisabled")) {
+		return undef
+	}
 	for _, sk := range items(field(field(p, "packSheet"), "skills")) {
-		if packSkillActive(p, sk) && truth(method(packField(field(sk, "program"), "immuneTo", array()), "includes", kind)) {
+		if !packSkillActive(p, sk) {
+			continue
+		}
+		program := field(sk, "program")
+		if truth(method(packField(program, "immuneTo", array()), "includes", kind)) {
+			return sk
+		}
+		// Pre-declarative releases pinned this same exclusion as a host capability.
+		if (kind == "nanman" || kind == "wanjian") && field(field(p, "lp"), "xigu") != false &&
+			truth(method(packField(program, "capabilities", array()), "includes", "out-of-turn-dodge")) {
 			return sk
 		}
 	}
