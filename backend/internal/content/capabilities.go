@@ -23,6 +23,20 @@ type ModeProfile struct {
 	MaxHP     *int     `json:"maxHp,omitempty"`
 	Skills    *[]Skill `json:"skills,omitempty"`
 }
+
+func (p ModeProfile) applyOverrides(c Character) Character {
+	if p.InitialHP != nil {
+		c.InitialHP = p.InitialHP
+	}
+	if p.MaxHP != nil {
+		c.MaxHP = *p.MaxHP
+	}
+	if p.Skills != nil {
+		c.Skills = *p.Skills
+	}
+	return c
+}
+
 type PresentationForm struct {
 	Condition string `json:"condition"`
 	Name      string `json:"name,omitempty"`
@@ -219,15 +233,9 @@ func ResolveMode(c Character, mode string) (Character, bool) {
 		if !p.Enabled {
 			return Character{}, false
 		}
+		c = p.applyOverrides(c)
 		if p.InitialHP != nil {
 			c.HP = *p.InitialHP
-			c.InitialHP = p.InitialHP
-		}
-		if p.MaxHP != nil {
-			c.MaxHP = *p.MaxHP
-		}
-		if p.Skills != nil {
-			c.Skills = *p.Skills
 		}
 	}
 	if strings.HasPrefix(mode, "local.") && !LocalSupported(c, mode) {

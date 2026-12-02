@@ -83,6 +83,13 @@ func TestCustomDeckAndVictorySurviveSave(t *testing.T) {
 func TestBaseRejectsUnrecognizedEffectsAndDuplicatePhysicalCards(t *testing.T) {
 	for _, change := range []func(V){
 		func(b V) { setField(field(field(b, "effects"), "sha"), "use", "unknown") },
+		func(b V) {
+			setField(modeProfile(b, "identity5"), "roles", array("staff", "staff", "agent", "rebel", "rebel"))
+		},
+		func(b V) {
+			setField(modeProfile(b, "identity5"), "roles", array("commander", "commander", "agent", "staff", "rebel"))
+		},
+		func(b V) { setField(modeProfile(b, "identity5"), "count", 8.) },
 		func(b V) { setField(field(field(field(b, "cards"), "shun"), "artwork"), "scene", "/assets/../remote") },
 		func(b V) { setField(field(field(field(b, "cards"), "sha"), "rules"), "effect", "") },
 		func(b V) { d := items(field(field(b, "decks"), "junzheng")); setField(d[1], "id", field(d[0], "id")) },
@@ -93,5 +100,47 @@ func TestBaseRejectsUnrecognizedEffectsAndDuplicatePhysicalCards(t *testing.T) {
 		if ValidateBaseRules(raw) == nil {
 			t.Fatal("accepted invalid base rules")
 		}
+	}
+}
+
+func TestPinnedIdentityCountsSurviveRestore(t *testing.T) {
+	base := clone(standardBase)
+	dealt := []string{"commander", "staff", "rebel", "agent", "staff"}
+	setField(modeProfile(base, "identity5"), "roles", fromWire(dealt))
+	raw, err := encodeValue(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewMatchWithCatalog("identity5", 123, []string{"du", "huang", "zhang", "wangjw", "daili"}, dealt, []int{0}, nil, raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored Match
+	if err := json.Unmarshal(saved, &restored); err != nil {
+		t.Fatal(err)
+	}
+	for seat, want := range dealt {
+		if got := restored.Player(seat, "role"); got != want {
+			t.Fatalf("seat %d restored as %v, want %s", seat, got, want)
+		}
+	}
+	counts, _ := encodeValue(modeSetting(restored.state, "roleCounts"))
+	if string(counts) != `{"agent":1,"commander":1,"rebel":1,"staff":2}` {
+		t.Fatalf("public counts must not encode seat order: %s", counts)
+	}
+	players := items(field(restored.state, "players"))
+	setField(players[2], "roleOpen", true)
+	setField(players[3], "roleOpen", true)
+	setField(players[4], "role", nil) // A bot only sees the public projection.
+	if role := aiKnownRole(restored.state, 1., 4.); role != "staff" {
+		t.Fatalf("last hidden role from published counts = %v", role)
+	}
+	delField(field(restored.state, "baseMode"), "roleCounts")
+	if role := aiKnownRole(restored.state, 1., 4.); role != "rebel" {
+		t.Fatalf("pre-fix match must keep its original standard distribution: %v", role)
 	}
 }

@@ -58,6 +58,41 @@ type profile struct {
 	Victory   string   `json:"victory"`
 }
 
+// IdentityRoles returns an independent deck for the room or browser's pinned mode.
+func IdentityRoles(raw json.RawMessage, mode string) ([]string, error) {
+	var pack struct {
+		Profiles map[string]profile `json:"profiles"`
+	}
+	if err := json.Unmarshal(Freeze(raw), &pack); err != nil {
+		return nil, err
+	}
+	p := pack.Profiles[mode]
+	if err := validateIdentityProfile(mode, p); err != nil {
+		return nil, err
+	}
+	return p.Roles, nil
+}
+
+func validateIdentityProfile(mode string, p profile) error {
+	if p.Family != "identity" || p.Count < 2 || len(p.Roles) != p.Count ||
+		(mode == "identity5" && p.Count != 5) || (mode == "identity8" && p.Count != 8) {
+		return fmt.Errorf("模式 %s 的身份数量与座位不符", mode)
+	}
+	if mode != "identity5" && mode != "identity8" {
+		return nil
+	}
+	commanders := 0
+	for _, role := range p.Roles {
+		if role == "commander" {
+			commanders++
+		}
+	}
+	if commanders != 1 {
+		return fmt.Errorf("模式 %s 需要恰好一名司令", mode)
+	}
+	return nil
+}
+
 type effect struct {
 	Use      string `json:"use"`
 	Amount   int    `json:"amount"`
@@ -145,11 +180,13 @@ func Validate(raw json.RawMessage) error {
 		if p.Count < 2 || p.Count > 16 || len(def.Seats[p.Count]) != p.Count || p.Hand < 0 || p.Hand > 32 || len(def.Decks[p.Deck]) == 0 || (p.SkillDeck != "" && len(def.Decks[p.SkillDeck]) == 0) || len(def.Victories[p.Victory]) == 0 {
 			return fmt.Errorf("模式 %s 的人数、牌组或胜负规则无效", id)
 		}
+		if p.Family == "identity" || id == "identity5" || id == "identity8" {
+			if err := validateIdentityProfile(id, p); err != nil {
+				return err
+			}
+		}
 		switch p.Family {
 		case "identity":
-			if len(p.Roles) != p.Count {
-				return fmt.Errorf("模式 %s 身份数量错误", id)
-			}
 			for _, r := range p.Roles {
 				if def.Roles[r] == nil {
 					return fmt.Errorf("模式 %s 引用未知身份 %s", id, r)

@@ -185,8 +185,8 @@ func Validate(d Document, publishing bool) error {
 		}
 	}
 
-	if d.SchemaVersion != 1 || len(d.Cards) < 1 || len(d.Cards) > 500 || len(d.Characters) < 1 || len(d.Characters) > 500 {
-		return fmt.Errorf("目录需包含1至500种卡牌及1至500位角色")
+	if d.SchemaVersion != 1 || len(d.Cards) < 1 || len(d.Cards) > 500 || len(d.Characters) < 1 || len(d.Characters) > MaxSalonCharacters {
+		return fmt.Errorf("目录需包含1至500种卡牌及1至%d位角色", MaxSalonCharacters)
 	}
 	cards := map[string]Card{}
 	chars := map[string]bool{}

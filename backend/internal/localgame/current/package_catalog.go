@@ -23,9 +23,6 @@ type Catalog struct {
 }
 
 func NewCatalog(raw json.RawMessage) (*Catalog, error) {
-	if len(raw) == 0 || len(raw) > 16<<20 {
-		return nil, errors.New("角色目录为空或过大")
-	}
 	var envelope struct {
 		Characters json.RawMessage `json:"characters"`
 		Base       json.RawMessage `json:"baseRules"`
@@ -37,6 +34,9 @@ func NewCatalog(raw json.RawMessage) (*Catalog, error) {
 			return nil, e
 		}
 		raw = envelope.Characters
+	}
+	if err := content.ValidateSalonRosterBytes(len(raw)); err != nil {
+		return nil, err
 	}
 	if len(envelope.Base) > 0 {
 		if e := ValidateBaseRules(envelope.Base); e != nil {
@@ -56,8 +56,11 @@ func NewCatalog(raw json.RawMessage) (*Catalog, error) {
 			}
 		}
 	}
-	if e := json.Unmarshal(raw, &rows); e != nil || rows == nil || len(rows) > 256 {
+	if e := json.Unmarshal(raw, &rows); e != nil || rows == nil {
 		return nil, errors.New("角色目录格式无效")
+	}
+	if err := content.ValidateSalonCharacterCount(len(rows)); err != nil {
+		return nil, err
 	}
 	ids := map[string]bool{}
 	for _, r := range rows {
@@ -250,6 +253,25 @@ func (c *Catalog) Call(operation string, raw []json.RawMessage) (result json.Raw
 			out = definitionDisplay(d, arg(1))
 		case "startingHealth":
 			out = characterHealth(d, arg(1))
+		}
+	case "rollIdentity", "IDENTITY5_ROLES", "IDENTITY8_ROLES":
+		mode := "identity5"
+		if operation == "IDENTITY8_ROLES" {
+			mode = "identity8"
+		} else if operation == "rollIdentity" && !missing(arg(1)) {
+			mode = str(arg(1))
+		}
+		roles, err := basepack.IdentityRoles(c.base, mode)
+		if err != nil {
+			// These public constants are queried at startup, even for omitted modes.
+			if operation != "rollIdentity" {
+				return json.RawMessage("[]"), nil
+			}
+			return nil, err
+		}
+		out = fromWire(roles)
+		if operation == "rollIdentity" {
+			out = shuffleIdentityRoles(out, arg(0))
 		}
 	case "createDraft":
 		rows := c.resolve(str(arg(0)), "local")

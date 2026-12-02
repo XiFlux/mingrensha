@@ -25,7 +25,7 @@ export function PackageManager({onClose}:{onClose:()=>void}) {
   return <dialog ref={dialog} className="package-manager" aria-label="角色包管理" onCancel={e=>{e.preventDefault();if(!busy)onClose();}} onKeyDown={e=>e.stopPropagation()}>
     <header><h2>角色包</h2><button type="button" className="collection-icon-button" title="关闭" aria-label="关闭角色包" disabled={busy} onClick={onClose}><UiIcon name="close" size={18}/></button></header>
     <p className="pkg-total">当前目录 · {currentCatalog().characters.length} 位名人</p>
-    {!!packages.length && <ul>{packages.map(p=><li key={p.id}><div><strong>{p.name}</strong><small>{p.kind==='skin'?'外观':'角色'} · {p.version}</small></div>
+    {!!packages.length && <ul>{packages.map(p=><li key={p.id}><div><strong>{p.name}</strong><small>{p.kind==='skin'?'外观':'角色'} · {p.version}{p.missingCharacter && ' · 已停用（缺少所属角色）'}</small></div>
       <button type="button" className="pkg-remove" disabled={busy} aria-label={'移除'+p.name} onClick={()=>void run(async()=>{await removeArchive(p.id);return '已移除'+p.name;})}>移除</button></li>)}</ul>}
     <div className="pkg-import"><p>安装本地角色或外观，供单机使用。</p><input ref={input} type="file" accept=".zip,application/zip" aria-label="角色或外观 ZIP" disabled={busy} onChange={e=>{
       const file=e.target.files?.[0];e.target.value='';if(file)void run(async()=>'已安装'+await installArchive(file));

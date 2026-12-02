@@ -73,6 +73,28 @@ func frozenMode(base, mode V) V {
 	}
 	return out
 }
+
+// Store public counts only: even a reconnecting client must not learn seat assignments.
+// Earlier versions always dealt the standard distribution and did not save counts.
+func identityCounts(roles V) map[string]int {
+	counts := make(map[string]int)
+	for _, role := range items(roles) {
+		counts[str(role)]++
+	}
+	return counts
+}
+
+func publicRoleCounts(state V) map[string]int {
+	if saved, ok := field(field(state, "baseMode"), "roleCounts").(*record); ok {
+		counts := make(map[string]int, len(saved.keys))
+		for _, role := range saved.keys {
+			counts[role] = idx(saved.data[role])
+		}
+		return counts
+	}
+	return identityCounts(field(modeProfile(standardBase, field(state, "mode")), "roles"))
+}
+
 func modeSetting(state V, key string) V {
 	if actual := field(state, "baseMode"); truth(actual) {
 		return field(actual, key)

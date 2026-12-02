@@ -2,8 +2,8 @@ package current
 
 func init() {
 	vROLES = field(standardBase, "roles")
-	vIDENTITY5_ROLES = field(field(standardBase, "identities"), "identity5")
-	vIDENTITY8_ROLES = field(field(standardBase, "identities"), "identity8")
+	vIDENTITY5_ROLES = field(modeProfile(standardBase, "identity5"), "roles")
+	vIDENTITY8_ROLES = field(modeProfile(standardBase, "identity8"), "roles")
 	vIDENTITY8_VERSION = "identity8-2026-11-12.A"
 	vSEATS_BY_COUNT = field(standardBase, "seats")
 	vCHARACTER_RECORDS = loadCharacterCatalog()

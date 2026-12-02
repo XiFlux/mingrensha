@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/game"
 	"mingrensha/backend/internal/store"
 	"mingrensha/backend/internal/testutil"
@@ -24,13 +25,29 @@ func TestSalonRoomRestartDuringMulligan(t *testing.T) {
 		mode     string
 		capacity int
 	}{{"identity5", 5}, {"team4", 4}, {"landlord3", 3}} {
-		t.Run(tc.mode, func(t *testing.T) { testRestartDuringMulligan(t, tc.mode, tc.capacity) })
+		t.Run(tc.mode, func(t *testing.T) { testRestartDuringMulligan(t, tc.mode, tc.capacity, nil) })
 	}
+	t.Run("identity5-published-roles", func(t *testing.T) {
+		testRestartDuringMulligan(t, "identity5", 5, []string{"commander", "staff", "staff", "agent", "rebel"})
+	})
 }
-func testRestartDuringMulligan(t *testing.T, mode string, capacity int) {
+func testRestartDuringMulligan(t *testing.T, mode string, capacity int, roles []string) {
 	db := testutil.Database(t)
 	ctx := context.Background()
-	if err := db.ImportCatalog(ctx, seed.Catalog); err != nil {
+	catalog := seed.Catalog
+	if len(roles) != 0 {
+		roleJSON, err := json.Marshal(roles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = db.Pool.QueryRow(ctx, `SELECT jsonb_set($1::jsonb, '{baseRules}',
+			jsonb_set($2::jsonb, '{profiles,identity5,roles}', $3::jsonb))`,
+			string(seed.Catalog), string(basepack.Freeze(nil)), string(roleJSON)).Scan(&catalog)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.ImportCatalog(ctx, catalog); err != nil {
 		t.Fatal(err)
 	}
 	users := make([]store.User, capacity)
@@ -105,6 +122,23 @@ func testRestartDuringMulligan(t *testing.T, mode string, capacity int) {
 		command(i, game.Command{Kind: "ready"})
 	}
 	roster := []string{"du", "zhang", "caiyp", "shinji", "junpei"}
+	checkRoles := func() {
+		t.Helper()
+		if len(roles) == 0 {
+			return
+		}
+		dealt := make([]string, capacity)
+		for i := range dealt {
+			dealt[i] = read(i).Members[i].Role
+		}
+		want := slices.Clone(roles)
+		slices.Sort(dealt)
+		slices.Sort(want)
+		if !slices.Equal(dealt, want) {
+			t.Fatalf("private seat roles %v, published roles %v", dealt, want)
+		}
+	}
+	checkRoles()
 	if mode == "identity5" {
 		for i, char := range roster {
 			command(i, game.Command{Kind: "choose", CharID: char})
@@ -207,6 +241,7 @@ func testRestartDuringMulligan(t *testing.T, mode string, capacity int) {
 	if err = s.Initialize(ctx); err != nil {
 		t.Fatal(err)
 	}
+	checkRoles()
 	restored, err := s.Room(ctx, code, users[actor].ID)
 	if err != nil {
 		t.Fatal(err)
