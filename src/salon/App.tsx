@@ -41,6 +41,7 @@ function usePrefersReduced() {
 type Screen = { name:'profile'; uid?:string } | {name:'friends'} | {name:'classicRoom';mode:RoomMode;code?:string} | { name: 'menu' } | { name: 'codex' } | { name: 'cards' } | { name: 'pick8'; seed:number } | { name: 'pick'; seed: number } | { name:'modePick';mode:'team4'|'landlord3';seed:number;practice:PracticeRole } | { name: 'game'; config: GameConfig; key: number;matchId?:string;state?:GameState };
 
 const newSeed = () => Math.floor(Math.random() * 1e6);
+const documentId = Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, '0')).join('');
 const practiceConfig = {...DEMO6_CONFIG, openingMulligan: true};
 
 /** 地址栏 ?mode=demo6 / ?mode=identity5&seed=… 可直接进入对局（截图与测试用） */
@@ -174,7 +175,7 @@ export default function App() {
       {screen.name === 'modePick' && <ModePickScreen key={`${screen.mode}-${screen.seed}`} mode={screen.mode} seed={screen.seed} practice={screen.practice} onBack={()=>{selectMode(screen.mode);toMenu();}} onStart={config=>{selectMode(screen.mode);setPractice(screen.practice);startMatch(config);}}/>}
       {screen.name === 'game' && (
         <Suspense fallback={<div className="screen-loading">牌桌布置中…</div>}>
-        <GameScreen key={screen.key} config={screen.config} initialState={screen.state} localSession={screen.matchId??('offline-'+screen.config.seed+'-'+screen.key)} reduced={reduced} setReducedPref={setReducedPref} onRestart={() => restart(screen.config)} onMenu={toMenu} />
+        <GameScreen key={screen.key} config={screen.config} initialState={screen.state} localSession={screen.matchId??('offline-'+documentId+'-'+screen.key)} reduced={reduced} setReducedPref={setReducedPref} onRestart={() => restart(screen.config)} onMenu={toMenu} />
         </Suspense>
       )}
     </div></GameDisplay>

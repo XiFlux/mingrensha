@@ -77,3 +77,7 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 ## 角色包与增量更新
 
 运行 `go test ./internal/characterpkg ./internal/localgame/current ./internal/store`（backend 目录）与 `npm run check:art-cache`。下载检查以实际角色重打一个补丁版本，模拟损坏、续传、旧页与热启动；数据库测试需要隔离的 PostgreSQL。用 `packctl init / validate / simulate / pack / migrate` 检查作者入口。
+
+正式目录的 256、257、500 和 501 人边界由 `backend/internal/game` 的 `TestPublishedSalonRosterCapacity` 覆盖。使用专用 PostgreSQL 运行 `TestSalonRoomRestartDuringMulligan` 可核对五个账号实际收到的身份和重启后的牌局。自定义配比写在玩法包的 `profiles.identity5.roles` 中。
+
+浏览器使用本次构建的 Wasm，将 `SALON_URL` 指向本地游戏。运行 `node scripts/salon/package-runtime-ui-check.mjs examples/firstguest-1.0.0.mrs-character.zip` 检查五人、八人身份配比和目录回滚；运行 `node scripts/salon/match-retention-ui-check.mjs` 检查关页后的存档回收、同种子双桌刷新和旧存档保留期。

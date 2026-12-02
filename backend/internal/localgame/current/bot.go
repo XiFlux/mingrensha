@@ -504,7 +504,12 @@ func rollIdentity(args ...V) V {
 	if missing(vmode) {
 		vmode = "identity5"
 	}
-	var vr V = shuffle(choose(binary("===", vmode, "identity8"), func() V { return vIDENTITY8_ROLES }, func() V { return vIDENTITY5_ROLES }), vseed)
+	roles := field(modeProfile(standardBase, vmode), "roles")
+	return shuffleIdentityRoles(roles, vseed)
+}
+
+func shuffleIdentityRoles(roles, seed V) V {
+	vr := shuffle(roles, seed)
 	return object(pair{"roles", field(vr, "out")}, pair{"rng", field(vr, "seed")})
 }
 

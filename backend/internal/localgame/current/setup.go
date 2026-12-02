@@ -1,5 +1,7 @@
 package current
 
+import "maps"
+
 var vHUMAN V
 var humanId V
 var vSTART_HAND V
@@ -406,7 +408,16 @@ func newGame(config V, privateCardIDs bool) V {
 			}))
 		}, func() V { return vHUMAN })
 	})
-	var vs V = object(pair{"baseMode", frozenMode(base, field(config, "mode"))}, pair{"packCatalogId", field(config, "packCatalogId")}, pair{"packRulesDigest", field(config, "packRulesDigest")}, pair{"online", !truth(!truth(field(config, "humanIds")))}, pair{"mode", field(config, "mode")}, pair{"turnSerial", float64(0)}, pair{"playPhaseSerial", float64(0)}, pair{"damageContext", nil}, pair{"armorFx", nil}, pair{"shuluReturn", nil}, pair{"players", players}, pair{"deck", deck}, pair{"discard", array()}, pair{"turn", vfirst}, pair{"firstTurn", vfirst}, pair{"roundQueue", choose(isTeamMode(field(config, "mode")), func() V {
+	baseMode := frozenMode(base, field(config, "mode"))
+	if field(profile, "family") == "identity" {
+		// Use the roles already dealt, including in a draft restored across an upgrade.
+		counts := identityCounts(field(config, "roles"))
+		standard := identityCounts(field(modeProfile(standardBase, field(config, "mode")), "roles"))
+		if !maps.Equal(counts, standard) {
+			setField(baseMode, "roleCounts", fromWire(counts))
+		}
+	}
+	var vs V = object(pair{"baseMode", baseMode}, pair{"packCatalogId", field(config, "packCatalogId")}, pair{"packRulesDigest", field(config, "packRulesDigest")}, pair{"online", !truth(!truth(field(config, "humanIds")))}, pair{"mode", field(config, "mode")}, pair{"turnSerial", float64(0)}, pair{"playPhaseSerial", float64(0)}, pair{"damageContext", nil}, pair{"armorFx", nil}, pair{"shuluReturn", nil}, pair{"players", players}, pair{"deck", deck}, pair{"discard", array()}, pair{"turn", vfirst}, pair{"firstTurn", vfirst}, pair{"roundQueue", choose(isTeamMode(field(config, "mode")), func() V {
 		return method(method(array(spread{players}), "sort", fn(func(args ...V) V {
 			var va V = argument(args, 0)
 			var vb V = argument(args, 1)

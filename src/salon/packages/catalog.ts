@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { forgetLease, metaKey, readMeta, releaseMatch, resumesHere, retainMatch, startMatchCleanup, whenUnclaimed } from './matchRetention';
 import { callLocalEngine } from '../../local-engine/client';
 import type { CharacterDef } from '../game/characters.contract';
 import type { CardDef, DeckKind } from '../game/cards.contract';
@@ -229,6 +230,10 @@ export function preparePackageCatalog(){
     local=compose(installed.values());
     activate(local);
     await restoreSavedMatch();
+    startMatchCleanup(
+      () => withStore('matches', 'readonly', store => store.getAllKeys()),
+      deleteSnapshot,
+    );
   })().catch(e=>{prepared=undefined;throw e;});
 }
 let mutation=Promise.resolve();
@@ -292,17 +297,13 @@ export function restoreLocalCatalog() {
   roomKey='';roomSkins.clear();activate(local);
 }
 
-const metaKey='mrs.local.match.v2', stateKey=metaKey+'.state', draftPrefix='mrs.package.draft.';
-interface ResumeMeta {id:string;config:GameConfig;url:string;catalog:string}
+const stateKey=metaKey+'.state', draftPrefix='mrs.package.draft.';
 interface FrozenMatch {id:string;catalog:Catalog;media:[string,Blob][];skins:Record<string,string>}
 let recovered: {id:string;config:GameConfig;state:GameState}|undefined;
 let liveMatch='';
 let pinnedSkins:Record<string,string>|undefined;
 let recoveredURLs:string[]=[];
 const originalURL=new Map<string,string>();
-function readMeta():ResumeMeta|undefined {
-  try{return JSON.parse(sessionStorage.getItem(metaKey)??'null')??undefined;}catch{return;}
-}
 const pageURL=()=>location.pathname+location.search;
 function withStore<T>(name:string,mode:IDBTransactionMode,action:(store:IDBObjectStore)=>IDBRequest<T>){
   return openDatabase().then(db=>new Promise<T>((resolve,reject)=>{
@@ -311,13 +312,22 @@ function withStore<T>(name:string,mode:IDBTransactionMode,action:(store:IDBObjec
     tx.onerror=tx.onabort=()=>reject(tx.error);
   }));
 }
+async function deleteSnapshot(id: string) {
+  await withStore('matches', 'readwrite', store => store.delete(id));
+  forgetLease(id);
+}
+async function retireSnapshot(id: string) {
+  // A restored copy can share this catalogue. Without cross-tab locks, wait for lease expiry.
+  if (navigator.locks) await whenUnclaimed(id, () => deleteSnapshot(id));
+}
 async function restoreSavedMatch(){
   const meta=readMeta();
-  if(!meta || meta.url!==pageURL())return;
-  const visit=performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined;
-  if(visit && visit.type==='navigate'){await discardLocalMatch();return;}
+  if(!meta)return;
+  // Opening a new tab can clone the opener's sessionStorage. Only drop this tab's references.
+  if(!resumesHere(meta)){await discardLocalMatch();return;}
+  retainMatch(meta.id);
   try{
-    const raw=sessionStorage.getItem(stateKey);if(!raw)return;
+    const raw=sessionStorage.getItem(stateKey);if(!raw){await discardLocalMatch();return;}
     const record=await withStore<FrozenMatch|undefined>('matches','readonly',s=>s.get(meta.id));
     const replacements=new Map<string,string>();
     if(record){
@@ -325,7 +335,7 @@ async function restoreSavedMatch(){
       const fix=(_k:string,v:unknown)=>typeof v==='string'?(replacements.get(v)??v):v;
       const catalog=JSON.parse(JSON.stringify(record.catalog),fix) as Catalog;
       pinnedSkins=record.skins;activate(catalog);
-    }else if(meta.catalog!==local.id)return;
+    }else if(meta.catalog!==local.id){await discardLocalMatch();return;}
     const saved=JSON.parse(raw,(_k,v)=>typeof v==='string'?(replacements.get(v)??v):v) as {id:string;state:GameState};
     if(saved.id!==meta.id||!saved.state?.players?.length){await discardLocalMatch();return;}
     recovered={id:meta.id,config:meta.config,state:saved.state};liveMatch=meta.id;
@@ -334,13 +344,14 @@ async function restoreSavedMatch(){
 export const recoveredMatch=()=>recovered;
 export function rememberMatch(id:string,config:GameConfig) {
   if(liveMatch===id)return;
+  const previous=liveMatch;
   liveMatch=id;
-  const previous=readMeta();
+  retainMatch(id);
   const catalog=currentCatalog();
   const skins=Object.fromEntries(catalog.characters.map(c=>[c.id,preferredSkin(c)]));
   pinnedSkins=skins;
-  try{sessionStorage.setItem(metaKey,JSON.stringify({id,config,url:pageURL(),catalog:catalog.id}));}catch{return;}
-  if(previous&&previous.id!==id)void withStore('matches','readwrite',s=>s.delete(previous.id)).catch(()=>{});
+  try{sessionStorage.setItem(metaKey,JSON.stringify({id,config,url:pageURL(),catalog:catalog.id}));}catch{releaseMatch();forgetLease(id);liveMatch='';return;}
+  if(previous)void retireSnapshot(previous).catch(()=>{});
   const record={id,catalog,media:[...blobs.entries()],skins};
   void withStore('matches','readwrite',s=>s.put(record)).catch(()=>{});
 }
@@ -350,11 +361,13 @@ export function saveMatch(id:string,state:GameState){
 }
 export async function discardLocalMatch() {
   const old=readMeta();
+  const owned=liveMatch;
+  releaseMatch();
   liveMatch='';recovered=undefined;originalURL.clear();pinnedSkins=undefined;
   try{sessionStorage.removeItem(stateKey);sessionStorage.removeItem(metaKey);if(old)sessionStorage.removeItem(draftPrefix+old.id);}catch{/* session only */}
   if(recoveredURLs.length){recoveredURLs.forEach(releaseBlob);recoveredURLs=[];}
   if(!roomKey&&active!==local)activate(local);
-  if(old)await withStore('matches','readwrite',s=>s.delete(old.id)).catch(()=>{});
+  if(owned)await retireSnapshot(owned).catch(()=>{});
 }
 export function decisionDraft(scope:string,prompt:string,options:string[]) {
   try{

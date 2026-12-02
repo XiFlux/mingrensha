@@ -2,6 +2,7 @@ package game
 
 import (
 	"encoding/json"
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/localgame/current"
 	"slices"
@@ -59,6 +60,11 @@ func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time, 
 	r.SalonBaseRules = current.FreezeBaseRules(doc.BaseRules)
 	if e = current.ValidateBaseRules(r.SalonBaseRules); e != nil {
 		return nil, e
+	}
+	if mode == "identity5" {
+		if _, err := basepack.IdentityRoles(r.SalonBaseRules, mode); err != nil {
+			return nil, err
+		}
 	}
 	r.SalonRulesDigest = current.SalonRulesDigest(r.SalonCharacters, r.SalonBaseRules)
 	r.Engine = SalonEngine

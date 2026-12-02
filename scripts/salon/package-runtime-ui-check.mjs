@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { checkSkinRollback } from './package-skin-rollback-check.mjs';
+import { checkPinnedIdentityRoles } from './package-identity-check.mjs';
 
 const url=process.env.SALON_URL??'http://127.0.0.1:5180/';
 const archive=process.argv[2];
@@ -92,6 +93,7 @@ try {
   };
   const [roleFile, skinFile] = await Promise.all([download(role), download(skin)]);
   await checkSkinRollback(browser, url, manifest, skinFile);
+  await checkPinnedIdentityRoles(browser, url, manifest);
   for(const [file,label] of [[roleFile,'蓝萍'],[skinFile,'舞台旧影']]){
     await bare.getByLabel('角色或外观 ZIP').setInputFiles(file);
     await bare.getByText('已安装'+label).waitFor();

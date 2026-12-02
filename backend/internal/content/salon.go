@@ -114,9 +114,69 @@ func satisfies(v, spec string) bool {
 	}
 	return true
 }
+
+const MaxSalonCharacters = 500
+const maxSalonRosterBytes = 16 << 20
+
+func ValidateSalonCharacterCount(count int) error {
+	if count > MaxSalonCharacters {
+		return fmt.Errorf("正式角色目录最多支持 %d 人，当前有 %d 人", MaxSalonCharacters, count)
+	}
+	return nil
+}
+
+func ValidateSalonRosterBytes(size int) error {
+	if size > maxSalonRosterBytes {
+		return fmt.Errorf("正式角色目录的角色数据不能超过 16 MiB")
+	}
+	return nil
+}
+
+// Rooms freeze the mode-specific skills and HP into each character before
+// starting a match. Check the size of that roster as well as the release.
+func validateSalonRosterSizes(chars []Character) error {
+	raw, err := json.Marshal(chars)
+	if err != nil {
+		return err
+	}
+	if err := ValidateSalonRosterBytes(len(raw)); err != nil {
+		return err
+	}
+	// All fields copied by a mode override already occur inside the same JSON.
+	if len(raw) <= maxSalonRosterBytes/2 {
+		return nil
+	}
+	modes := map[string]bool{}
+	for _, c := range chars {
+		for mode, profile := range c.ModeProfiles {
+			if profile.Enabled && (profile.Skills != nil || profile.InitialHP != nil || profile.MaxHP != nil) {
+				modes[mode] = true
+			}
+		}
+	}
+	for mode := range modes {
+		resolved := make([]Character, 0, len(chars))
+		for _, c := range chars {
+			p, ok := c.ModeProfiles[mode]
+			if c.Enabled != nil && !*c.Enabled || ok && !p.Enabled {
+				continue
+			}
+			resolved = append(resolved, p.applyOverrides(c))
+		}
+		raw, err := json.Marshal(resolved)
+		if err != nil {
+			return err
+		}
+		if err := ValidateSalonRosterBytes(len(raw)); err != nil {
+			return fmt.Errorf("%s：%w", mode, err)
+		}
+	}
+	return nil
+}
+
 func ValidateSalonPackages(chars []Character, base ...json.RawMessage) error {
-	if len(chars) > 500 {
-		return fmt.Errorf("正式角色不能超过500人")
+	if err := ValidateSalonCharacterCount(len(chars)); err != nil {
+		return err
 	}
 	type node struct {
 		version string
@@ -199,7 +259,7 @@ func ValidateSalonPackages(chars []Character, base ...json.RawMessage) error {
 			return err
 		}
 	}
-	return nil
+	return validateSalonRosterSizes(chars)
 }
 
 func ValidateSalonCharacter(c Character) error {

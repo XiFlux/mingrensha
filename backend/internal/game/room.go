@@ -10,6 +10,7 @@ import (
 	"mingrensha/backend/internal/localgame/current"
 	"time"
 
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/content"
 )
 
@@ -678,7 +679,10 @@ func (r *Room) Prepare() bool {
 			r.beginDraft(time.Now())
 			return true
 		}
-		roles := []string{"commander", "staff", "agent", "rebel", "rebel"}
+		roles, err := basepack.IdentityRoles(r.SalonBaseRules, r.mode())
+		if err != nil || len(roles) != len(r.Members) {
+			return changed
+		}
 		shuffle(roles)
 		for i, p := range r.Members {
 			p.Role = roles[i]
