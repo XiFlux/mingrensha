@@ -75,7 +75,8 @@ func resolve(args ...V) V {
 		{
 			var target V = coalesce(field(pd, "target"), func() V { return field(pd, "source") })
 			vnext = draw(vnext, target, field(pendingEffect(vnext, pd), "amount"))
-			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【无中生有】摸", field(pendingEffect(vnext, pd), "amount"), "张牌。"))
+			cardName := field(field(cardDefinitions(vnext), trickOf(pd)), "name")
+			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【", cardName, "】摸", field(pendingEffect(vnext, pd), "amount"), "张牌。"))
 		}
 	case "ansha":
 		{

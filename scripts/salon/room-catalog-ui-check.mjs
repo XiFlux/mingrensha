@@ -28,7 +28,7 @@ try{
         const {pathname}=new URL(typeof input==='string'?input:input.url,location.href);
         if(!pathname.startsWith('/api/'))return orig(input,opts);
         switch(pathname.slice('/api/v1'.length)){
-          case '/catalog/current':return new Response('',{status:404});
+          case '/catalog/releases/current/manifest':return new Response('',{status:404});
           case '/catalog/releases/'+locked.id+'/manifest':count++;await new Promise(r=>setTimeout(r,70));return json(locked);
           case '/setup':return json({required:false});
           case '/me':return json({user:{id:'1',uid:'1',role:'player',nickname:'测席'},csrfToken:'fixture'});

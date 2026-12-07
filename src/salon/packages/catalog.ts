@@ -1,3 +1,4 @@
+import { downloadPublished, restoreSnapshotMedia } from './releaseCache';
 import { useSyncExternalStore } from 'react';
 import { forgetLease, metaKey, readMeta, releaseMatch, resumesHere, retainMatch, startMatchCleanup, whenUnclaimed } from './matchRetention';
 import { callLocalEngine } from '../../local-engine/client';
@@ -36,6 +37,7 @@ export interface BaseRules {
 let baseRules:BaseRules|undefined;
 export const installedBaseRules=()=>active.baseRules??baseRules;
 let official = emptyCatalog;
+let bundledCatalog = emptyCatalog;
 let local = emptyCatalog;
 let active = emptyCatalog;
 let roomKey = '';
@@ -216,14 +218,7 @@ export function exactPublishedCatalog(id:string){
 }
 async function publishedCatalog(bundled:Catalog):Promise<Catalog> {
   if(import.meta.env.MODE==='portable' || location.hostname==='salon.localhost' || location.protocol==='file:')return bundled;
-  // Static previews and disconnected portable mirrors use the downloaded release.
-  let current:Response;
-  try{current=await fetch('/api/v1/catalog/current',{signal:AbortSignal.timeout(2500)});}catch{return bundled;}
-  if(!current.ok||!current.headers.get('Content-Type')?.includes('json'))return bundled;
-  const body=await current.json();
-  const id=current.headers.get('ETag')?.replace(/^W\//,'').replace(/"/g,'')??body.releaseId??body.id;
-  if(!id)return bundled;
-  try{return await exactPublishedCatalog(id);}catch(error){if((error as {status?:number}).status===404)return bundled;throw error;}
+  return downloadPublished(bundled,validate);
 }
 export const catalogInstalled=()=>revision>0;
 let prepared:Promise<void>|undefined;
@@ -235,6 +230,7 @@ export function preparePackageCatalog(){
     // A standalone core can be distributed without any installed package.
     if(fetched.status===404)official=emptyCatalog;
     else { if(!fetched.ok)throw Error('角色目录下载失败。');official=validate(await fetched.json()); }
+    bundledCatalog=official;
     official=await publishedCatalog(official);
     if(official.baseRules)baseRules=official.baseRules;
     const records=typeof indexedDB==='undefined'?[]:await storedPackages().catch(()=>[]);
@@ -346,6 +342,10 @@ async function restoreSavedMatch(){
     const record=await withStore<FrozenMatch|undefined>('matches','readonly',s=>s.get(meta.id));
     const replacements=new Map<string,string>();
     if(record){
+      if(import.meta.env.MODE!=='portable' && location.hostname!=='salon.localhost' && location.protocol!=='file:') {
+        const repaired=await restoreSnapshotMedia(record.catalog,bundledCatalog).catch(()=>new Map<string,string>());
+        for(const [path,source] of repaired)replacements.set(path,source);
+      }
       for(const [old,blob] of record.media){const fresh=keepBlob(blob);replacements.set(old,fresh);originalURL.set(fresh,old);recoveredURLs.push(fresh);}
       const fix=(_k:string,v:unknown)=>typeof v==='string'?(replacements.get(v)??v):v;
       const catalog=JSON.parse(JSON.stringify(record.catalog),fix) as Catalog;

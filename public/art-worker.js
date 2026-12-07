@@ -366,12 +366,41 @@ async function serve(request, clientId, path) {
   return new Response(request.method === 'HEAD' ? null : await localBytes(index, entry), {headers});
 }
 
+// Server releases stage verified public media by content hash before switching the local manifest.
+async function serveReleaseResource(request, digest, fallback = () => fetch(request)) {
+  const stored = await caches.match('/_mrs-releases/objects/' + digest, {cacheName: 'mrs-published-releases-v1'});
+  if (!stored) return fallback();
+  const headers = new Headers(stored.headers);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  headers.set('ETag', '"' + digest + '"');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  if (request.headers.get('If-None-Match') === headers.get('ETag')) return new Response(null, {status: 304, headers});
+  const range = request.headers.get('Range');
+  if (!range) return new Response(request.method === 'HEAD' ? null : stored.body, {headers});
+  const size = Number(headers.get('Content-Length'));
+  const part = byteRange(range, size);
+  if (!part) return new Response(null, {status: 416, headers: {'Content-Range': 'bytes */' + size}});
+  headers.set('Content-Range', 'bytes ' + part.start + '-' + part.end + '/' + size);
+  headers.set('Content-Length', String(part.end - part.start + 1));
+  const body = request.method === 'HEAD' ? null : (await stored.blob()).slice(part.start, part.end + 1);
+  return new Response(body, {status: 206, headers});
+}
+
 self.addEventListener('fetch', event => {
   const {request, clientId} = event;
   if (!clientId || (request.method !== 'GET' && request.method !== 'HEAD')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  const released = /^\/api\/v1\/(?:package-assets\/[a-f0-9]{64}\/|assets\/|catalog\/releases\/[^/]+\/packages\/)([a-f0-9]{64})$/.exec(url.pathname);
+  if (released) {
+    event.respondWith(serveReleaseResource(request, released[1]));
+    return;
+  }
   const path = url.pathname.replace(/^\/admin\/media\//, '/assets/');
   if (!path.startsWith('/assets/')) return;
-  event.respondWith(serve(request, clientId, path).catch(error => new Response(error.message, {status: 503})));
+  const historical = /^\/assets\/packages\/media\/([a-f0-9]{64})\.[a-z0-9]+$/.exec(path);
+  const fromBundle = () => serve(request, clientId, path);
+  const result = historical ? serveReleaseResource(request, historical[1], fromBundle) : fromBundle();
+  event.respondWith(result.catch(error => new Response(error.message, {status: 503})));
 });

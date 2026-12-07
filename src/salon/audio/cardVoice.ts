@@ -44,7 +44,8 @@ function loadSample(url: string, context: AudioContext) {
 async function sample(key:VoiceKey,context:AudioContext){
   const [actor,kind]=key.split('/');
   const path=isCard(key)?installedBaseRules()?.cards[kind as CardKind]?.voices?.[actor as 'male'|'female']:undefined;
-  const urls=isCard(key)?(path?[import.meta.env.BASE_URL+path.replace(/^\//,'')]:[]):voiceAssets(key);
+  const url = path?.startsWith('/api/') ? path : path && import.meta.env.BASE_URL+path.replace(/^\//,'');
+  const urls=isCard(key)?(url?[url]:[]):voiceAssets(key);
   for(const url of urls){
     const buffer=await loadSample(url,context);
     if(buffer)return buffer;

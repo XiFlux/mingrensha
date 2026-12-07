@@ -14,7 +14,7 @@ try {
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await page.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await page.goto(new URL('?mode=codex',url).href);
   await page.getByRole('heading',{name:'名人图鉴'}).waitFor();
   const officialCount=21;
@@ -94,7 +94,7 @@ try {
   await card.locator('[data-character="firstguest"] img').waitFor();
   assert.match(await card.locator('.armor-points').innerText(),/1/u);
   const bare=await browser.newPage();
-  await bare.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await bare.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await bare.route('**/assets/packages/index.json',route=>route.fulfill({json:empty}));
   await bare.goto(new URL('?mode=codex',url).href);
   await bare.getByRole('button',{name:'角色包',exact:true}).click();
@@ -158,7 +158,7 @@ try {
   definition.effects.letter={use:'draw',amount:1};
   definition.decks.junzheng.push({id:'ui-letter',suit:'heart',rank:3,kind:'letter'});
   await cardGallery.route('**/assets/rules/standard.json',route=>route.fulfill({json:definition}));
-  await cardGallery.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await cardGallery.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await cardGallery.goto(new URL('?mode=cards',url).href);
   await cardGallery.getByRole('button',{name:'查看回信'}).click();
   const dossier=cardGallery.getByRole('article',{name:'回信说明'});
@@ -170,7 +170,7 @@ try {
   const marked=structuredClone(manifest),hero=marked.characters.find(c=>c.id==='lanping');
   hero.skills.push({id:'honor',name:'嘉勉',tag:'锁定技',text:'开局获得三枚嘉勉勋章。',program:{triggers:[{event:'game.start',effects:[{op:'mark',key:'medal',amount:3}]}]}});
   await markPage.route('**/assets/packages/index.json',route=>route.fulfill({json:marked}));
-  await markPage.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await markPage.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await markPage.goto(new URL('?mode=lanping',url).href);
   const medal=markPage.getByRole('button',{name:'嘉勉 3'});
   await medal.waitFor();
@@ -186,7 +186,7 @@ try {
   stage.voices={'xigu-1':unavailable+'.ogg'};
   let failedArt=0,failedSound=0;
   await fallback.route('**/assets/packages/index.json',route=>route.fulfill({json:incomplete}));
-  await fallback.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await fallback.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await fallback.route('**/'+unavailable+'.webp',route=>{failedArt++;return route.fulfill({status:404});});
   await fallback.route('**/'+unavailable+'.ogg',route=>{failedSound++;return route.fulfill({status:404});});
   await fallback.goto(new URL('?mode=codex',url).href);
