@@ -18,7 +18,7 @@ function skillName(id: string, actor?: Player) {
   return names.get(id);
 }
 
-interface Flash { name: string; key: number }
+interface Flash { name: string; key: number; skill: string; guardBroken?: boolean }
 interface TimedFlash extends Flash { pid: number; until: number }
 const displayMs = 1200;
 
@@ -43,11 +43,13 @@ export function useSkillActivations(history: BoardCue[] | undefined, players: Pl
     const lastSkill = new Map<number, string>();
     for (const cue of history ?? []) {
       if (cue.id <= previous || cue.kind !== 'skill-activation') continue;
+      const actor = players[cue.pid];
+      if (actor && packageCharacter(actor.charId)?.presentation?.effects?.['banner.' + cue.skill]?.preset === 'none') continue;
       // A single area attack can apply the same passive to several targets.
       if (lastSkill.get(cue.pid) === cue.skill) continue;
       lastSkill.set(cue.pid, cue.skill);
       const name = skillName(cue.skill, players[cue.pid]);
-      if (name) added.push({pid: cue.pid, key: cue.id, name});
+      if (name) added.push({pid: cue.pid, key: cue.id, name, skill: cue.skill, guardBroken: cue.guardBroken});
     }
     if (!added.length) return;
     const now = performance.now();

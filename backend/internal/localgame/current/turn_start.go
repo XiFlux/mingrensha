@@ -60,6 +60,13 @@ func roundSkills(args ...V) V {
 func beginTurn(args ...V) V {
 	var vs V = argument(args, 0)
 	vs = object(spread{vs}, pair{"turnSerial", binary("+", coalesce(field(vs, "turnSerial"), func() V { return float64(0) }), float64(1))})
+	if !missing(field(vs, "punishmentUseBonus")) {
+		vs = object(spread{vs}, pair{"punishmentUseBonus", undef})
+	}
+	vs = beginPunishmentTurn(vs)
+	if !missing(field(vs, "reclaimLosses")) || !missing(field(vs, "familiarPlayOwner")) {
+		vs = object(spread{vs}, pair{"reclaimLosses", undef}, pair{"familiarPlayOwner", undef}, pair{"familiarPlayUses", undef})
+	}
 	vs = expirePackageMarks(vs)
 	vs = queuePackage(vs, "turn.start", field(vs, "turn"))
 	var vnext V = pushLog(vs, concat("第 ", field(vs, "round"), " 轮 · ", nameOf(vs, field(vs, "turn")), " 的回合开始。"), "system")
@@ -239,6 +246,9 @@ func floodDiscard(args ...V) V {
 }
 func beginDraw(args ...V) V {
 	var vs V = argument(args, 0)
+	if hasPunishmentRecorder(vs) {
+		vs = object(spread{vs}, pair{"drawPhaseOwner", field(vs, "turn")})
+	}
 	vs = queuePackage(vs, "phase.draw", field(vs, "turn"))
 	var vp V = field(field(vs, "players"), field(vs, "turn"))
 	if truth(!ownsMechanic(vp, "alliance-mark")) {
@@ -285,6 +295,8 @@ func finishDraw(args ...V) V {
 }
 func beginPlay(args ...V) V {
 	var vs V = argument(args, 0)
+	vs = object(spread{vs}, pair{"drawPhaseOwner", undef})
+	vs = beginFamiliarPlay(vs)
 	var vnext V = updatePlayer(object(spread{vs}, pair{"playPhaseSerial", binary("+", coalesce(field(vs, "playPhaseSerial"), func() V { return float64(0) }), float64(1))}), field(vs, "turn"), fn(func(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"bingjianBan", choose(binary("===", field(vp, "bingjianBan"), "next"), func() V { return "active" }, func() V { return field(vp, "bingjianBan") })}, pair{"juntongUsed", false}, pair{"bangzhuUsed", false}, pair{"huangBangzhuUsed", false}, pair{"shuluUsed", false}, pair{"jinfuUsed", false})

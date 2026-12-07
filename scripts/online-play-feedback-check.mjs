@@ -6,6 +6,7 @@ import { createDecipheriv } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { checkDecisionPrediction } from './online-prediction-scenarios.mjs';
+import { checkPortraitEffects } from './salon/portrait-effects-check.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.join(project,'dist');
@@ -44,7 +45,7 @@ function installRoom(mode) {
     if (room) return room;
     const rangeTest=mode==='range-targets';
     const gameMode=rangeTest?'identity5':'landlord3';
-    const chars=rangeTest?['daili','huang','du','zhang','caiyp']:['du','huang','daili'];
+    const chars=mode==='portrait-effects'?['yuge','gaoyu_haosi','lanping']:rangeTest?['daili','huang','du','zhang','caiyp']:['du','huang','daili'];
     full = native('createGame', {mode:gameMode,seed:55,chars,humanSeat:1});
     Object.assign(full, {phase:'play',turn:0,ask:null,skillPrompt:null,mulligan:null});
     const hand = full.players[0].hand;
@@ -76,6 +77,7 @@ function installRoom(mode) {
       hand.push(armor);
       test.armor=armor.id;
     }
+    if (mode==='portrait-effects') full.players[2].packMarks={'yuge/0/chengjie/penalty1':1};
     const salon = native('playerView',full,0);
     test.card = salon.players[0].hand.find(c => c.kind==='sha' &&
       native('cardUsability',salon,0,c).ok && native('legalTargets',salon,0,c).length)?.id;
@@ -99,7 +101,7 @@ function installRoom(mode) {
     if(mode==='equipment-calibration'||rangeTest){
       room.catalogId='prediction-fixture';
       room.salonRulesDigest=room.salon?.packRulesDigest;
-      room.prediction={schema:1,revision:'salon-prediction-2',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true};
+      room.prediction={schema:1,revision:'salon-prediction-3',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true};
       room.salonClock={id:room.deadline,actor:0,kind:'play',shared:false,startedAt:room.serverTime,durationMs:3600000};
       room.predictionFacts={attackRange:native('attackRange',full,0)};
     }
@@ -176,6 +178,19 @@ function installRoom(mode) {
     test.push();
   };
   test.push = () => stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));
+  if (mode==='portrait-effects') test.portraitState = ({guard, levels, extra, cast, guardBroken=false, alive=true}) => {
+    const keys = ['penalty1','penalty2','penalty3'];
+    const records = (source, values) => Object.fromEntries(keys.flatMap((key, i) =>
+      values?.[i] ? [['yuge/'+source+'/chengjie/'+key,values[i]]] : []));
+    full.players[1].packMarks = {...(guard ? {'gaoyu_haosi/ruojing/guard':1} : {}), ...records(0,extra?.[0]), ...records(2,extra?.[1])};
+    full.players[2].packMarks = records(0,levels);
+    full.players[2].alive = alive;
+    const salon = native('playerView',full,0);
+    const id = (room.salon.skillCues?.at(-1)?.id ?? 500) + 1;
+    salon.skillCues = cast ? [{id,kind:'skill-activation',pid:cast[0],skill:cast[1],guardBroken}] : room.salon.skillCues;
+    room = {...room,version:room.version+1,salon};
+    test.push();
+  };
   if (mode.startsWith('prediction-') || mode==='unknown-revision' || mode==='mismatched-digest') {
     const draft=mode.startsWith('prediction-')?mode.slice('prediction-'.length):'discard';
     const windowId=4816, catalogId='prediction-fixture';
@@ -184,7 +199,7 @@ function installRoom(mode) {
       const startedAt=Date.now()-1000, durationMs=90000;
       const digest=mode==='mismatched-digest'?'different-release':salon.packRulesDigest;
       room={...room,version:room.version+1,phase:salon.phase,salon,salonActor:0,catalogId,localSelection:false,salonRulesDigest:digest,
-        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-2',schema:1,catalogId,rulesDigest:digest,equipment:true,draft,windowId},
+        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-3',schema:1,catalogId,rulesDigest:digest,equipment:true,draft,windowId},
         salonClock:{id:windowId,actor:0,kind:draft,shared:false,startedAt,durationMs},
         serverTime:Date.now(),deadline:startedAt+durationMs};
       test.push();
@@ -301,7 +316,7 @@ function installRoom(mode) {
       if(mode==='clock-prediction'){
         room.catalogId='prediction-fixture';
         room.salonRulesDigest=room.salon?.packRulesDigest;
-      room.prediction={schema:1,revision:'salon-prediction-2',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true,
+      room.prediction={schema:1,revision:'salon-prediction-3',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true,
           ...(decision.actor===0&&salon.skillPrompt?.type==='wuxie'?{draft:'wuxie',windowId:deadline}:{})};
         room.receipt=step==='push-command'?{matchId:room.matchId,commandId:held.at(-1).cmd.commandId,appliedVersion:room.version}:undefined;
       }
@@ -349,6 +364,12 @@ async function check(mode) {
     await page.goto(origin+'/?view=online&table=landlord3&room=123456',{waitUntil:'domcontentloaded'});
     try { await page.locator('.hand-card').first().waitFor({timeout:45000}); }
     catch (cause) { throw new Error(mode+' failed to enter the table: '+(await page.locator('body').innerText()).slice(0,500)+' '+errors.join(', '),{cause}); }
+    if(mode==='portrait-effects'){
+      await checkPortraitEffects(page);
+      assert.deepEqual(errors,[]);
+      console.log('PASS portrait-effects (projected marks, intensity, multiple recorders, target selection, release and reduced motion)');
+      return;
+    }
     if(mode==='skill-cues'){
       await page.evaluate(()=>roomTest.activate());
       await page.locator('[data-pid="1"] .skill-flash strong').filter({hasText:'毁堤'}).waitFor();
@@ -712,7 +733,7 @@ async function check(mode) {
 }
 const modes=process.argv.slice(2);
 try {
-  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','mismatched-digest','skill-cues'];
+  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','mismatched-digest','skill-cues','portrait-effects'];
   for (const mode of modes.length ? modes : scenarios) {
     assert.ok(scenarios.includes(mode),'Unknown scenario '+mode);
     await check(mode);

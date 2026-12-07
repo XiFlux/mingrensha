@@ -15,6 +15,37 @@
 .pkg-decision-options button[aria-pressed=true]{outline:2px solid #95622a;background:#dbc391}.pkg-decision-options button:disabled{opacity:.5}
 .pkg-decision footer{justify-content:flex-end}.pkg-decision .pkg-count{font:500 .8rem/1.5 var(--sans,sans-serif);color:#695b42}
 
+.pkg-decision.pkg-decision-cards.card-choice-panel{
+  --choice-card-width:clamp(68px,12vw,102px);
+  position:fixed;display:flex;flex-direction:column;overflow:hidden;
+}
+.pkg-decision-cards.card-choice-panel::before{opacity:1}
+.pkg-decision-cards header,.pkg-decision-cards footer{flex:none}
+.pkg-decision h3:focus{outline:none}
+.pkg-decision.pkg-decision-cards.card-choice-panel h3{margin:0;font-size:clamp(1.05rem,2vw,1.25rem);color:#483318}
+.pkg-choice-hint{margin:.3rem 0 0;font:500 .8rem/1.5 var(--sans,sans-serif)}
+.pkg-decision-card-options{
+  display:flex;flex-wrap:wrap;gap:14px 12px;min-height:0;margin-top:10px;padding:8px 6px;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#95743e #dfc68d;
+}
+.pkg-choice-card{
+  display:flex;flex:0 0 var(--choice-card-width);flex-direction:column;align-items:stretch;gap:6px;
+  width:var(--choice-card-width);padding:0;border:0;background:none;color:#564124;font:500 .75rem/1.35 var(--sans,sans-serif);cursor:pointer;
+}
+.pkg-choice-face{position:relative;display:block;width:100%;aspect-ratio:5/7;border-radius:6px}
+.pkg-choice-card:enabled:hover .pkg-choice-face,.pkg-choice-card[aria-pressed=true] .pkg-choice-face{outline:2px solid #225440;outline-offset:2px}
+.pkg-choice-card:disabled{cursor:default}
+.pkg-choice-card:disabled:not([aria-pressed=true]) .pkg-choice-face{opacity:.45;filter:grayscale(.82)}
+.pkg-choice-caption{text-align:center}
+.pkg-choice-order{
+  position:absolute;right:-4px;top:-4px;z-index:4;display:grid;place-items:center;width:23px;height:23px;
+  border:1px solid #d8b979;border-radius:50%;background:#234f3e;color:#fff3d6;font:700 .84rem var(--sans,sans-serif);box-shadow:0 2px 5px #271b1499;
+}
+.pkg-decision-cards.card-choice-panel footer{align-items:center;border-top:1px solid #85632955;margin-top:12px;padding-top:12px}
+.pkg-decision-cards .pkg-count{margin-inline-end:auto}
+.pkg-decision-cards .btn{min-width:5rem}
+.reduced .pkg-choice-face .card-face{transition:none}
+@media(prefers-reduced-motion:reduce){.pkg-choice-face .card-face{transition:none}}
 
 .pkg-effect{pointer-events:none;position:fixed;z-index:60;transform:translate(-50%,-50%);text-align:center;color:#fce9af;text-shadow:0 2px 3px #210d00}
 .pkg-effect b{display:block;min-width:1.7em;padding:.2em .5em;background:#36281a;border:1px solid #c5a365;font-family:var(--serif,serif)}

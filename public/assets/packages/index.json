@@ -1,7 +1,7 @@
 {
   "formatVersion": 2,
-  "id": "official-8cd3dac3a6a41dfd",
-  "rulesDigest": "f83bdf472bc15f159589597605af3ca03884345941eb7e513ded23e7402cea78",
+  "id": "official-0bac78eceae47a09",
+  "rulesDigest": "7c9e8f67e101f29974700c4a5b8e766a336f6baa508fa5bebb9b6f4c4add106b",
   "packages": [
     {
       "kind": "character",
@@ -142,10 +142,34 @@
     {
       "kind": "character",
       "id": "org.neutrdice.character.gaoyu_haosi",
-      "version": "1.0.2",
+      "version": "1.0.5",
       "characterId": "gaoyu_haosi",
-      "filename": "org.neutrdice.character.gaoyu_haosi-1.0.2.mrs-character.zip",
-      "sha256": "c850590dd6b9e6e0171c2bbdaa44486acc1d47d4b4771a58674ddcdeaf1fa05a"
+      "filename": "org.neutrdice.character.gaoyu_haosi-1.0.5.mrs-character.zip",
+      "sha256": "ad95624b0843de07a606c2899e9bdf5b41304a581336569c6d32f19332a7ed99"
+    },
+    {
+      "kind": "character",
+      "id": "org.neutrdice.character.yuge",
+      "version": "1.0.3",
+      "characterId": "yuge",
+      "filename": "org.neutrdice.character.yuge-1.0.3.mrs-character.zip",
+      "sha256": "f671a80702caf91b09a366dfbf3320950ca92205de2c0f5c573a8c1959c5616f"
+    },
+    {
+      "kind": "character",
+      "id": "org.neutrdice.character.xixi",
+      "version": "1.0.2",
+      "characterId": "xixi",
+      "filename": "org.neutrdice.character.xixi-1.0.2.mrs-character.zip",
+      "sha256": "71088cee23c4735e1c23630af572edf2b7ea8cf14ad500776366a4ff4199b59e"
+    },
+    {
+      "kind": "character",
+      "id": "org.neutrdice.character.majin",
+      "version": "1.0.0",
+      "characterId": "majin",
+      "filename": "org.neutrdice.character.majin-1.0.0.mrs-character.zip",
+      "sha256": "39c24fde98577299431cfdceb92b7a6ceeace44019e0d1511abc6454e37c0dec"
     },
     {
       "kind": "skin",
@@ -2345,17 +2369,281 @@
             "preset": "image",
             "asset": "assets/packages/media/b6cc64097e2a5996959a04ad309ac20e2f2e2e07a50c82a320c1e7d80ee8a07e.webp"
           },
-          "mark.guard": {
-            "preset": "icon",
-            "fallback": "若境",
-            "asset": "assets/packages/media/0a06961ccef6d5c21d4d8698fbf02fc232a2c638cde7bb247e6b2cd2a08dae8a.webp"
+          "field.guard": {
+            "preset": "image",
+            "asset": "assets/packages/media/19a33ee4b442752d9a934ef8849cb289c952fe910d5c7444d039e849ea916cc6.webp"
+          },
+          "field.leaf": {
+            "preset": "image",
+            "asset": "assets/packages/media/b566cdf55d14b1d4edfba56e196694280b8be7fb6f29736e805ee268979237ae.webp"
+          },
+          "banner.ruojing": {
+            "preset": "none"
           }
         }
       },
       "packageRef": {
         "id": "org.neutrdice.character.gaoyu_haosi",
+        "version": "1.0.5",
+        "checksum": "ad95624b0843de07a606c2899e9bdf5b41304a581336569c6d32f19332a7ed99"
+      }
+    },
+    {
+      "formatVersion": 2,
+      "id": "yuge",
+      "name": "于格",
+      "faction": "9-314",
+      "female": true,
+      "hp": 3,
+      "maxHp": 3,
+      "portrait": "assets/packages/media/a756d330eb0d1d3eacd5e1fd97ec175ff3f4eb667df7c00242a146cc4a4ffdc3.webp",
+      "focus": "50% 22%",
+      "tone": [
+        "#463c64",
+        "#647dac"
+      ],
+      "brief": "以明罚辨敌，以惩戒追责。",
+      "defaultSkin": "default",
+      "skills": [
+        {
+          "id": "mingfa",
+          "name": "明罚",
+          "tag": "锁定技",
+          "text": "你不能对没有‘罚’的角色使用伤害类卡牌；你对有‘罚’的角色使用牌无距离限制。",
+          "program": {
+            "capabilities": [
+              "punishment-targeting"
+            ]
+          }
+        },
+        {
+          "id": "chengjie",
+          "name": "惩戒",
+          "tag": "锁定技",
+          "text": "其他角色进行以下行为会被记录为‘罚’（各选项可至多叠加x次，x为你的体力值），并在被你指定为目标时依次执行对应效果，均结算后，清除角色的‘罚’。\n罚1. 对其他角色造成伤害（对其造成伤害时伤害+1）\n罚2. 于摸牌阶段外获得牌（指定其为目标时弃置其1张牌）\n罚3. 使用超过体力值数的牌（你对其执行完前两项后，使用牌的次数+1）",
+          "program": {
+            "capabilities": [
+              "punishment-record"
+            ]
+          }
+        }
+      ],
+      "skins": [
+        {
+          "id": "default",
+          "name": "原画",
+          "portrait": "assets/packages/media/a756d330eb0d1d3eacd5e1fd97ec175ff3f4eb667df7c00242a146cc4a4ffdc3.webp",
+          "fullPortrait": "assets/packages/media/f2cd764f19f6a6375534fd2e728bbf2ad1ab0ded91db1e4ca6dd7d5df189aeef.webp",
+          "focus": "50% 22%",
+          "portraitInset": [
+            2,
+            20,
+            27,
+            20
+          ]
+        }
+      ],
+      "voices": [],
+      "presentation": {
+        "effects": {
+          "gallery.skills": {
+            "preset": "text"
+          },
+          "plate": {
+            "preset": "image",
+            "asset": "assets/packages/media/a756d330eb0d1d3eacd5e1fd97ec175ff3f4eb667df7c00242a146cc4a4ffdc3.webp"
+          },
+          "mark.penalty1": {
+            "preset": "icon",
+            "fallback": "罚1",
+            "asset": "assets/packages/media/83998d05cc256bb6e800a0fc61be90140db4cf0ac64d90706155977ec3d25958.webp"
+          },
+          "mark.penalty2": {
+            "preset": "icon",
+            "fallback": "罚2",
+            "asset": "assets/packages/media/3dfa0d6fd9decb44da7bf3f3f463a703f2b5a6084b7b7d841c1fa0ec53675b2e.webp"
+          },
+          "mark.penalty3": {
+            "preset": "icon",
+            "fallback": "罚3",
+            "asset": "assets/packages/media/5ebefd771dbde61dcf91ec6dcd7748219f6f092d8fc4e45443d2cf609eb81827.webp"
+          },
+          "field.punishment": {
+            "preset": "image",
+            "asset": "assets/packages/media/f12d4eb26211f7624b20f5b995e4b43524414bb86af7c4b378fcfa5942072257.webp"
+          },
+          "field.clasp": {
+            "preset": "image",
+            "asset": "assets/packages/media/832942280bfd5baafc77a64f13f7b9c0ee1aaa5963832d8d7cdeded67b17e603.webp"
+          },
+          "jewel.penalty1": {
+            "preset": "image",
+            "asset": "assets/packages/media/d85e15ed91e5ae444749d90d5cc24e33a82b8112209a8e16840d6ba0a46ad6ad.webp"
+          },
+          "jewel.penalty2": {
+            "preset": "image",
+            "asset": "assets/packages/media/e6321f4e31427df238fec056f1b4bbd4c852a4310ad7229572a38a5d3d83209a.webp"
+          },
+          "jewel.penalty3": {
+            "preset": "image",
+            "asset": "assets/packages/media/16f97e9a0718079093467d40ddf0ad0c22f210c71f989dd7dea6c2d73d964a62.webp"
+          },
+          "sight.punishment": {
+            "preset": "image",
+            "asset": "assets/packages/media/18c0b00472af26fdf25329cb41152e10cc43f47f61e3c5420cb02b890adc19ec.webp"
+          },
+          "skill.mingfa": {
+            "preset": "astral-sight",
+            "asset": "assets/packages/media/18c0b00472af26fdf25329cb41152e10cc43f47f61e3c5420cb02b890adc19ec.webp"
+          },
+          "skill.chengjie": {
+            "preset": "astral-writ",
+            "asset": "assets/packages/media/b501638f684e614092f3a71c6c21347e59cf78c8715b3cd0a929bc29d06fd548.webp"
+          }
+        }
+      },
+      "packageRef": {
+        "id": "org.neutrdice.character.yuge",
+        "version": "1.0.3",
+        "checksum": "f671a80702caf91b09a366dfbf3320950ca92205de2c0f5c573a8c1959c5616f"
+      }
+    },
+    {
+      "formatVersion": 2,
+      "id": "xixi",
+      "name": "汐汐",
+      "faction": "9-313",
+      "female": true,
+      "hp": 3,
+      "initialHp": 3,
+      "maxHp": 6,
+      "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
+      "focus": "50% 50%",
+      "tone": [
+        "#182b32",
+        "#234941"
+      ],
+      "brief": "魔法学院的唤灵学徒，随身携带一只休眠的灵猫。",
+      "defaultSkin": "default",
+      "skills": [
+        {
+          "id": "huanling",
+          "name": "唤灵",
+          "text": "灵猫休眠中...出牌阶段结束时，如果你使用的牌大于等于你的体力值，唤醒灵猫！（已唤醒则改为升级，最多升至3级）每当灵猫苏醒或升级时，你回复1体力",
+          "program": {
+            "capabilities": [
+              "phase-use-awakening"
+            ]
+          }
+        },
+        {
+          "id": "lingji",
+          "name": "灵击",
+          "tag": "锁定技",
+          "text": "锁定技，每名角色的结束阶段，若灵猫已苏醒且你本回合失去的牌中有仍在公共区或弃牌堆的实体牌，你须从中选择至少一张，至多为灵猫等级，且各类别限选一张。你失去1点体力或将一张手牌或装备移出本局，然后回收所选且仍在公共区或弃牌堆的牌。若灵猫已满级，所选伤害牌改由灵猫按选牌顺序依次对所有存活角色使用。若以此法使用了伤害牌，此批牌结算完毕后你减1点体力上限。",
+          "program": {
+            "capabilities": [
+              "turn-loss-reclaim"
+            ]
+          }
+        }
+      ],
+      "skins": [
+        {
+          "id": "default",
+          "name": "原画",
+          "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
+          "focus": "50% 50%"
+        }
+      ],
+      "voices": [],
+      "presentation": {
+        "effects": {
+          "mark.familiarDormant": {
+            "preset": "familiar-status",
+            "asset": "assets/packages/media/f7a9a27b0822c711e6aa5926d8f6944316e8c12fa388e0384ce908f718c69534.webp",
+            "fallback": "灵猫休眠"
+          },
+          "mark.familiarLevel": {
+            "preset": "familiar-status",
+            "asset": "assets/packages/media/f7a9a27b0822c711e6aa5926d8f6944316e8c12fa388e0384ce908f718c69534.webp",
+            "fallback": "灵猫苏醒"
+          },
+          "skill.huanling": {
+            "preset": "familiar-awakening",
+            "asset": "assets/packages/media/f7a9a27b0822c711e6aa5926d8f6944316e8c12fa388e0384ce908f718c69534.webp",
+            "fallback": "唤灵"
+          },
+          "skill.lingji": {
+            "preset": "familiar-awakening",
+            "asset": "assets/packages/media/f7a9a27b0822c711e6aa5926d8f6944316e8c12fa388e0384ce908f718c69534.webp",
+            "fallback": "灵击"
+          }
+        }
+      },
+      "packageRef": {
+        "id": "org.neutrdice.character.xixi",
         "version": "1.0.2",
-        "checksum": "c850590dd6b9e6e0171c2bbdaa44486acc1d47d4b4771a58674ddcdeaf1fa05a"
+        "checksum": "71088cee23c4735e1c23630af572edf2b7ea8cf14ad500776366a4ff4199b59e"
+      }
+    },
+    {
+      "formatVersion": 2,
+      "id": "majin",
+      "name": "玛金",
+      "faction": "9-314",
+      "female": true,
+      "hp": 3,
+      "initialHp": 3,
+      "maxHp": 3,
+      "initialArmor": 1,
+      "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
+      "focus": "50% 50%",
+      "tone": [
+        "#342022",
+        "#673c2c"
+      ],
+      "brief": "魔法学院的火术学徒，受伤时可将躁动的火元素凝成火球。",
+      "defaultSkin": "default",
+      "skills": [
+        {
+          "id": "yanbao",
+          "name": "炎爆",
+          "text": "你受到伤害时，可以发射x枚火球（x为你的已损体力），每枚火球造成x点伤害。如果你的体力值小于x，改为随机命中场上目标。单次多发火球会尽可能避免多次命中同一单位",
+          "program": {
+            "capabilities": [
+              "damage-retaliation-volley"
+            ]
+          }
+        }
+      ],
+      "skins": [
+        {
+          "id": "default",
+          "name": "原画",
+          "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
+          "focus": "50% 50%"
+        }
+      ],
+      "voices": [],
+      "presentation": {
+        "effects": {
+          "skill.yanbao": {
+            "preset": "ember-seal",
+            "asset": "assets/packages/media/a53cfed176a18bac46b664a79bc6c43812bd0f10319acef96ac30867405ffff0.webp",
+            "fallback": "炎爆"
+          },
+          "volley-projectile": {
+            "preset": "volley-projectile",
+            "asset": "assets/packages/media/a53cfed176a18bac46b664a79bc6c43812bd0f10319acef96ac30867405ffff0.webp",
+            "fallback": "火球"
+          }
+        }
+      },
+      "packageRef": {
+        "id": "org.neutrdice.character.majin",
+        "version": "1.0.0",
+        "checksum": "39c24fde98577299431cfdceb92b7a6ceeace44019e0d1511abc6454e37c0dec"
       }
     }
   ]

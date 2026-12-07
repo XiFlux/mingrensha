@@ -116,6 +116,17 @@ func TestRuojingDefenseAndPrepareAreExclusive(t *testing.T) {
 		t.Fatal("zero damage consumed the guard")
 	}
 	hit := settlePackages(applyDamage(s, 0., 3., 1., false, false))
+	hasBreak := func(state V) bool {
+		for _, cue := range items(field(state, "boardCues")) {
+			if field(cue, "guardBroken") == true && field(cue, "pid") == 0. && field(cue, "skill") == "ruojing" {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasBreak(hit) || hasBreak(s) {
+		t.Fatal("only the prevented hit should shatter the guard")
+	}
 	p := field(field(hit, "players"), 0.)
 	if guardCount(hit) != 0 || field(p, "armorPoints") != 1. {
 		t.Fatal("guard must prevent the entire hit before armor")
@@ -133,6 +144,9 @@ func TestRuojingDefenseAndPrepareAreExclusive(t *testing.T) {
 	}
 	without := packagePlayer(kept, 0., "packMarks", object())
 	prepared := beginTurn(kept)
+	if hasBreak(prepared) {
+		t.Fatal("preparation must not shatter the guard")
+	}
 	control := beginTurn(without)
 	a, b := field(field(prepared, "players"), 0.), field(field(control, "players"), 0.)
 	if guardCount(prepared) != 0 || field(a, "hp") != 2. || handHealthLimit(a) != handHealthLimit(b)+2 || field(a, "maxHp") != handHealthLimit(a) {

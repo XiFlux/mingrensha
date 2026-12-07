@@ -7,9 +7,9 @@ func trickOf(args ...V) V {
 	case "wuzhong":
 		return "wuzhong"
 	case "ansha":
-		return "ansha"
+		return packField(pd, "cardKind", "ansha")
 	case "duel":
-		return "juedou"
+		return packField(pd, "cardKind", "juedou")
 	case "take":
 		return choose(field(pd, "context"), func() V { return nil }, func() V { return field(pd, "mode") })
 	case "aoe":
@@ -56,7 +56,7 @@ func startWuxie(args ...V) V {
 		return nil
 	}
 	var last V = field(field(vs, "table"), binary("-", field(field(vs, "table"), "length"), float64(1)))
-	var w V = object(pair{"pd", pd}, pair{"kind", vkind}, pair{"source", field(pd, "source")}, pair{"target", target}, pair{"chain", float64(0)}, pair{"queue", array(field(pd, "source"), spread{seatSequence(vs, field(pd, "source"))})}, pair{"tableSeq", choose(and(and(binary("!==", field(pd, "type"), "aoe"), func() V { return last }), func() V { return binary("===", field(last, "from"), field(pd, "source")) }), func() V { return field(last, "seq") }, func() V { return nil })})
+	var w V = object(pair{"pd", pd}, pair{"kind", vkind}, pair{"source", field(pd, "source")}, pair{"target", target}, pair{"chain", float64(0)}, pair{"queue", array(field(pd, "source"), spread{seatSequence(vs, field(pd, "source"))})}, pair{"tableSeq", choose(and(and(field(pd, "type") != "aoe" && !truth(field(pd, "multiTarget")), func() V { return last }), func() V { return binary("===", field(last, "from"), field(pd, "source")) }), func() V { return field(last, "seq") }, func() V { return nil })})
 	if truth(!truth(method(field(vs, "players"), "some", fn(func(args ...V) V {
 		var vp V = argument(args, 0)
 		return wuxieCard(vs, field(vp, "id"), w)
@@ -103,6 +103,7 @@ func playWuxie(args ...V) V {
 	})) {
 		return vs
 	}
+	vs = countCommittedUse(vs, pid)
 	var vname V = field(field(cardDefinitions(vs), field(w, "kind")), "name")
 	var vnext V = bump(removePlayable(vs, pid, cardId), "cards", pid)
 	var helpful V = binary("===", field(w, "kind"), "wuzhong")

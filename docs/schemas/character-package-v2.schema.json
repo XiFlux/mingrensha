@@ -478,6 +478,7 @@
               "copy-lost-kind",
               "damage-choice",
               "damage-judgment",
+              "damage-retaliation-volley",
               "delayed-flood",
               "deposit-bottom",
               "end-deck-poison",
@@ -498,7 +499,10 @@
               "matching-pair-volley",
               "mission-assault",
               "out-of-turn-dodge",
+              "phase-use-awakening",
               "place-building",
+              "punishment-record",
+              "punishment-targeting",
               "red-heal",
               "redistribute-deck-entries",
               "restore-chain-option",
@@ -508,6 +512,7 @@
               "slash-levy",
               "superior-attacker-damage",
               "target-ink-arrange",
+              "turn-loss-reclaim",
               "use-buildings",
               "use-other-ink",
               "virtual-card-zone",
@@ -806,6 +811,10 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "fullPortrait": {
+          "type": "string",
+          "description": "Uncropped image for the default-form portrait viewer, when the card portrait uses a separate crop."
         },
         "portraitInset": {
           "type": "array",

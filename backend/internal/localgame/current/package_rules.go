@@ -173,6 +173,8 @@ func queuePackage(s V, event string, actor V, details ...V) V {
 			continue
 		}
 		f := object(spread{spec}, pair{"event", data}, pair{"vars", object()}, pair{"pc", 0.}, pair{"identity", fmt.Sprintf("%.0f/%v/%v/%v", n, pid, field(spec, "skill"), field(spec, "index"))})
+		// The queue may resume a draw-phase effect (and its descendants) after the UI enters play.
+		if id := field(s, "drawPhaseOwner"); !missing(id) { setField(f, "drawPhaseOwner", id) }
 		// A skill cannot retrigger itself recursively within its own effect chain.
 		chain := packField(s, "packCause", array())
 		key := field(spec, "owner")
@@ -345,6 +347,9 @@ func answerPackage(s, a V) V {
 		}
 		seen[x] = true
 	}
+	if field(s, "combatChoice") == true {
+		return answerCombatChoice(s, ids)
+	}
 	q := field(s, "packQueue")
 	f := field(q, 0.)
 	if missing(f) {
@@ -371,6 +376,9 @@ func settlePackages(s V) V {
 		return s
 	}
 	for budget := 0; budget <= ruleprogram.MaxProgramSteps*256; budget++ {
+		if field(field(s, "skillPrompt"), "type") == "package" {
+			return s
+		}
 		if !missing(field(s, "handCapDeaths")) {
 			s = settleHandCapDeaths(s)
 		}
@@ -379,20 +387,24 @@ func settlePackages(s V) V {
 			if len(queue) > 0 || !missing(field(s, "packAfter")) {
 				s = object(spread{s}, pair{"packQueue", undef}, pair{"packAfter", undef})
 			}
-			return s
+			return clearCombat(s)
 		}
 		if len(queue) == 0 && truth(field(s, "packRescue")) {
 			holds := array(spread{packField(s, "packHolds", array())}, object(pair{"after", field(s, "packAfter")}))
 			return processDying(object(spread{s}, pair{"packAfter", undef}, pair{"packRescue", undef}, pair{"packHolds", holds}))
 		}
 		if len(queue) == 0 {
+			if next := stepHostCombat(s); next != s {
+				s = next
+				continue
+			}
 			switch field(s, "packAfter") {
 			case "prepare":
 				return beginModePrepare(object(spread{s}, pair{"packAfter", undef}))
 			case "playEnd":
 				return finishPlayPhase(object(spread{s}, pair{"packAfter", undef}))
 			case "end":
-				return finishPackageEnd(object(spread{s}, pair{"packAfter", undef}))
+				return beginReclaimEnd(object(spread{s}, pair{"packAfter", undef}))
 			case "dying":
 				return processDying(object(spread{s}, pair{"packAfter", undef}))
 			case "opening":
@@ -450,10 +462,11 @@ func settlePackages(s V) V {
 			setField(next, "discardOrigin", object(pair{"players", field(s, "players")}, pair{"discard", field(s, "discard")}))
 		}
 		s = replacePackage(s, next)
-		s = object(spread{s}, pair{"packCause", field(f, "cause")})
+		drawOwner := field(s, "drawPhaseOwner")
+		s = object(spread{s}, pair{"packCause", field(f, "cause")}, pair{"drawPhaseOwner", field(f, "drawPhaseOwner")})
 		var result V
 		s, result = doPackageEffect(s, f, step)
-		s = object(spread{s}, pair{"packCause", undef})
+		s = object(spread{s}, pair{"packCause", undef}, pair{"drawPhaseOwner", drawOwner})
 		if save := field(step, "save"); !missing(save) {
 			next = object(spread{next}, pair{"vars", object(spread{field(f, "vars")}, pair{save, result})})
 			s = replacePackage(s, next)

@@ -17,14 +17,21 @@ try {
   await page.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
   await page.goto(new URL('?mode=codex',url).href);
   await page.getByRole('heading',{name:'名人图鉴'}).waitFor();
-  assert.equal(await page.locator('.codex-card').count(),18);
+  const officialCount=21;
+  assert.equal(await page.locator('.codex-card').count(),officialCount);
   const gallery=await context.newPage();
   await gallery.goto(new URL('?mode=codex',url).href);
   await gallery.getByRole('button',{name:'9-314',exact:true}).click();
+  await gallery.getByRole('button',{name:'查看于格',exact:true}).click();
+  const yuge=gallery.getByRole('article',{name:'于格人物档案'});
+  await yuge.getByRole('img',{name:'起始体力3，体力上限3，初始护甲0'}).waitFor();
+  assert.match(await yuge.locator('.codex-affiliation').innerText(),/9-314/);
+  assert.deepEqual(await yuge.locator('.codex-skill h4').allTextContents(),['明罚锁定技','惩戒锁定技']);
+  assert.match(await yuge.locator('.codex-skill p').last().innerText(),/罚1\.[\s\S]+罚2\.[\s\S]+罚3\./u);
   await gallery.getByRole('button',{name:'查看高雨·豪斯',exact:true}).click();
   const framing=locator=>locator.evaluate(img=>getComputedStyle(img).objectViewBox);
-  for(const selector of ['.codex-card.selected .portrait img','.codex-hero .portrait img']){
-    assert.equal(await framing(gallery.locator(selector)),'inset(5% 25.7% 16% 40.3%)');
+  for(const selector of ['.codex-card.selected','.codex-hero']){
+    assert.equal(await framing(gallery.locator(selector+' [data-character="gaoyu_haosi"] img')),'inset(5% 25.7% 16% 40.3%)');
   }
   await gallery.getByRole('button',{name:'查看高雨·豪斯完整立绘'}).click();
   assert.equal(await framing(gallery.locator('.print-art')),'none');
@@ -59,7 +66,7 @@ try {
   await page.getByLabel('角色或外观 ZIP').setInputFiles({name:'firstguest.mrs-character.zip',mimeType:'application/zip',buffer:await readFile(archive)});
   await page.getByText('已安装试演来客').waitFor();
   await page.getByRole('button',{name:'关闭角色包'}).click();
-  assert.equal(await page.locator('.codex-card').count(),19);
+  assert.equal(await page.locator('.codex-card').count(),officialCount+1);
   await page.getByRole('button',{name:'查看试演来客'}).click();
   await page.locator('.codex-try').click();
   const card=page.locator('[data-pid="0"]');
@@ -195,5 +202,5 @@ try {
   await fallback.close();
   await cardGallery.close();
   assert.deepEqual(errors,[]);
-  console.log('18 official characters, 11 voices, independently installed and removed skin, 19th character in trial and formal selection, frozen reload, Fenggong resume/skin/reduced motion, custom Roman-numbered mark and 22nd custom card passed.');
+  console.log('21 official characters, 11 voices, independently installed and removed skin, custom character in trial and formal selection, frozen reload, Fenggong resume/skin/reduced motion, and custom Roman-numbered mark passed.');
 }finally{await browser.close();}

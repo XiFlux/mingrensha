@@ -46,6 +46,9 @@ func receiveCards(args ...V) V {
 		return !truth(field(vc, "virtual"))
 	})), "length")
 	if truth(count) {
+		if field(vs, "drawPhaseOwner") != pid {
+			vs = addPunishment(vs, pid, 2)
+		}
 		vs = queuePackage(vs, "cards.gained", pid, object(pair{"count", count}))
 	}
 	if truth(and(and(and(ownsMechanic(recipient, "legacy-gift"), func() V { return field(recipient, "alive") }), func() V { return !truth(field(recipient, "skillsDisabled")) }), func() V { return count })) {

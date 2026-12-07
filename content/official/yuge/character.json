@@ -1,0 +1,14 @@
+{
+  "formatVersion": 2,
+  "id": "yuge",
+  "name": "于格",
+  "faction": "9-314",
+  "female": true,
+  "hp": 3,
+  "maxHp": 3,
+  "portrait": "assets/portraits/yuge.webp",
+  "focus": "50% 22%",
+  "tone": ["#463c64", "#647dac"],
+  "brief": "以明罚辨敌，以惩戒追责。",
+  "defaultSkin": "default"
+}

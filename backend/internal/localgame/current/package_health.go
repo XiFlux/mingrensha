@@ -82,7 +82,7 @@ func settleHandCapDeaths(s V) V {
 			}
 		}
 	}
-	if field(s, "phase") == "play" && !truth(field(field(field(s, "players"), field(s, "turn")), "alive")) {
+	if field(s, "phase") == "play" && missing(combatFrame(s)) && !truth(field(field(field(s, "players"), field(s, "turn")), "alive")) {
 		return endTurn(s)
 	}
 	return s

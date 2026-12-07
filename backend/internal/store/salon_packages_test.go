@@ -47,7 +47,7 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 		t.Fatal("seed generated another release on an identical installation")
 	}
 	original, e := db.CatalogRelease(ctx, baseline)
-	if e != nil || len(original.SalonCharacters) != 18 || len(original.BaseRules) == 0 {
+	if e != nil || len(original.SalonCharacters) != 21 || len(original.BaseRules) == 0 {
 		t.Fatal("official seed or base rules missing", e)
 	}
 	owner, e := db.InitializeAdministrator(ctx, "package_author", "作者", "unused-test-hash")
@@ -141,7 +141,8 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 	for _, ch := range firstRoom.SalonCharacters {
 		affiliations[ch.ID] = ch.Faction
 	}
-	if affiliations["gaoyu_haosi"] != "9-314" || affiliations["zhang"] != "国民党" {
+	if affiliations["xixi"] != "9-313" || affiliations["majin"] != "9-314" ||
+		affiliations["yuge"] != "9-314" || affiliations["gaoyu_haosi"] != "9-314" || affiliations["zhang"] != "国民党" {
 		t.Fatal("published room lost the new character or faction")
 	}
 	b, e := db.PublishedPackage(ctx, live.ID, imported.Digest)
@@ -336,7 +337,7 @@ func TestOldCustomCatalogSurvivesTwoOfficialUpgrades(t *testing.T) {
 		}
 		expected = current
 		d, e := db.CatalogRelease(ctx, current)
-		if e != nil || len(d.SalonCharacters) != 18 || d.Characters[0].Name != legacy.Characters[0].Name {
+		if e != nil || len(d.SalonCharacters) != 21 || d.Characters[0].Name != legacy.Characters[0].Name {
 			t.Fatal("lost prior administrator choices", e)
 		}
 	}

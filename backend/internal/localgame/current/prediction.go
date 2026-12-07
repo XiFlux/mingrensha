@@ -6,7 +6,46 @@ import (
 )
 
 // Increment when the shared prediction semantics or visible inputs change.
-const PredictionRevision = "salon-prediction-2"
+const PredictionRevision = "salon-prediction-3"
+
+// A response preview is for the current responder, not the next seat in an
+// AOE's remaining queue. Outside that exact window preserve the caller's raw
+// estimate (which may describe a skill rather than this card).
+func responseDamageBase(s, target, source, fallback, bySha V) V {
+	pd := field(s, "pending")
+	if field(s, "phase") != "respond" || field(field(s, "ask"), "playerId") != target {
+		return fallback
+	}
+	var base V
+	switch field(pd, "type") {
+	case "sha":
+		if !truth(bySha) || field(pd, "source") != source || field(pd, "target") != target {
+			return fallback
+		}
+		base = field(pd, "dmg")
+	case "aoe":
+		if truth(bySha) || field(pd, "source") != source {
+			return fallback
+		}
+		base = effectAmount(s, pd, field(pd, "kind"))
+	case "duel":
+		if truth(bySha) || field(pd, "cur") != target || duelOpponent(pd, target) != source {
+			return fallback
+		}
+		base = effectAmount(s, pd, "juedou")
+	default:
+		return fallback
+	}
+	if source != field(pd, "source") { // Losing one's own duel is a counterattack.
+		return base
+	}
+	// Seat projections omit the original card's private receipts. An authoritative
+	// state can also have viewerId set, but only a projection supplies this value.
+	if public := field(pd, "publicPunishmentHitLayers"); !missing(public) && field(s, "viewerId") == target {
+		return number(base) + number(public)
+	}
+	return withHitLayers(base, punishmentHit(s, pd, source, target))
+}
 
 // DecisionSelection binds a local draft to the server's decision clock. The
 // outer command separately binds the player, match and exact room version.

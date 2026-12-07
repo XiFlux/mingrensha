@@ -33,6 +33,6 @@ export function SkillDock({ player, actionRef, available=[] }: { player: Player;
   return <aside className={`skill-dock${!player.alive ? ' is-dead' : ''}`} aria-label="当前技能">
     <div className="skill-dock-actions" ref={actionRef}/>
     <div className="skill-dock-fallbacks">{skills.filter(s => !available.includes(s.id) && (BUTTON_SKILLS.has(s.id) || s.tag === '主动技' || s.tag === '限定技')).map(s => <button type="button" key={s.id} data-skill={s.id} className="btn btn-skill skill-fallback" disabled title={`${s.text}\n当前阶段不可主动发动`}>{s.name.replace(/(?:·二| \d+\/\d+)$/,'')}</button>)}</div>
-    <div className="skill-dock-passive">{skills.filter(s => !BUTTON_SKILLS.has(s.id) && s.tag !== '主动技' && s.tag !== '限定技').map(s => <span key={s.id} title={`${s.name} · ${s.tag}\n${s.text}`}>{s.name.replace(/(?:·二| \d+\/\d+)$/,'')}</span>)}</div>
+    <div className="skill-dock-passive">{skills.filter(s => !BUTTON_SKILLS.has(s.id) && s.tag !== '主动技' && s.tag !== '限定技').map(s => <span key={s.id} title={`${s.name}${s.tag ? ' · ' + s.tag : ''}\n${s.text}`}>{s.name.replace(/(?:·二| \d+\/\d+)$/,'')}</span>)}</div>
   </aside>;
 }

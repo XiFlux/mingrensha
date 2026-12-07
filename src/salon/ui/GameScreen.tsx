@@ -680,6 +680,8 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
                 dimmed={!!boardChoice && boardChoice.targets.length > 0 && !targets.includes(p.id) || choosingTarget && p.id !== HUMAN && p.alive && !targets.includes(p.id)}
                 onBlockedClick={choosingTarget ? () => setBlocked(blockedReason(p.id)) : undefined}
                 flash={skillFlash[p.id]}
+                judgmentSource={activeAim && (activeAim.targets ?? [activeAim.target]).includes(p.id) && usesMechanic(state.players[activeAim.source],'punishment-targeting')
+                  ? activeAim.source : choosingTarget && targets.includes(p.id) && usesMechanic(state.players[HUMAN],'punishment-targeting') ? HUMAN : undefined}
                 targeted={boardChoice ? (packageChoice?.selectedTargets.includes(p.id)||boardChoice.target===p.id) : comboAsk ? comboNeedsTarget && comboAsk.target === p.id : wanzunPick ? wanzunPick.picks.includes(p.id) : wyq ? wyq.target === p.id || wyq.from === p.id : modifying && skill?.type === 'target' ? skill.candidate === p.id : state.selectedTargets.includes(p.id)}
                 aimedAt={!!activeAim && (activeAim.targets ?? [activeAim.target]).includes(p.id)}
                 dying={dyingSeat}

@@ -1,27 +1,61 @@
-import { decisionDraft,rememberDecision } from './catalog';
 import { useEffect, useId, useRef, useState } from 'react';
+import { decisionDraft,rememberDecision } from './catalog';
 import type { PackagePrompt,GameState,Card } from '../game/types';
 import type { Action,Usability } from '../game/reducer';
+import { CardBack } from '../ui/CardBack';
+import { CardFace } from '../ui/CardFace';
+import '../styles/card-choice-panel.css';
 
 export function PackageDecision({prompt,dispatch,busy,scope}:{scope:string;prompt:PackagePrompt;dispatch:(a:Action)=>void;busy:boolean}) {
   const [ids,setIds]=useState<string[]>(()=>decisionDraft(scope,prompt.windowId,(prompt.options??[]).map(o=>o.id)));
   const title=useId(),heading=useRef<HTMLHeadingElement>(null);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[]);
   const options=prompt.options??[];
-  const allowed=ids.filter(id=>options.some(o=>o.id===id));
+  const cards=options.some(opt=>opt.card||opt.hidden);
+  const categories=new Set<string>();
+  const allowed=[...new Set(ids)].filter(id=>{
+    const opt=options.find(o=>o.id===id);
+    if(!opt)return false;
+    if(prompt.distinctCategory&&opt.category){
+      if(categories.has(opt.category))return false;
+      categories.add(opt.category);
+    }
+    return true;
+  });
   const toggle=(id:string)=>{
     const next=allowed.includes(id)?allowed.filter(x=>x!==id):prompt.max===1?[id]:[...allowed,id];
     setIds(next);rememberDecision(scope,prompt.windowId,next);
   };
   const send=(choices:string[])=>dispatch({type:'PACKAGE_CHOOSE',windowId:prompt.windowId,choices});
-  return <section className="pkg-decision" role="dialog" aria-labelledby={title}>
-    <h3 id={title} ref={heading} tabIndex={-1}>{prompt.title}</h3>
-    <div className="pkg-decision-options" role="group" aria-label="可选项">
-      {options.map(opt=><button key={opt.id} type="button" aria-pressed={allowed.includes(opt.id)} disabled={busy||(!allowed.includes(opt.id)&&prompt.max!==1&&allowed.length>=prompt.max)}
-        onClick={()=>toggle(opt.id)}>{opt.label}</button>)}
+  const count=prompt.max>1&&<span className="pkg-count" aria-live="polite">已选 {allowed.length} / {prompt.max}</span>;
+  return <section className={`pkg-decision${cards?' pkg-decision-cards card-choice-panel':''}`} role="dialog" aria-labelledby={title}>
+    <header>
+      <h3 id={title} ref={heading} tabIndex={-1}>{prompt.title}</h3>
+      {prompt.distinctCategory&&prompt.max>1&&<p className="pkg-choice-hint">每种类别限选一张，按点选顺序结算</p>}
+    </header>
+    <div className={cards?'pkg-decision-card-options':'pkg-decision-options'} role="group" aria-label="可选项">
+      {options.map(opt=>{
+        const order=allowed.indexOf(opt.id)+1;
+        const chosen=order>0;
+        const groupTaken=prompt.distinctCategory&&opt.category&&categories.has(opt.category);
+        const disabled=busy||(!chosen&&(groupTaken||(prompt.max!==1&&allowed.length>=prompt.max)));
+        const caption=[opt.zone??opt.category,opt.hidden?'墨水牌':null].filter(Boolean).join(' · ');
+        const hasFace=opt.card||opt.hidden;
+        const label=[opt.label,opt.zone??opt.category,chosen&&prompt.max>1?`第 ${order} 张`:null].filter(Boolean).join(' · ');
+        return <button key={opt.id} type="button" className={hasFace?'pkg-choice-card':undefined}
+          aria-pressed={chosen} aria-label={hasFace?label:undefined} disabled={disabled} onClick={()=>toggle(opt.id)}>
+          {hasFace?<>
+            <div className="pkg-choice-face" aria-hidden="true">
+              {opt.hidden?<CardBack/>:opt.card&&<CardFace card={opt.card}/>}
+              {chosen&&<span className="pkg-choice-order">{prompt.max>1?order:'✓'}</span>}
+            </div>
+            {caption&&<span className="pkg-choice-caption">{caption}</span>}
+          </>:opt.label}
+        </button>;
+      })}
     </div>
-    {prompt.max>1&&<p className="pkg-count">已选 {allowed.length} / {prompt.max}</p>}
-    <footer>{prompt.optional&&<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>send([])}>放弃</button>}
+    {!cards&&count}
+    <footer>{cards&&count}{prompt.optional&&<button type="button" className="btn btn-secondary" disabled={busy} onClick={()=>send([])}>放弃</button>}
       <button type="button" className="btn btn-primary" disabled={busy||allowed.length<prompt.min||allowed.length>prompt.max} onClick={()=>send(allowed)}>确定</button></footer>
   </section>;
 }

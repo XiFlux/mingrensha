@@ -19,7 +19,7 @@ function riverArt() {
   }
   return riverSprite;
 }
-const duration = {bingjian:1250, armor:SHIELD_MS, ink:INK_MS, flood:WAVE_MS, aftermath:1100, seal:720, 'place-jian':800};
+const duration = {bingjian:1250, armor:SHIELD_MS, ink:INK_MS, flood:WAVE_MS, aftermath:1100, seal:720, 'place-jian':800, 'volley-projectile':680};
 
 export function useBoardEffects(s: GameState, reduced: boolean, connected = true) {
   const history = s.boardCues;
@@ -43,9 +43,9 @@ export function useBoardEffects(s: GameState, reduced: boolean, connected = true
     );
     if (!fresh.length) return;
     const now = performance.now();
-    let letters = 0;
+    let letters = 0, projectiles = 0;
     const added = fresh.map(c => {
-      const delay = c.kind === 'seal' ? letters++ * 105 : 0;
+      const delay = c.kind === 'seal' ? letters++ * 105 : c.kind === 'volley-projectile' && !reduced ? projectiles++ * 140 : 0;
       const started = now + delay;
       if (c.kind === 'ink') playSfx('ink-boil');
       if (c.kind === 'flood') playSfx('flood-wash', {seat:s.players[c.pid]?.seat});
@@ -140,7 +140,7 @@ const shards = [
   ['49% 37%,72% 49%,58% 68%,50% 83%,42% 68%,27% 48%',0,-.8],
 ] as const;
 
-function Marker({cue,reduced}: {cue:Exclude<LiveCue,{kind:'place-jian'|'yince'}>;reduced:boolean}) {
+function Marker({cue,reduced}: {cue:Exclude<LiveCue,{kind:'place-jian'|'yince'|'volley-projectile'}>;reduced:boolean}) {
   const ref=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     const node=ref.current;
@@ -171,11 +171,44 @@ function Marker({cue,reduced}: {cue:Exclude<LiveCue,{kind:'place-jian'|'yince'}>
   </div>;
 }
 
+function VolleyProjectile({cue,reduced,asset,label}: {
+  cue: Extract<LiveCue,{kind:'volley-projectile'}>; reduced:boolean; asset?:string; label:string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const locate = () => {
+      const center = (pid:number) => elementCenter(document.querySelector(`[data-pid="${pid}"] .seat-frame`));
+      const target = center(cue.target);
+      if (!target) return;
+      const origin = reduced ? target : center(cue.pid) ?? target;
+      node.style.left = origin.x + 'px';
+      node.style.top = origin.y + 'px';
+      node.style.setProperty('--shot-x', target.x-origin.x+'px');
+      node.style.setProperty('--shot-y', target.y-origin.y+'px');
+    };
+    locate();
+    window.addEventListener('resize',locate);
+    return () => window.removeEventListener('resize',locate);
+  },[cue.pid,cue.target,reduced]);
+  const delay = Math.max(0,cue.started-performance.now())+'ms';
+  return <div ref={ref} className="volley-projectile" data-cue={cue.kind} data-still={reduced || undefined}
+    style={{'--shot-delay':delay} as CSSProperties} role="status" aria-label={label}>
+    <i aria-hidden="true">{asset && <img src={asset} alt="" onError={e=>{ e.currentTarget.hidden=true; }} />}</i>
+    {reduced && <span>{label}</span>}
+  </div>;
+}
+
 export function BoardEffects({cues,reduced,viewer,players}:{cues:LiveCue[];reduced:boolean;viewer:number;players:Player[]}) {
   return <>{cues.map(cue => {
     if (cue.kind === 'yince') return <YinceDuel key={cue.id} cue={cue} started={cue.started} reduced={reduced} players={players}/>;
     if (cue.kind === 'place-jian') return reduced ? null : <PlacedCards key={cue.id} cue={cue} />;
     if (cue.kind === 'flood' && !reduced) return <FloodCurrent key={cue.id} cue={cue} viewer={viewer} />;
+    if (cue.kind === 'volley-projectile') {
+      const effect = boundEffect(players[cue.pid],cue.kind);
+      return <VolleyProjectile key={cue.id} cue={cue} reduced={reduced} asset={effect?.asset} label={effect?.fallback ?? '火球'} />;
+    }
     return <Marker key={cue.id} cue={cue} reduced={reduced} />;
   })}</>;
 }

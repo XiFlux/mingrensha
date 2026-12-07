@@ -1,0 +1,8 @@
+{
+  "effects": {
+    "mark.familiarDormant": {"preset": "familiar-status", "asset": "assets/effects/familiar.webp", "fallback": "灵猫休眠"},
+    "mark.familiarLevel": {"preset": "familiar-status", "asset": "assets/effects/familiar.webp", "fallback": "灵猫苏醒"},
+    "skill.huanling": {"preset": "familiar-awakening", "asset": "assets/effects/familiar.webp", "fallback": "唤灵"},
+    "skill.lingji": {"preset": "familiar-awakening", "asset": "assets/effects/familiar.webp", "fallback": "灵击"}
+  }
+}

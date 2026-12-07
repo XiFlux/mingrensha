@@ -1,13 +1,11 @@
 package current
 
 /* ---------- 王亚樵：除奸、受袭 ---------- */
-func anshaHit(args ...V) V {
-	var vs V = argument(args, 0)
-	var source V = argument(args, 1)
-	var target V = argument(args, 2)
-	var dmg V = argument(args, 3)
-	var vnext V = pushLog(vs, concat("", nameOf(vs, source), " 的【暗杀】命中 ", nameOf(vs, target), "", choose(binary(">", dmg, float64(1)), func() V { return concat("，伤害 ", dmg, "") }, func() V { return "" }), "。"))
-	return damage(vnext, target, dmg, source)
+func anshaHit(s, pd V, bonus float64) V {
+	source, target := field(pd, "source"), field(pd, "target")
+	dmg := number(effectAmount(s, pd, "ansha")) + bonus
+	s = pushLog(s, concat(nameOf(s, source), " 的【暗杀】命中 ", nameOf(s, target), "。"))
+	return cardDamage(s, pd, target, dmg, source)
 }
 
 /** 移去一名角色的 1 张“奸”（进入弃牌堆） */
@@ -78,6 +76,9 @@ func chujianTargets(args ...V) V {
 	var from V = argument(args, 2)
 	return method(method(field(vs, "players"), "filter", fn(func(args ...V) V {
 		var vp V = argument(args, 0)
+		if punishmentBlocks(vs, pid, field(vp, "id"), "ansha") {
+			return false
+		}
 		return and(and(field(vp, "alive"), func() V { return binary("!==", field(vp, "id"), pid) }), func() V {
 			return binary(">=", binary("-", coalesce(field(field(vp, "jian"), "length"), func() V { return float64(0) }), choose(binary("===", field(vp, "id"), from), func() V { return float64(2) }, func() V { return float64(0) })), float64(1))
 		})
@@ -170,7 +171,7 @@ func doChujian(args ...V) V {
 	vnext = object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, spread{vremoved})})
 	vnext = skillActivationCue(vnext, pid, "chujian")
 	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【除奸】，移去 ", nameOf(vs, from), " 的两张“奸”，视为对 ", nameOf(vs, target), " 使用【暗杀】。"))
-	return recordCardUse(object(spread{vnext}, pair{"wyq", nil}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", target}, pair{"chujian", true})}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}), pid, "ansha", array(target))
+	return recordCardUse(object(spread{vnext}, pair{"wyq", nil}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", target}, pair{"chujian", true})}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}), pid, object(pair{"id", concat("chujian-", pid, "-", field(vnext, "seq"))}, pair{"kind", "ansha"}, pair{"virtual", true}), array(target))
 }
 
 /** 电脑王亚樵：先找伤害最高的除奸；否则把多余的牌扣在体力最低的敌人身上 */

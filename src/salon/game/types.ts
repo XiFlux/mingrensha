@@ -275,9 +275,14 @@ export type Pending =
   /** 暗杀：造成伤害或弃置座驾、防具；chujian 为王亚樵【除奸】视为使用的暗杀 */
   | { type: 'ansha'; source: number; target: number; chujian?: boolean; wx?: boolean };
 
+export interface PackagePromptOption {
+  id:string; label:string;
+  card?:Card; hidden?:boolean; category?:InkDeclaredType; zone?:'手牌'|'装备区';
+}
 export interface PackagePrompt {
   type:'package'; source:number; skill:string; title:string; kind:'option'|'target'|'suit'|'cards';
-  options?:{id:string;label:string}[]; min:number; max:number; optional:boolean; windowId:string;
+  options?:PackagePromptOption[]; min:number; max:number; optional:boolean; windowId:string;
+  distinctCategory?:boolean;
 }
 export type SkillPrompt =
   | PackagePrompt
@@ -369,7 +374,7 @@ export type TakeArea = 'hand' | keyof Equips;
 export interface TakeRequest { id: number; revision: number; source: number; target: number; mode: 'chai' | 'shun'; context?: TakeContext; handIds: string[]; equipment: Partial<Record<keyof Equips, string>> }
 export type SkillVoiceKey = `${string}/${string}`;
 export type BoardEffect =
-  | { kind: 'skill-activation'; pid: number; skill: string; level?:number }
+  | { kind: 'skill-activation'; pid: number; skill: string; level?:number; guardBroken?:boolean }
   | {kind:'death';pid:number}
   | { kind: 'skill-voice'; pid: number; key: SkillVoiceKey }
   | {kind: 'bingjian'; pid: number}
@@ -382,6 +387,7 @@ export type BoardEffect =
       cai:number; opponent:number; ownCards:Pick<Card,'kind'|'rank'>[]; opponentCards:Pick<Card,'kind'|'rank'>[];
     }}
   | {kind: 'flood'; pid: number; amount: number}
+  | {kind: 'volley-projectile'; pid: number; target: number; amount: number}
   | {kind: 'aftermath'; pid: number; normal: number; actual: number};
 export type BoardCue = BoardEffect & {id: number};
 

@@ -1,5 +1,7 @@
 package current
 
+import "sort"
+
 /** 装备一张牌：同栏旧装备进入弃牌堆 */
 func equipCard(args ...V) V {
 	var vs V = argument(args, 0)
@@ -15,6 +17,7 @@ func equipCard(args ...V) V {
 	if truth(!truth(area)) {
 		return vs
 	}
+	vs = countCommittedUse(vs, pid)
 	var vnext V = bump(updatePlayer(removePlayable(vs, pid, field(vc, "id")), pid, fn(func(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"equips", object(spread{field(vp, "equips")}, pair{slot, equipped})})
@@ -37,6 +40,123 @@ func equipList(args ...V) V {
 		var vc V = argument(args, 0)
 		return and(!truth(!truth(vc)), func() V { return !truth(field(vc, "virtual")) })
 	}))
+}
+
+// Combat decisions are restricted to offered cards and public player data.
+func botCombatChoice(s, frame, prompt V) V {
+	owner := field(frame, "owner")
+	p := field(field(s, "players"), owner)
+	options := items(field(prompt, "options"))
+	var choices []V
+	if field(frame, "kind") == damageRetaliationVolley && field(frame, "stage") == "offer" {
+		if botWantsVolley(s, owner, p) {
+			choices = append(choices, "launch")
+		}
+	} else if truth(field(prompt, "distinctCategory")) {
+		choices = botCombatCardChoices(s, frame, p, options, idx(field(prompt, "max")))
+	} else if len(options) > 0 {
+		best := field(options[0], "id")
+		score := botCombatOption(s, frame, p, best)
+		for _, option := range options[1:] {
+			id := field(option, "id")
+			value := botCombatOption(s, frame, p, id)
+			if value > score {
+				best, score = id, value
+			}
+		}
+		if !truth(field(prompt, "optional")) || score > 0 {
+			choices = append(choices, best)
+		}
+	}
+	return object(pair{"type", "PACKAGE_CHOOSE"}, pair{"windowId", field(prompt, "windowId")}, pair{"choices", array(choices...)})
+}
+
+func botCombatCardChoices(s, frame, p V, options []V, limit int) []V {
+	type rankedOption struct {
+		id, category V
+		score        float64
+	}
+	ranked := make([]rankedOption, 0, len(options))
+	for _, option := range options {
+		id := field(option, "id")
+		ranked = append(ranked, rankedOption{id, field(option, "category"), botCombatOption(s, frame, p, id)})
+	}
+	sort.SliceStable(ranked, func(i, j int) bool { return ranked[i].score > ranked[j].score })
+	var choices []V
+	used := map[V]bool{}
+	for _, option := range ranked {
+		if len(choices) == limit || (len(choices) > 0 && option.score <= 0) {
+			break
+		}
+		if !used[option.category] {
+			choices = append(choices, option.id)
+			used[option.category] = true
+		}
+	}
+	return choices
+}
+
+func botCombatOption(s, frame, p, option V) float64 {
+	owner := field(p, "id")
+	if field(frame, "kind") == damageRetaliationVolley {
+		return botVolleyTargetScore(s, owner, seatValue(option), number(field(frame, "damage")))
+	}
+	switch field(frame, "stage") {
+	case "pick":
+		card := publicPhysicalCard(s, option)
+		if field(frame, "level") == 3. && cardDealsDamage(s, field(card, "kind")) {
+			return -2
+		}
+		if !missing(field(frame, "selectedCards")) {
+			return 10 - number(cheapness(p, card, s))
+		}
+		value := 6 - number(cheapness(p, card, s))
+		if len(items(field(frame, "categories"))) == 0 && len(contributionCards(p)) == 0 {
+			value -= 3
+		}
+		return value
+	case "cost":
+		if option == "card" {
+			for _, c := range contributionCards(p) {
+				if number(field(p, "hp")) <= 1 || number(cheapness(p, c, s)) >= 5 {
+					return 1
+				}
+			}
+		}
+	case "contribute":
+		return number(cheapness(p, findContribution(p, option), s))
+	}
+	return 0
+}
+
+func botVolleyTargetScore(s, owner, target V, amount float64) float64 {
+	if owner == target {
+		return -2 * amount
+	}
+	p := field(field(s, "players"), target)
+	throughArmor := max(0.25, amount-number(packField(p, "armorPoints", 0.)))
+	if _, _, guard := damageGuard(p); guard > 0 {
+		throughArmor = 0.25
+	}
+	return (0.25 - number(aiAttitude(s, owner, target))) * throughArmor
+}
+
+func botWantsVolley(s, owner, p V) bool {
+	x := volleyMissingHP(p)
+	targets := volleyTargets(s, undef)
+	if number(field(p, "hp")) < x {
+		total := 0.
+		for _, target := range targets {
+			total += botVolleyTargetScore(s, owner, target, x)
+		}
+		return total > 0
+	}
+	for _, target := range targets {
+		if botVolleyTargetScore(s, owner, target, x) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 /** 判定：翻开牌堆顶一张牌，置入弃牌堆并在公共区展示 */

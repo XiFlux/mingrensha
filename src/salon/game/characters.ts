@@ -23,7 +23,7 @@ export function displayOf(id:string,form:API.Form=false) {
   if(c)return portraitFor(c,form===true?'awakened':form||'default');
   const focus=legacyCharacter(id).focus;
   const frameStyle={objectPosition:focus};
-  return {...legacyDisplay(id,form),fallbacks:[] as string[],focus,frameStyle,galleryStyle:frameStyle};
+  return {...legacyDisplay(id,form),fullPortrait:undefined,fallbacks:[] as string[],focus,frameStyle,galleryStyle:frameStyle};
 }
 export const formOf = nativeRule<typeof API.formOf>("formOf");
 export const startingHealth = nativeRule<typeof API.startingHealth>("startingHealth");

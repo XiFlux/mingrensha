@@ -24,7 +24,7 @@ type DecodedV2 struct {
 }
 
 var V2EngineCapabilities = append([]string{"rules.v2"}, ruleprogram.Capabilities...)
-var V2UICapabilities = strings.Fields("wave petals transform form-change table-target voice skin effect armor ink yince seal bingjian flood aftermath place-jian image icon")
+var V2UICapabilities = strings.Fields("wave petals transform form-change table-target voice skin effect armor ink yince seal bingjian flood aftermath place-jian image icon familiar-status volley-projectile")
 
 func allowedV2(n string) bool {
 	if allowed(n) {
@@ -173,6 +173,16 @@ func decodeV2(files map[string][]byte, digest string, engine, ui []string) (*Dec
 		if len(skills) > 0 {
 			return nil, fmt.Errorf("manifest.json/skillOrder: 未列全技能")
 		}
+		if err := validateCombatCapabilities(c.Skills, m.Requires.EngineCapabilities); err != nil {
+			return nil, err
+		}
+		for _, profile := range c.ModeProfiles {
+			if profile.Skills != nil {
+				if err := validateCombatCapabilities(*profile.Skills, m.Requires.EngineCapabilities); err != nil {
+					return nil, err
+				}
+			}
+		}
 		if err := content.ValidateSalonCharacter(c); err != nil {
 			return nil, fmt.Errorf("character.json: %w", err)
 		}
@@ -210,6 +220,30 @@ func decodeV2(files map[string][]byte, digest string, engine, ui []string) (*Dec
 	return out, nil
 }
 
+func validateCombatCapabilities(skills []content.Skill, declared []string) error {
+	used := map[string]bool{}
+	for _, skill := range skills {
+		program, err := ruleprogram.Decode(skill.Program)
+		if err != nil {
+			return err
+		}
+		for _, capability := range program.Capabilities {
+			switch capability {
+			case "phase-use-awakening", "turn-loss-reclaim", "damage-retaliation-volley":
+				if !slices.Contains(declared, capability) || used[capability] {
+					return issue("INVALID_RULE", "skills/"+skill.ID+".json", "program.capabilities",
+						fmt.Errorf("能力 %s 须在清单中声明，且同一角色只能绑定一次", capability))
+				}
+				used[capability] = true
+			}
+		}
+	}
+	if used["turn-loss-reclaim"] && !used["phase-use-awakening"] {
+		return issue("INVALID_RULE", "manifest.json", "requires.engineCapabilities", fmt.Errorf("turn-loss-reclaim 需要 phase-use-awakening"))
+	}
+	return nil
+}
+
 type Scenario struct {
 	Mode   string `json:"mode"`
 	Seed   int    `json:"seed"`
@@ -238,6 +272,7 @@ func (d *DecodedV2) transformAssets(transform func(string, bool) (string, error)
 	}
 	skin := func(s *content.Skin) {
 		apply(&s.Portrait, false)
+		apply(&s.FullPortrait, false)
 		for k, f := range s.Forms {
 			apply(&f.Portrait, false)
 			s.Forms[k] = f

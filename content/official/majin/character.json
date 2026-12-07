@@ -1,0 +1,16 @@
+{
+  "formatVersion": 2,
+  "id": "majin",
+  "name": "玛金",
+  "faction": "9-314",
+  "female": true,
+  "hp": 3,
+  "initialHp": 3,
+  "maxHp": 3,
+  "initialArmor": 1,
+  "portrait": "assets/portraits/majin.webp",
+  "focus": "50% 50%",
+  "tone": ["#342022", "#673c2c"],
+  "brief": "魔法学院的火术学徒，受伤时可将躁动的火元素凝成火球。",
+  "defaultSkin": "default"
+}

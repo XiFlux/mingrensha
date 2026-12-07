@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHARACTERS } from '../game/characters';
 import { skillsOf } from '../game/skills';
 import { Portrait } from './Seat';
+import { SkillSeal } from './PortraitEffects';
 import { CodexHealth } from './CodexHealth';
 
 
@@ -77,7 +78,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
               <section className="codex-section"><h3>技能</h3>
                 {skills.length ? <div className="codex-skills">
                   {skills.filter(s => !s.derived).map(s => <div key={s.id} className="codex-skill">
-                    <h4>{s.name}{!inMatch && <SkillVoiceButton characterId={ch.id} skill={s.id}/>}<small>{s.tag}</small></h4><p>{s.text}</p>
+                    <h4><SkillSeal character={ch.id} skill={s.id} gallery/>{s.name}{!inMatch && <SkillVoiceButton characterId={ch.id} skill={s.id}/>}<small>{s.tag}</small></h4><p>{s.text}</p>
                   </div>)}
                   {skills.some(s => s.derived) && <details className="codex-derived">
                     <summary>衍生技能 <span>{skills.filter(s => s.derived).map(s => s.name).join(' / ')}</span><small className="codex-derived-toggle" aria-hidden /></summary>

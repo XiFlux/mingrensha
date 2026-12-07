@@ -11,7 +11,8 @@ type ArtProgress = {
 type ArtRoute = { type: 'scan'; count: number } | { type: 'source'; name: string };
 type ArtMessage = ArtProgress | ArtRoute | { type: 'pending' | 'ready' } | { type: 'error'; message: string };
 
-const workerPath = '/art-worker.js?delivery=github-v1';
+const delivery = import.meta.env.VITE_MRS_ART_DELIVERY === 'local' ? 'local-v1' : 'github-v1';
+const workerPath = `/art-worker.js?delivery=${delivery}`;
 const setupTimeout = 30_000;
 
 async function getController(): Promise<ServiceWorker> {
@@ -94,7 +95,7 @@ function prepare(worker: ServiceWorker, manifest: string, onUpdate: (value: ArtP
     watch();
     try {
       if (navigator.serviceWorker.controller !== worker) changed();
-      else worker.postMessage({ type: 'prepare-art', delivery: 'github-v1', manifest }, [port2]);
+      else worker.postMessage({ type: 'prepare-art', delivery, manifest }, [port2]);
     } catch (error) {
       fail(error);
     }

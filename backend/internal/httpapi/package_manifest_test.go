@@ -56,7 +56,7 @@ func TestPublicVersionedPackageRoutes(t *testing.T) {
 		t.Fatalf("current manifest %d", status)
 	}
 	var index content.PackageIndex
-	if e = json.Unmarshal(b, &index); e != nil || len(index.Characters) != 18 || len(index.BaseRules) == 0 {
+	if e = json.Unmarshal(b, &index); e != nil || len(index.Characters) != 21 || len(index.BaseRules) == 0 {
 		t.Fatal("missing released content", e)
 	}
 	status, h, b = get("/api/v1/catalog/releases/"+index.ID+"/manifest", nil)

@@ -91,6 +91,10 @@ func updatePlayer(args ...V) V {
 		var vp V = argument(args, 0)
 		return choose(binary("===", field(vp, "id"), pid), func() V { return after }, func() V { return vp })
 	}))}), before, after, cause)
+	vs = recordReclaimLosses(vs, before, after)
+	if number(field(after, "hp")) < number(field(before, "hp")) {
+		vs = clampPunishment(vs, pid)
+	}
 	if handCap {
 		return recordHandHealth(vs, before, after, capLoss)
 	}
@@ -461,6 +465,9 @@ func newGame(config V, privateCardIDs bool) V {
 		setField(vs, "packRuntimeVersion", float64(PackageRuntimeVersion))
 	}
 	for _, p := range items(players) {
+		if skill := combatSkill(p, phaseUseAwakening); !missing(skill) {
+			setField(p, "packMarks", setFamiliarMark(p, skill, 1, false))
+		}
 		if ownsMechanic(p, "hand-health-cap") {
 			limit := handHealthLimit(p)
 			setField(p, "maxHp", limit)

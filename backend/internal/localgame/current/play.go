@@ -28,24 +28,10 @@ func humanOrAiPlayRaw(args ...V) V {
 	if truth(or(!truth(real), func() V { return inkHidden(vs, pid, real) })) {
 		return vs
 	}
-	if truth(binary("===", field(real, "kind"), "ansha")) {
-		var played V = playAnsha(vs, pid, cardId, coalesce(chosen, func() V { return array() }))
-		if truth(or(or(or(binary("===", played, vs), func() V { return !truth(real) }), func() V { return !ownsMechanic(field(field(vs, "players"), pid), "alliance-mark") }), func() V { return binary("!==", field(field(played, "pending"), "type"), "ansha") })) {
-			return played
-		}
-		return startAllyTargets(played, pid, object(spread{real}, pair{"kind", "ansha"}), array(field(field(played, "pending"), "target")), field(played, "pending"))
+	if field(real, "kind") == "ansha" {
+		return playAnsha(vs, pid, cardId, coalesce(chosen, func() V { return array() }))
 	}
-	var target V = field(chosen, float64(0))
-	var vc V = playableCard(vs, pid, cardId)
-	var vnext V = directPlay(vs, pid, cardId, target)
-	if truth(or(or(or(or(binary("===", vnext, vs), func() V { return !truth(vc) }), func() V { return !ownsMechanic(field(field(vs, "players"), pid), "alliance-mark") }), func() V { return !truth(field(vnext, "pending")) }), func() V { return field(field(cardDefinitions(vs), field(vc, "kind")), "equip") })) {
-		return vnext
-	}
-	var pd V = field(vnext, "pending")
-	var targets V = choose(binary("===", field(pd, "type"), "aoe"), func() V { return field(pd, "queue") }, func() V {
-		return choose(and(binary("in", "target", pd), func() V { return binary("!==", field(pd, "target"), undef) }), func() V { return array(field(pd, "target")) }, func() V { return array(pid) })
-	})
-	return startAllyTargets(vnext, pid, vc, targets, pd)
+	return directPlay(vs, pid, cardId, field(chosen, 0))
 }
 func directPlay(args ...V) V {
 	var vs V = argument(args, 0)
@@ -83,7 +69,7 @@ func directPlay(args ...V) V {
 			var vnext V = choose(hengmeiUnlimited(vs, pid, vc), func() V { return vs }, func() V {
 				return updatePlayer(vs, pid, fn(func(args ...V) V {
 					var vp V = argument(args, 0)
-					return object(spread{vp}, pair{"jiuUsed", true})
+					return object(spread{vp}, pair{"jiuUsed", true}, pair{"jiuTimes", wineUses(vp) + 1})
 				}))
 			})
 			return playCard(vnext, pid, field(vc, "id"), object(pair{"type", "jiu"}, pair{"cardKind", field(vc, "kind")}, pair{"source", pid}), "")
@@ -257,16 +243,8 @@ func playAnsha(args ...V) V {
 	}
 	var vnext V = pushLog(vs, concat("", who, " 对 ", names, " 使用【暗杀】。"))
 	vnext = object(spread{vnext}, pair{"aim", object(pair{"source", pid}, pair{"target", field(picked, float64(0))}, pair{"targets", picked}, pair{"key", field(vnext, "seq")})})
-	var tmp77 V = method(picked, "map", fn(func(args ...V) V {
-		var target V = argument(args, 0)
-		return object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", target})
-	}))
-	var vfirst V = field(tmp77, 0)
-	var rest V = method(tmp77, "slice", 1)
-
-	vnext = playCard(vnext, pid, field(real, "id"), vfirst, concat("→ ", names, ""), virt)
-	vnext = observeAiCard(vnext, pid, "ansha", method(picked, "slice", float64(1)))
-	return object(spread{vnext}, pair{"cardUse", choose(field(vnext, "cardUse"), func() V { return object(spread{field(vnext, "cardUse")}, pair{"targets", picked}) }, func() V { return nil })}, pair{"effectQueue", array(spread{rest}, spread{field(vnext, "effectQueue")})})
+	pd := object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", field(picked, 0)})
+	return playCard(vnext, pid, field(real, "id"), pd, concat("→ ", names, ""), virt, picked)
 }
 
 /* ---------- 汪精卫：归路、朝措、慨歌 ---------- */

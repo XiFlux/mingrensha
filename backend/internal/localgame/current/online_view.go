@@ -283,6 +283,30 @@ func allowedAction(args ...V) V {
 }
 
 /** Card faces, random state, private selections and continuations stay on the server. */
+// Keep card-shaped options and their labels under the same visibility rules.
+func projectPackageCardOptions(prompt, allowed, visibleIds V) {
+	options := field(prompt, "options")
+	if missing(options) {
+		return
+	}
+	projected := array()
+	for _, option := range items(options) {
+		face := field(option, "card")
+		hidden := truth(field(option, "hidden"))
+		id := field(option, "id")
+		if !missing(face) || hidden {
+			if !truth(method(visibleIds, "has", id)) {
+				continue
+			}
+			if hidden || field(face, "id") != id || !truth(method(allowed, "has", id)) {
+				option = object(pair{"id", id}, pair{"label", "墨水牌"}, pair{"hidden", true}, pair{"zone", field(option, "zone")})
+			}
+		}
+		projected.values = append(projected.values, option)
+	}
+	setField(prompt, "options", projected)
+}
+
 func playerView(args ...V) V {
 	var vs V = argument(args, 0)
 	var viewer V = argument(args, 1)
@@ -290,7 +314,8 @@ func playerView(args ...V) V {
 	var vids fn
 	var vv V = call(vstructuredClone, vs)
 	setField(vv, "packageActionsForViewer", packageActions(vs, viewer))
-	for _, k := range []string{"packSubscriptions", "packQueue", "packCause", "packResume", "packAfter", "packRescue", "packHolds", "handCapDeaths"} {
+	for _, k := range []string{"packSubscriptions", "packQueue", "packCause", "packResume", "packAfter", "packRescue", "packHolds", "handCapDeaths", "punishmentTurn", "drawPhaseOwner",
+		"combatStack", "combatChoice", "combatChoiceSerial", "reclaimLosses", "familiarPlayOwner", "familiarPlayUses", "removedCards"} {
 		delField(vv, k)
 	}
 	for _, p := range items(field(vv, "players")) {
@@ -363,6 +388,11 @@ func playerView(args ...V) V {
 		}
 		if truth(and(vx, func() V { return binary("===", kind(vx), "object") })) {
 			var vo V = vx
+			// Only the response prediction amount is public, never a continuation
+			// receipt, even when wrapped in a counterspell, skill or rescue frame.
+			for _, key := range []string{"punishmentTargets", "punishmentHit", "cardPending"} {
+				delField(vo, key)
+			}
 			if truth(and(and(binary("===", kind(field(vo, "id")), "string"), func() V { return binary("===", kind(field(vo, "kind")), "string") }), func() V { return binary("in", "suit", vo) })) {
 				var vc V = vo
 				if truth(!truth(method(allowed, "has", field(vc, "id")))) {
@@ -441,6 +471,18 @@ func playerView(args ...V) V {
 		setField(vv, "inkDeclare", nil)
 		setField(vv, "juntongMode", false)
 		setField(vv, "xuView", false)
+	} else if field(pr, "type") == "package" {
+		projectPackageCardOptions(field(vv, "skillPrompt"), allowed, visibleIds)
+	}
+	if field(vs, "phase") == "respond" && vowner == viewer && field(field(vs, "ask"), "playerId") == viewer {
+		pd := field(vs, "pending")
+		source := field(pd, "source")
+		if field(pd, "type") == "duel" {
+			source = duelOpponent(pd, viewer)
+		}
+		if hit := punishmentHit(vs, pd, source, viewer); truth(hit) {
+			setField(field(vv, "pending"), "publicPunishmentHitLayers", field(hit, "layers"))
+		}
 	}
 	var vout V = call(sanitize, vv)
 	if truth(and(and(field(vout, "takeRequest"), func() V { return binary("!==", field(field(vout, "takeRequest"), "context"), "ansha") }), func() V {

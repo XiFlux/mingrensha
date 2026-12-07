@@ -129,6 +129,7 @@ function readPackage(folder, id, kind) {
 
   function skin(definition) {
     if (definition.portrait) definition.portrait = media(definition.portrait);
+    if (definition.fullPortrait) definition.fullPortrait = media(definition.fullPortrait);
     for (const form of Object.values(definition.forms ?? {})) form.portrait = media(form.portrait);
     for (const overrides of [definition.voices, definition.effects]) {
       for (const key of Object.keys(overrides ?? {})) overrides[key] = media(overrides[key]);

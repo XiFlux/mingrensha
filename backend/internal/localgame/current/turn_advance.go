@@ -6,7 +6,7 @@ func completeEndTurn(args ...V) V {
 	if len(items(field(v, "packQueue"))) > 0 {
 		return settlePackages(object(spread{v}, pair{"packAfter", "end"}))
 	}
-	return finishPackageEnd(s)
+	return beginReclaimEnd(s)
 }
 func finishPackageEnd(vs V) V {
 	if truth(method(field(vs, "players"), "some", fn(func(args ...V) V {
@@ -70,7 +70,7 @@ func advanceTurn(args ...V) V {
 	}))}, pair{"guiluAs", "juedou"})
 	vnext = updatePlayer(vnext, field(cur, "id"), fn(func(args ...V) V {
 		var vp V = argument(args, 0)
-		return object(spread{vp}, pair{"bingjianBonus", float64(0)}, pair{"bingjianBan", choose(binary("===", field(vp, "bingjianBan"), "active"), func() V { return undef }, func() V { return field(vp, "bingjianBan") })}, pair{"jiuUsed", false}, pair{"juntongUsed", false}, pair{"wanzunUsed", false}, pair{"choujianUsed", false}, pair{"choujianParticipants", array()}, pair{"chujianUsed", false}, pair{"zhijianDone", array()}, pair{"bangzhuUsed", false}, pair{"huomoPrep", false}, pair{"huomoPlay", false}, pair{"jinfuUsed", false})
+		return object(spread{vp}, pair{"bingjianBonus", float64(0)}, pair{"bingjianBan", choose(binary("===", field(vp, "bingjianBan"), "active"), func() V { return undef }, func() V { return field(vp, "bingjianBan") })}, pair{"jiuUsed", false}, pair{"jiuTimes", 0.}, pair{"juntongUsed", false}, pair{"wanzunUsed", false}, pair{"choujianUsed", false}, pair{"choujianParticipants", array()}, pair{"chujianUsed", false}, pair{"zhijianDone", array()}, pair{"bangzhuUsed", false}, pair{"huomoPrep", false}, pair{"huomoPlay", false}, pair{"jinfuUsed", false})
 	}))
 	vnext = object(spread{vnext}, pair{"players", method(field(vnext, "players"), "map", fn(func(args ...V) V {
 		var vp V = argument(args, 0)

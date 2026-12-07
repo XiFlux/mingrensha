@@ -81,3 +81,5 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 正式目录的 256、257、500 和 501 人边界由 `backend/internal/game` 的 `TestPublishedSalonRosterCapacity` 覆盖。使用专用 PostgreSQL 运行 `TestSalonRoomRestartDuringMulligan` 可核对五个账号实际收到的身份和重启后的牌局。自定义配比写在玩法包的 `profiles.identity5.roles` 中。
 
 浏览器使用本次构建的 Wasm，将 `SALON_URL` 指向本地游戏。运行 `node scripts/salon/package-runtime-ui-check.mjs examples/firstguest-1.0.0.mrs-character.zip` 检查五人、八人身份配比和目录回滚；运行 `node scripts/salon/match-retention-ui-check.mjs` 检查关页后的存档回收、同种子双桌刷新和旧存档保留期。
+
+运行 `node scripts/salon/combat-package-ui-check.mjs` 检查空立绘、公开状态、牌面多选顺序、类别互斥、窄屏滚动、墨水贡品牌背、选择重连与连发的动态和静态效果。后端的 `TestCombatPackageRoomRestartWithPostgres` 使用隔离 schema 验证正式房的选牌与付费窗口、嵌套发射及其他席位视图。

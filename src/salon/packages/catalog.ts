@@ -10,7 +10,7 @@ export interface PackageVoice { id:string; skill:string; text:string; asset:stri
 interface Fingerprint {id:string;version:string;checksum:string}
 export interface PackageSkin {
   packageRef?:Fingerprint;
-  id:string; name:string; portrait?:string; focus?:string; portraitInset?:number[]; galleryOffsetX?:number;
+  id:string; name:string; portrait?:string; fullPortrait?:string; focus?:string; portraitInset?:number[]; galleryOffsetX?:number;
   forms?:Record<string,{portrait?:string;focus?:string}>;
   voices?:Record<string,string>; effects?:Record<string,string>;
 }
@@ -76,6 +76,10 @@ export function chooseLocalSkin(character:PackageCharacter,id:string) {
 }
 const byId = (c:Catalog,id:string)=>c.characters.find(c=>c.id===id);
 export const packageCharacter = (id:string)=>byId(active,id);
+export function effectArt(character: PackageCharacter | undefined, binding: string) {
+  if (!character) return undefined;
+  return chosenSkin(character)?.effects?.[binding] ?? character.presentation?.effects?.[binding]?.asset;
+}
 export function portraitFor(c:PackageCharacter,form='default',skin=chosenSkin(c)) {
   const base = c.skins?.find(s=>s.id===c.defaultSkin);
   const original = form==='awakened' ? {name:c.awakenedName,portrait:c.awakenedPortrait} :
@@ -94,7 +98,8 @@ export function portraitFor(c:PackageCharacter,form='default',skin=chosenSkin(c)
     const dx=Math.max(-right,Math.min(left,(100-left-right)*frameSkin.galleryOffsetX/100));
     galleryStyle=framed([top,right+dx,bottom,left-dx]);
   }
-  return {name:original?.name??c.name,portrait:portraits[0]??'',fallbacks:portraits.slice(1),focus,frameStyle,galleryStyle};
+  const fullPortrait=form==='default'?frameSkin?.fullPortrait:undefined;
+  return {name:original?.name??c.name,portrait:portraits[0]??'',fullPortrait,fallbacks:portraits.slice(1),focus,frameStyle,galleryStyle};
 }
 export function voiceAssets(key:string) {
   const split = key.indexOf('/');

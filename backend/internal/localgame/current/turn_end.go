@@ -119,6 +119,9 @@ func endTurn(args ...V) V {
 			return and(and(ownsMechanic(vp, "legacy-gift"), func() V { return field(vp, "alive") }), func() V { return !truth(field(vp, "skillsDisabled")) })
 		}))
 	})) {
+		if hasReclaimLosses(vnext) {
+			return settleCai(dafen(vs, object(spread{vnext}, pair{"caiEnd", "beforeEnd"})))
+		}
 		return settleCai(dafen(vs, object(spread{vnext}, pair{"caiEnd", "gifts"})))
 	}
 	return completeEndTurn(vnext)

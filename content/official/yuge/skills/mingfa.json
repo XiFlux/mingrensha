@@ -1,0 +1,7 @@
+{
+  "id": "mingfa",
+  "name": "明罚",
+  "tag": "锁定技",
+  "text": "你不能对没有‘罚’的角色使用伤害类卡牌；你对有‘罚’的角色使用牌无距离限制。",
+  "program": {"capabilities": ["punishment-targeting"]}
+}

@@ -32,6 +32,7 @@ type Skin struct {
 	ID             string              `json:"id"`
 	Name           string              `json:"name"`
 	Portrait       string              `json:"portrait,omitempty"`
+	FullPortrait   string              `json:"fullPortrait,omitempty"`
 	Focus          string              `json:"focus,omitempty"`
 	GalleryOffsetX int                 `json:"galleryOffsetX,omitempty"`
 	PortraitInset  []int               `json:"portraitInset,omitempty"`

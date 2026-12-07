@@ -1,5 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { chosenSkin,packageCharacter } from '../packages/catalog';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { effectArt, packageCharacter } from '../packages/catalog';
 import { JIANG_SKILLS } from '../game/skills';
 import type { BoardCue, Player } from '../game/types';
 import './seat-marks.css';
@@ -11,10 +11,18 @@ export interface SeatMark {
   label: string;
   description: string;
   asset?:string;
+  glyph?:string;
+  status?: { sleeping: boolean; level: number };
   count?: number;
+  mist?: string;
+  verdict?: { slot: number; source: number; owner: string; frame: string };
 }
 
-export function publicSeatMarks(p: Player, fudiBy: string[], fixedLimit: boolean): SeatMark[] {
+const penaltyText: Record<string, string> = {
+  penalty1: '对其他角色造成伤害', penalty2: '在自己的摸牌阶段外获得牌', penalty3: '本回合使用牌的数量超过自己的当前体力值',
+};
+
+export function publicSeatMarks(p: Player, fudiBy: string[], fixedLimit: boolean, players?: Player[]): SeatMark[] {
   if (!p.alive) return [];
   const marks: SeatMark[] = [];
   if (p.meng) marks.push({ id: 'meng', kind: 'meng', label: '盟', description: '可消耗此盟，增减蒋介石用牌的目标。其下次摸牌阶段开始时清除。' });
@@ -42,16 +50,33 @@ export function publicSeatMarks(p: Player, fudiBy: string[], fixedLimit: boolean
     const owner=packageCharacter(parts.length>2?parts[0]:p.charId);
     const def=owner?.skills?.find(s=>s.id===skill);
     const binding='mark.'+key,effect=owner?.presentation?.effects?.[binding];
-    const label=effect?.fallback && effect.fallback!=='icon'?effect.fallback:def?.name??'标记';
-    marks.push({id:'package/'+id,kind:'package',count,label,description:def?.text??label,
-      asset:owner && (chosenSkin(owner)?.effects?.[binding]??effect?.asset)});
+    const penalty = parts.length===4 && /^\d+$/.test(parts[1]) && Object.prototype.hasOwnProperty.call(penaltyText,key);
+    const sourceId=Number(parts[1]), seat=players?.find(source=>source.id===sourceId)?.logicalSeat??sourceId+1;
+    const fallback = effect?.fallback && effect.fallback!=='icon'?effect.fallback:undefined;
+    const status = effect?.preset === 'familiar-status' ? {sleeping:key === 'familiarDormant',level:count} : undefined;
+    const label=status?`${fallback??def?.name??'灵猫'} · ${count}级`:penalty?`${fallback??'罚'+key.slice(-1)} · ${seat}号位`:fallback??def?.name??'标记';
+    const description=penalty?`${seat}号位${owner?.name??''}记录：${penaltyText[key]}。当前 ${count} 层。`:def?.text??label;
+    const frame = penalty ? effectArt(owner, 'field.punishment') : undefined;
+    marks.push({id:'package/'+id, kind:'package', count, label, description, status,
+      glyph:penalty?'罚'+key.slice(-1):undefined, asset:effectArt(owner,binding),
+      mist:key==='guard' && owner?.id===p.charId ? effectArt(owner,'field.guard') : undefined,
+      verdict:frame && owner ? {slot:Number(key.slice(-1)), source:sourceId, owner:owner.id, frame} : undefined});
   }
   return marks;
 }
 
 function Token({ mark }: { mark: SeatMark }) {
   if(mark.kind==='package'){
-    return <svg className="seat-medal-art" viewBox="0 0 36 36" aria-hidden="true"><path d="M12 2h12l10 9v14l-10 9H12L2 25V11Z" fill="#29473c" stroke="#d7b36f" strokeWidth="2"/><path d="m18 6 3.5 8.5L29 18l-7.5 3.5L18 30l-3.5-8.5L7 18l7.5-3.5Z" fill="#e2c68b" stroke="#8a6739"/>{mark.asset&&<image href={mark.asset} width="36" height="36"/>}</svg>;
+    if (mark.status) return <span className="familiar-medal" data-dormant={mark.status.sleeping || undefined} aria-hidden="true">
+      {mark.asset && <img className="seat-medal-art" src={mark.asset} alt="" draggable={false} onError={e=>{ e.currentTarget.hidden=true; }} />}
+      <b>{mark.status.sleeping ? '眠' : mark.status.level}</b>
+    </span>;
+    if (mark.asset) return <img className="seat-medal-art" src={mark.asset} alt="" draggable={false} />;
+    return <svg className="seat-medal-art" viewBox="0 0 36 36" aria-hidden="true">
+      <path d="M12 2h12l10 9v14l-10 9H12L2 25V11Z" fill="#29473c" stroke="#d7b36f" strokeWidth="2"/>
+      {mark.glyph ? <text x="18" y="23" textAnchor="middle" fontSize="13" fontWeight="bold" fill="#f3ddaa">{mark.glyph}</text>
+        : <path d="m18 6 3.5 8.5L29 18l-7.5 3.5L18 30l-3.5-8.5L7 18l7.5-3.5Z" fill="#e2c68b" stroke="#8a6739"/>}
+    </svg>;
   }
   if (mark.kind === 'sha-ban' || mark.kind === 'sha-quota') {
     const banned = mark.kind === 'sha-ban';
@@ -65,6 +90,7 @@ function Token({ mark }: { mark: SeatMark }) {
 }
 
 export function seatMarkName(m: SeatMark) {
+  if (m.status) return m.label;
   return m.count ? `${m.label} ${m.kind === 'debt' ? '−' : ''}${m.count}` : m.label;
 }
 
@@ -84,12 +110,12 @@ export function romanCount(count: number): string {
   return result;
 }
 
-function MarkButton({ mark }: { mark: SeatMark }) {
+export function MarkButton({ mark, face }: { mark: SeatMark; face?: ReactNode }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const numeral = mark.count && mark.count > 1 ? romanCount(mark.count) : '';
+  const numeral = !mark.status && mark.count && mark.count > 1 ? romanCount(mark.count) : '';
   useLayoutEffect(() => {
     const el = detail.current, anchor = button.current;
     if (!open || !el || !anchor) return;
@@ -120,8 +146,8 @@ function MarkButton({ mark }: { mark: SeatMark }) {
       aria-label={seatMarkName(mark)} aria-haspopup="dialog" aria-expanded={open} aria-controls={id}
       title={`查看${mark.label}效果`} ref={button}
       onClick={() => { const el = detail.current; if (!el) return; el.togglePopover(); setOpen(el.matches(':popover-open')); }}>
-      <Token mark={mark} />
-      {numeral && <b className={`medal-count${numeral.length > 3 ? ' compact' : ''}`} aria-hidden="true">{numeral}</b>}
+      {face ?? <Token mark={mark} />}
+      {!face && numeral && <b className={`medal-count${numeral.length > 3 ? ' compact' : ''}`} aria-hidden="true">{numeral}</b>}
     </button>
     <div id={id} ref={detail} className="medal-detail" role="dialog" aria-label={`${mark.label}效果`}>
       <header><Token mark={mark}/><strong>{mark.label}{numeral && ` · ${numeral}`}</strong><button type="button" aria-label="关闭标记详情" onClick={() => { detail.current?.hidePopover(); button.current?.focus(); }}>×</button></header>

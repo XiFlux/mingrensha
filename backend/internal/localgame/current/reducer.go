@@ -69,7 +69,7 @@ func reduceState(args ...V) V {
 	if truth(binary("===", field(vnext, "phase"), "over")) {
 		return object(spread{vnext}, pair{"caiEnd", undef}, pair{"caiGains", undef}, pair{"caiResume", undef}, pair{"cardUse", nil}, pair{"pending", nil}, pair{"effectQueue", array()}, pair{"skillPrompt", nil}, pair{"ask", nil}, pair{"dying", nil}, pair{"dyingStack", array()}, pair{"rescueReturn", nil}, pair{"wuxie", nil}, pair{"damageContext", nil}, pair{"shuluReturn", nil}, pair{"xuEndReturn", nil}, pair{"turnEnd", nil}, pair{"prepareAfterDying", false})
 	}
-	return settleCai(choose(and(and(!truth(field(vnext, "caiEnd")), func() V { return binary("===", field(vnext, "phase"), "play") }), func() V { return !truth(field(field(field(vnext, "players"), field(vnext, "turn")), "alive")) }), func() V { return endTurn(vnext) }, func() V { return vnext }))
+	return settleCai(choose(and(and(!truth(field(vnext, "caiEnd")) && missing(combatFrame(vnext)), func() V { return binary("===", field(vnext, "phase"), "play") }), func() V { return !truth(field(field(field(vnext, "players"), field(vnext, "turn")), "alive")) }), func() V { return endTurn(vnext) }, func() V { return vnext }))
 }
 
 /** 电脑按正常规则把本局打完（本人已阵亡时使用）；无法推进时停在当前状态 */
@@ -171,7 +171,7 @@ func reduceAllAfter(args ...V) V {
 			}, func() V { return nil })
 		})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))})
 	}
-	if truth(and(and(!truth(field(vnext, "caiEnd")), func() V { return binary("===", field(vnext, "phase"), "play") }), func() V { return !truth(field(field(field(vnext, "players"), field(vnext, "turn")), "alive")) })) {
+	if truth(and(and(!truth(field(vnext, "caiEnd")) && missing(combatFrame(vnext)), func() V { return binary("===", field(vnext, "phase"), "play") }), func() V { return !truth(field(field(field(vnext, "players"), field(vnext, "turn")), "alive")) })) {
 		return endTurn(vnext)
 	}
 	return vnext
@@ -1141,9 +1141,9 @@ func reduce(args ...V) V {
 			}
 			var vnext V = object(spread{vs}, pair{"skillPrompt", nil}, pair{"phase", "play"})
 			if truth(field(va, "judge")) {
-				vnext = startShouxi(vnext, field(pr, "target"), field(pr, "source"), field(pr, "amount"), field(pr, "bySha"), field(pr, "fromSkill"))
+				vnext = startShouxi(vnext, field(pr, "target"), field(pr, "source"), field(pr, "amount"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"))
 			} else {
-				vnext = applyDamage(pushLog(vnext, concat("", nameOf(vnext, call(humanId, vs)), " 不发动【受袭】。")), field(pr, "target"), field(pr, "amount"), field(pr, "source"), field(pr, "bySha"), field(pr, "fromSkill"))
+				vnext = applyDamage(pushLog(vnext, concat("", nameOf(vnext, call(humanId, vs)), " 不发动【受袭】。")), field(pr, "target"), field(pr, "amount"), field(pr, "source"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"))
 			}
 			return choose(binary("===", field(vnext, "phase"), "play"), func() V { return resume(vnext) }, func() V { return vnext })
 		}
@@ -1174,7 +1174,11 @@ func reduce(args ...V) V {
 			if truth(vn) {
 				vnext = removeJian(vnext, field(pr, "target"), field(pr, "source"))
 			}
-			vnext = anshaHit(vnext, field(pr, "source"), field(pr, "target"), binary("+", float64(1), vn))
+			pd := field(pr, "cardPending")
+			if !truth(pd) { // Prompt persisted before card receipts were added.
+				pd = object(pair{"type", "ansha"}, pair{"source", field(pr, "source")}, pair{"target", field(pr, "target")})
+			}
+			vnext = anshaHit(vnext, pd, number(vn))
 			return choose(binary("===", field(vnext, "phase"), "play"), func() V { return resume(vnext) }, func() V { return vnext })
 		}
 	case "TOGGLE_JUNTONG":
@@ -1279,17 +1283,17 @@ func reduce(args ...V) V {
 			var vnext V = object(spread{vs}, pair{"phase", "play"}, pair{"ask", nil}, pair{"selectedCardId", nil})
 			vnext = pushLog(vnext, concat("", nameOf(vnext, call(humanId, vs)), " 放弃响应。"))
 			if truth(binary("===", field(pd, "type"), "sha")) {
-				return damage(object(spread{vnext}, pair{"pending", nil}), call(humanId, vs), field(pd, "dmg"), field(pd, "source"), true)
+				return cardDamage(object(spread{vnext}, pair{"pending", nil}), pd, call(humanId, vs), field(pd, "dmg"), field(pd, "source"))
 			}
 			if truth(binary("===", field(pd, "type"), "aoe")) {
-				var entersDying V = and(binary("!==", field(vnext, "mode"), "demo6"), func() V {
-					return binary("<=", binary("-", field(field(field(vnext, "players"), call(humanId, vs)), "hp"), method(vMath, "max", float64(0), binary("-", float64(1), coalesce(field(field(field(vnext, "players"), call(humanId, vs)), "armorPoints"), func() V { return float64(0) })))), float64(0))
-				})
-				vnext = damage(object(spread{vnext}, pair{"pending", pd}), call(humanId, vs), float64(1), field(pd, "source"))
-				return choose(or(entersDying, func() V { return binary("!==", field(vnext, "phase"), "play") }), func() V { return vnext }, func() V { return stepAoe(vnext, pd) })
+				hitState, keepGoing := damageAoeTarget(vnext, pd, pd, call(humanId, vs))
+				if keepGoing {
+					return stepAoe(hitState, pd)
+				}
+				return hitState
 			}
 			if truth(binary("===", field(pd, "type"), "duel")) {
-				return damage(object(spread{vnext}, pair{"pending", nil}), call(humanId, vs), float64(1), choose(binary("===", field(pd, "cur"), field(pd, "source")), func() V { return field(pd, "target") }, func() V { return field(pd, "source") }))
+				return damageDuelTarget(vnext, pd, field(pd, "cur"))
 			}
 			return vs
 		}
@@ -1379,6 +1383,7 @@ func reduce(args ...V) V {
 			if truth(field(vs, "wyq")) {
 				vs = object(spread{vs}, pair{"wyq", nil})
 			}
+			vs = finishFamiliarPlay(vs)
 			ended := queuePackage(vs, "phase.playEnd", field(vs, "turn"))
 			if ended != vs {
 				return settlePackages(object(spread{ended}, pair{"packAfter", "playEnd"}))

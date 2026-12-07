@@ -43,7 +43,7 @@ func TestOfficialV2CatalogRoundTrip(t *testing.T) {
 	if err = json.Unmarshal(raw, &index); err != nil {
 		t.Fatal(err)
 	}
-	if len(index.Characters) != 18 || len(index.Packages) != 19 {
+	if len(index.Characters) != 21 || len(index.Packages) != 22 {
 		t.Fatalf("unexpected official counts %d/%d", len(index.Characters), len(index.Packages))
 	}
 	if actual := content.RulesDigest(index.Characters); index.RulesDigest != actual {
