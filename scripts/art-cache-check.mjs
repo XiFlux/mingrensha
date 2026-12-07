@@ -19,6 +19,12 @@ const manifestPath = bytes => '/_art/manifests/' + sha256(bytes) + '.json';
 
 const html = await readFile(path.join(dist, 'index.html'), 'utf8');
 const adminHTML = await readFile(path.join(dist, 'admin/index.html'), 'utf8');
+const worker = await readFile(path.join(dist, 'art-worker.js'), 'utf8');
+const legacyWorker = process.env.LEGACY_ART_WORKER
+  ? await readFile(process.env.LEGACY_ART_WORKER, 'utf8')
+  : worker + '\nasync function scanOrigin() { throw new Error("Legacy worker has no origin fallback"); }';
+const revision = html.match(/<meta name="mrs-art-worker" content="([a-f0-9]{64})">/)?.[1];
+assert.ok(revision && adminHTML.includes(revision), 'Game and admin must identify the same worker revision');
 const originalPath = html.match(/\/_art\/manifests\/[0-9a-f]{64}\.json/)?.[0];
 assert.ok(originalPath && adminHTML.includes(originalPath), 'Build the web and admin frontends first');
 const manifestBytes = await readFile(path.join(dist, originalPath));
@@ -95,8 +101,23 @@ const originDown = extendRelease(packageFiles, 'origin-503');
 const primaryDown = extendRelease(originDown.files, 'primary-503');
 const allMirrorsDown = extendRelease(primaryDown.files, 'mirrors-503');
 const primaryObjectDown = extendRelease(allMirrorsDown.files, 'object-503');
-const originManifests = new Set([originalPath, allMirrorsDown.url, primaryObjectDown.url]);
-const originObjects = new Set([blobPath(allMirrorsDown.entry.hash)]);
+const afterWorkerUpgrade = extendRelease(primaryObjectDown.files, 'worker-upgrade-404');
+const preOutage = Array.from({length: 4}, (_, i) => {
+  const name = 'pre-outage-' + i;
+  return newJPEG('/assets/testing/' + name + '.jpg', name);
+});
+const preOutageObjects = new Set(preOutage.map(entry => blobPath(entry.hash)));
+const persistentOutage = Array.from({length: 20}, (_, i) => {
+  const name = 'outage-' + i;
+  return newJPEG('/assets/testing/' + name + '.jpg', name);
+});
+const outageBytes = Buffer.from(JSON.stringify({...manifest, files:[...afterWorkerUpgrade.files, ...preOutage, ...persistentOutage]}));
+const outageManifest = manifestPath(outageBytes);
+overrides.set(outageManifest, outageBytes);
+const outageObjects = new Set(persistentOutage.map(entry => blobPath(entry.hash)));
+const originManifests = new Set([originalPath, allMirrorsDown.url, primaryObjectDown.url, afterWorkerUpgrade.url, outageManifest]);
+const originObjects = new Set([blobPath(allMirrorsDown.entry.hash), blobPath(afterWorkerUpgrade.entry.hash), ...outageObjects]);
+let legacyPage = false;
 let damagePackage = true;
 const requests = [];
 const mirrorLog = [];
@@ -132,6 +153,7 @@ const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
   try {
     if (file === 'manifest.json') {
       mirrorLog.push({name, event: 'probe'});
+      if (manifestURL === afterWorkerUpgrade.url) return res.writeHead(404).end();
       if (name === 'manifest-503' || manifestURL === allMirrorsDown.url || (name === 'fast' && manifestURL === primaryDown.url)) {
         mirrorLog.push({name, event: 'probe-finished', status: 503});
         return res.writeHead(503).end();
@@ -156,6 +178,7 @@ const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
       return res.writeHead(302, {Location: pathname + '?body=1'}).end();
     }
     mirrorLog.push({name, event: 'blob', resource});
+    if (outageObjects.has(resource)) return res.writeHead(503).end();
     if (resource === heldBlob) await lastObjectGate;
     if (name === 'fast' && resource === blobPath(replacement.hash)) return res.writeHead(404).end();
     if (name === 'fast' && resource === blobPath(primaryObjectDown.entry.hash)) return res.writeHead(503).end();
@@ -174,7 +197,8 @@ const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
 
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  const pathname = new URL(req.url, 'http://localhost').pathname;
+  const url = new URL(req.url, 'http://localhost');
+  const {pathname} = url;
   requests.push(pathname);
   try {
     if (pathname === '/api/__art_check') return res.end(String(requests.filter(item => item === pathname).length));
@@ -185,6 +209,10 @@ const server = createServer(async (req, res) => {
     if (pathname.startsWith('/assets/') || pathname.startsWith('/admin/media/')) {
       res.writeHead(404);
       return res.end('Plaintext is unavailable');
+    }
+    if (pathname === '/art-worker.js' && !url.searchParams.has('v')) {
+      res.setHeader('Content-Type', 'application/javascript');
+      return res.end(legacyWorker);
     }
     if (pathname === '/art-sources-v1.js') {
       const sources = mirrors.map((mirror, i) => ({
@@ -200,6 +228,7 @@ const server = createServer(async (req, res) => {
     if (pathname === '/' || pathname === '/admin/') {
       res.setHeader('Content-Type', 'text/html');
       bytes = (pathname === '/' ? html : adminHTML).replace(originalPath, current);
+      if (legacyPage) bytes = bytes.replace(/<meta name="mrs-art-worker"[^>]*>/, '');
     } else {
       const file = path.resolve(dist, '.' + decodeURIComponent(pathname));
       assert.ok(file.startsWith(dist + path.sep));
@@ -445,6 +474,47 @@ try {
   report.allMirrorManifests503UseBundledOrigin = 'one changed object';
   await checkFallback(primaryObjectDown, ['fast', 'slow'], []);
   report.fastMirrorObject503UsesNextVerifiedMirror = 'slow';
+
+  // Warm the browser with a worker that has the previous URL and no origin fallback.
+  current = primaryObjectDown.url;
+  legacyPage = true;
+  const upgradedPage = await context.newPage();
+  await upgradedPage.goto(gameURL, {waitUntil:'domcontentloaded'});
+  await gameReady(upgradedPage);
+  const controller = () => upgradedPage.evaluate(() => navigator.serviceWorker.controller?.scriptURL);
+  assert.equal(await controller(), base + '/art-worker.js?delivery=github-v1');
+
+  legacyPage = false;
+  current = afterWorkerUpgrade.url;
+  const upgradeOriginStart = requests.length;
+  const upgradeMirrorStart = mirrorLog.length;
+  await upgradedPage.reload({waitUntil:'domcontentloaded'});
+  await gameReady(upgradedPage);
+  assert.equal(await controller(), base + '/art-worker.js?delivery=github-v1&v=' + revision);
+  assert.equal(await digestAt(upgradedPage, afterWorkerUpgrade.entry.path), afterWorkerUpgrade.entry.hash);
+  assert.deepEqual(blobRequestsSince(upgradeMirrorStart), []);
+  assert.deepEqual(requests.slice(upgradeOriginStart).filter(url => url.startsWith('/_art/')),
+    [afterWorkerUpgrade.url, blobPath(afterWorkerUpgrade.entry.hash)]);
+  await upgradedPage.close();
+  report.workerUpgradeWithMirror404 = {newWorkerActive: true, originObjects: 1};
+
+  current = outageManifest;
+  const outageOriginStart = requests.length;
+  const outageMirrorStart = mirrorLog.length;
+  const outagePage = await context.newPage();
+  await outagePage.goto(gameURL, {waitUntil:'domcontentloaded'});
+  await gameReady(outagePage);
+  assert.deepEqual(requests.slice(outageOriginStart).filter(url => outageObjects.has(url)).sort(), [...outageObjects].sort());
+  const mirrorAttempts = blobRequestsSince(outageMirrorStart);
+  assert.deepEqual(mirrorAttempts.filter(event => preOutageObjects.has(event.resource)).map(event => event.name),
+    ['fast', 'fast', 'fast', 'fast'], 'The preferred mirror works before the sustained outage');
+  const failed = mirrorAttempts.filter(event => outageObjects.has(event.resource));
+  assert.ok(failed.length > 0 && failed.length <= 4 * 2,
+    'At most one attempt per failing mirror and concurrent lane, not per object: ' + failed.length);
+  for (const entry of persistentOutage) assert.equal(await digestAt(outagePage, entry.path), entry.hash);
+  await outagePage.close();
+  report.persistentMirror503 = {failedMirrorRequests: failed.length, originObjects: outageObjects.size};
+
   assert.ok(blobRequestsSince(0).every(record => ['fast', 'slow'].includes(record.name)),
     'Unverified, non-CORS and HTML mirrors are never used for media');
   assert.deepEqual([...privateHeadersSent], [], 'Remote mirrors receive no game-site credentials or referrer');

@@ -169,8 +169,13 @@ async function loadObject(entry, key, route, progress, notify, port) {
   // Progress counts each byte position once, including when a partial transfer switches mirrors.
   let furthest = 0;
   let lastError;
+  const tried = new Set();
   async function downloadFrom(sources) {
-    for (const source of [...sources]) {
+    for (;;) {
+      // Stay on the last verified source across objects and concurrent lanes.
+      const source = [route.preferred, ...sources].find(candidate => !tried.has(candidate.base));
+      if (!source) return;
+      tried.add(source.base);
       let received = 0;
       try {
         const packed = await download(source.base + 'blobs/' + entry.hash + '.bin', entry.bytes + 28, {
@@ -187,13 +192,14 @@ async function loadObject(entry, key, route, progress, notify, port) {
         if (packed.length !== entry.bytes + 28 || await sha256(await decrypt(key, packed)) !== entry.hash) {
           throw new Error('资源内容校验失败');
         }
+        // A slow result from an older lane cannot undo a newer failover.
+        if (route.preferred !== source && tried.has(route.preferred.base)) {
+          route.preferred = source;
+          port.postMessage({type: 'source', name: source.name});
+        }
         return packed;
       } catch (error) {
         lastError = error;
-        if (sources.length > 1 && sources[0] === source) {
-          sources.push(sources.shift());
-          port.postMessage({type: 'source', name: sources[0].name});
-        }
       }
     }
   }
@@ -202,7 +208,6 @@ async function loadObject(entry, key, route, progress, notify, port) {
   if (route.trySecondary) {
     try {
       const {sources} = await route.trySecondary();
-      port.postMessage({type: 'source', name: sources[0].name});
       const backup = await downloadFrom(sources);
       if (backup) return backup;
     } catch {
@@ -233,8 +238,9 @@ async function installObjects(manifest, port, getRoute) {
   }
   notify(true);
   if (!missing.length) return;
-  const route = await getRoute();
-  port.postMessage({type: 'source', name: route.sources[0].name});
+  const selection = await getRoute();
+  const route = {...selection, preferred: selection.sources[0]};
+  port.postMessage({type: 'source', name: route.preferred.name});
   let next = 0;
   let failure;
   async function lane() {

@@ -34,7 +34,9 @@ Go 正式规则及账号房可在 `backend/` 中执行 `go test ./internal/local
 
 ## 浏览器和联机
 
-镜像选路回归使用跨域回环服务器，确认最快有效的清单响应被选中，同站和镜像清单的 503、对象 503、404 或损坏会切换线路，缓存完整时资源请求为零。测试宝塔构建时，将候选包的 `web` 目录传给 `node scripts/art-cache-check.mjs`。实际部署验收时从真实浏览器验证公开美术标签可达性。
+镜像选路回归使用跨域回环服务器，覆盖最快有效清单、对象损坏换源、旧 Worker 自动接管、镜像持续 503 后复用源站，以及缓存完整时零下载。测试宝塔构建时，将候选包的 `web` 目录传给 `node scripts/art-cache-check.mjs`。可用 `LEGACY_ART_WORKER` 指定上个版本所附的 Worker，复测同一浏览器数据升级。实际部署验收时从真实浏览器验证公开美术标签可达性。
+
+`node scripts/salon/frozen-rules-upgrade-check.mjs <旧版 game 目录> <候选版 game 目录>` 使用两份 Windows 试玩网页，验证旧存档的自定义武器射程和无法迁移时保留状态、目录及重试入口。
 
 美术分发变更需依次运行 `npm run build`、`npm run build:admin` 和 `npm run check:art-cache`。最后一项使用独立 Edge 用户目录和临时回环服务器，对生产构建统计首次、重开浏览器、增量更新、校验失败与重试的资源请求，验证管理端、媒体 Range 和进行中的旧标签页。结果及截图在 `output/playwright/art-cache/`。
 

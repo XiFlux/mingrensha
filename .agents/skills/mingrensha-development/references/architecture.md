@@ -41,7 +41,7 @@ src/salon/ui/GameScreen.tsx
 
 主站、管理端和宝塔 ZIP 优先从 GitHub 标签 `art-<清单 SHA-256>` 取媒体。`scripts/publish-art.mjs` 将构建产物验证后发布为仅含清单和加密文件的 Git 树。`public/art-sources-v1.js` 提供候选，Worker 并发验证清单并按实测耗时选站。单文件下载失败时依次换站，全部镜像不可用时核对同站清单并使用随包的 `web/_art/`。显式选择同源优先的页面也可在同源失败时进入镜像测速。两种入口共用按摘要验证的 IndexedDB 对象，正式激活前为本版发布标签。
 
-生产构建时，`scripts/art-pack.mjs` 将 `public/assets/` 转为 `/_art/` 内的清单和按内容寻址的 AES-GCM 对象。HTML 中的清单哈希标识本次美术版本。`public/art-worker.js` 校验对象后写入 IndexedDB，按标签页保存完整版本，拦截同源 `/assets/` 和管理端 `/admin/media/` 的 GET/HEAD。视频与音频支持 Range。新增媒体类型时同时维护 MIME 映射和浏览器验收。账号、上传文件、API、SSE 和引擎沿用各自路径。公网使用 HTTPS。
+生产构建时，`scripts/art-pack.mjs` 将 `public/assets/` 转为 `/_art/` 内的清单和按内容寻址的 AES-GCM 对象。HTML 中分别记录美术清单与 Worker 代码的摘要。下载程序变化时，页面等对应摘要的 Worker 接管后再开始准备资源；同一批下载优先复用最近通过对象校验的来源。`public/art-worker.js` 校验对象后写入 IndexedDB，按标签页保存完整版本，拦截同源 `/assets/` 和管理端 `/admin/media/` 的 GET/HEAD。视频与音频支持 Range。新增媒体类型时同时维护 MIME 映射和浏览器验收。账号、上传文件、API、SSE 和引擎沿用各自路径。公网使用 HTTPS。
 
 ```text
 content/characters/index.json + 各角色目录

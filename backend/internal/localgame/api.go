@@ -3,6 +3,7 @@ package localgame
 import (
 	"encoding/json"
 	"fmt"
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/localgame/current"
 	"strings"
@@ -17,6 +18,12 @@ func (e *Engine) Call(method string, args []json.RawMessage) (result any, err er
 		}
 	}()
 	if name, ok := strings.CutPrefix(method, "salon/"); ok {
+		if name == "restoreBaseRules" {
+			if len(args) != 1 {
+				return nil, fmt.Errorf("需要一份存档基础玩法")
+			}
+			return basepack.RestoreSaved(args[0])
+		}
 		if name == "installCatalog" {
 			if len(args) != 1 {
 				return nil, fmt.Errorf("需要一个完整目录")

@@ -388,33 +388,53 @@ func TestReclaimBotChoosesHighValueCardsAcrossCategories(t *testing.T) {
 	}
 }
 
-func TestReclaimBotPaysHealthOrSkipsWhenCardsAreScarce(t *testing.T) {
+func TestReclaimBotPaymentBalancesSupplyAndSurvival(t *testing.T) {
 	m := combatFixture(t, "xixi")
 	setCombatFamiliar(m, 2)
-	p := combatPlayer(m, 0)
-	setField(p, "hand", array(combatCard("wine-fee", "jiu")))
+	setField(combatPlayer(m, 0), "hand", array(combatCard("wine-fee", "jiu")))
 	combatHealth(m, 2, 6)
-	if !botReclaimPrefersCard(m.state, p) {
+	if !botReclaimPrefersCard(m.state, combatPlayer(m, 0)) {
 		t.Fatal("a low-HP bot with a full deck should pay with a spare card")
 	}
 	setField(m.state, "deck", array())
-	putLostCard(m, combatCard("lost-dodge", "shan"), "discard")
-	p = combatPlayer(m, 0)
-	frame := object(pair{"level", 2.}, pair{"candidates", array("lost-dodge")})
-	options, _ := reclaimCardOptions(m.state, frame)
-	if botReclaimPrefersCard(m.state, p) || !botMayStartReclaim(m.state, frame, p, options) {
-		t.Fatal("scarce cards should make a two-HP bot pay in health for a safe pickup")
+	if botReclaimPrefersCard(m.state, combatPlayer(m, 0)) {
+		t.Fatal("a bot that can survive paying HP should conserve scarce physical cards")
 	}
 	combatHealth(m, 1, 6)
-	if botMayStartReclaim(m.state, frame, p, options) {
-		t.Fatal("one HP and scarce cards should prevent activation")
+	setField(combatPlayer(m, 0), "hand", array(combatCard("expensive-dodge", "shan")))
+	if !botReclaimPrefersCard(m.state, combatPlayer(m, 0)) {
+		t.Fatal("a bot must choose an available safe contribution before a lethal HP payment")
 	}
-	combatHealth(m, 3, 6)
-	putLostCard(m, combatCard("lost-attack", "sha"), "discard")
-	frame = object(pair{"level", 3.}, pair{"candidates", array("lost-attack")})
-	options, _ = reclaimCardOptions(m.state, frame)
-	if botMayStartReclaim(m.state, frame, combatPlayer(m, 0), options) {
-		t.Fatal("level three should not activate when every effect would retire another physical card")
+}
+
+func TestReclaimMandatoryPaymentAfterLastDodge(t *testing.T) {
+	for _, human := range []bool{true, false} {
+		t.Run(fmt.Sprintf("human=%t", human), func(t *testing.T) {
+			m := combatFixture(t, "xixi")
+			setCombatFamiliar(m, 2)
+			combatHealth(m, 1, 6)
+			setField(m.state, "turn", 1.)
+			setField(combatPlayer(m, 0), "hand", array(combatCard("last-dodge", "shan")))
+			setField(combatPlayer(m, 1), "hand", array(combatCard("opposing-slash", "sha")))
+			if err := m.ActWithSelection(1, []byte(`{"type":"PLAY"}`), &LocalSelection{"opposing-slash", []int{0}}); err != nil {
+				t.Fatal(err)
+			}
+			combatAdvance(t, m)
+			combatAct(t, m, 0, []byte(`{"type":"RESPOND","cardId":"last-dodge"}`))
+			setField(combatPlayer(m, 0), "isHuman", human)
+			m = persistedMatch(t, m)
+			combatAct(t, m, 1, []byte(`{"type":"END_TURN"}`))
+			if human {
+				chooseCombat(t, m, "last-dodge")
+				if got := combatOptions(m); !reflect.DeepEqual(got, []V{"hp"}) {
+					t.Fatalf("without a contribution, only HP can pay: %v", got)
+				}
+				chooseCombat(t, m, "hp")
+			}
+			if m.Player(0, "alive") != false || m.Player(0, "hp") != 0. {
+				t.Fatal("the locked skill must cost the last HP even under AI control")
+			}
+		})
 	}
 }
 

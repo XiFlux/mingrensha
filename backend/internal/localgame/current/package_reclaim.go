@@ -171,30 +171,19 @@ func botReclaimContributionValue(s, p, card V) float64 {
 }
 
 func botReclaimPrefersCard(s, p V) bool {
-	if !reclaimCanRetire(s) {
-		return false
-	}
+	hp := number(field(p, "hp"))
 	minimum := 5.
-	if number(field(p, "hp")) <= 2 {
+	if hp <= 1 {
+		// A locked skill still needs payment when the draw pile is running low.
+		// Prefer any contribution that leaves the bot alive to entering dying.
+		minimum = 0.
+	} else if !reclaimCanRetire(s) {
+		return false
+	} else if hp <= 2 {
 		minimum = 3.
 	}
 	for _, c := range contributionCards(p) {
 		if botReclaimContributionValue(s, p, c) >= minimum {
-			return true
-		}
-	}
-	return false
-}
-
-func botMayStartReclaim(s, frame, p V, options *list) bool {
-	if number(field(p, "hp")) <= 1 && !botReclaimPrefersCard(s, p) {
-		return false
-	}
-	if field(frame, "level") != 3. || reclaimCanRetire(s) {
-		return true
-	}
-	for _, option := range options.values {
-		if !cardDealsDamage(s, field(field(option, "card"), "kind")) {
 			return true
 		}
 	}
@@ -307,9 +296,8 @@ func stepReclaim(s, frame V) V {
 		frame = object(pair{"kind", turnLossReclaim}, pair{"stage", "pick"}, pair{"owners", array(owners[1:]...)},
 			pair{"owner", owner}, pair{"skill", skill}, pair{"level", float64(level)},
 			pair{"candidates", field(field(s, "reclaimLosses"), owner)}, pair{"selectedCards", array()}, pair{"batch", array()})
-		options, categories := reclaimCardOptions(s, frame)
-		if !truth(field(p, "alive")) || !awake || missing(skill) || categories == 0 ||
-			(!truth(field(p, "isHuman")) && !botMayStartReclaim(s, frame, p, options)) {
+		_, categories := reclaimCardOptions(s, frame)
+		if !truth(field(p, "alive")) || !awake || missing(skill) || categories == 0 {
 			setField(frame, "stage", "next")
 		} else {
 			s = skillActivationCue(s, owner, str(skill))

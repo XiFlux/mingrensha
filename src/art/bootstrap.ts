@@ -13,7 +13,11 @@ type ArtMessage = ArtProgress | ArtRoute | { type: 'pending' | 'ready' } | { typ
 
 // The build selects the preferred route. The worker can fall back to the other.
 const delivery = import.meta.env.VITE_MRS_ART_DELIVERY === 'local' ? 'local-v1' : 'github-v1';
-const workerPath = `/art-worker.js?delivery=${delivery}`;
+const workerRevision = document.querySelector<HTMLMetaElement>('meta[name="mrs-art-worker"]')?.content;
+const workerQuery = new URLSearchParams({delivery});
+if (workerRevision) workerQuery.set('v', workerRevision);
+// A new page must wait for the updated worker, even when the delivery mode is unchanged.
+const workerPath = '/art-worker.js?' + workerQuery;
 const setupTimeout = 30_000;
 
 async function getController(): Promise<ServiceWorker> {

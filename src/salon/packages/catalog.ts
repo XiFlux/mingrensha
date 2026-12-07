@@ -235,16 +235,19 @@ export function preparePackageCatalog(){
     if(official.baseRules)baseRules=official.baseRules;
     const records=typeof indexedDB==='undefined'?[]:await storedPackages().catch(()=>[]);
     for(const stored of records){
+      const previous=installed.get(stored.id);
+      if(previous?.sha===stored.sha)continue;
       const entry=materialize(stored.bytes);
       installed.set(entry.id,entry);
+      previous?.urls.forEach(releaseBlob);
     }
     local=compose(installed.values());
     activate(local);
-    await restoreSavedMatch();
     startMatchCleanup(
       () => withStore('matches', 'readonly', store => store.getAllKeys()),
       deleteSnapshot,
     );
+    await restoreSavedMatch();
   })().catch(e=>{prepared=undefined;throw e;});
 }
 let mutation=Promise.resolve();
@@ -340,6 +343,7 @@ async function restoreSavedMatch(){
   try{
     const raw=sessionStorage.getItem(stateKey);if(!raw){await discardLocalMatch();return;}
     const record=await withStore<FrozenMatch|undefined>('matches','readonly',s=>s.get(meta.id));
+    if(!record && meta.catalog!==local.id)throw Error('缺少这局使用的角色目录。');
     const replacements=new Map<string,string>();
     if(record){
       if(import.meta.env.MODE!=='portable' && location.hostname!=='salon.localhost' && location.protocol!=='file:') {
@@ -347,15 +351,26 @@ async function restoreSavedMatch(){
         for(const [path,source] of repaired)replacements.set(path,source);
       }
       for(const [old,blob] of record.media){const fresh=keepBlob(blob);replacements.set(old,fresh);originalURL.set(fresh,old);recoveredURLs.push(fresh);}
-      const fix=(_k:string,v:unknown)=>typeof v==='string'?(replacements.get(v)??v):v;
-      const catalog=JSON.parse(JSON.stringify(record.catalog),fix) as Catalog;
-      pinnedSkins=record.skins;activate(catalog);
-    }else if(meta.catalog!==local.id){await discardLocalMatch();return;}
-    const saved=JSON.parse(raw,(_k,v)=>typeof v==='string'?(replacements.get(v)??v):v) as {id:string;state:GameState};
-    if(saved.id!==meta.id||!saved.state?.players?.length){await discardLocalMatch();return;}
+    }
+    const replaceURLs=(_key:string,value:unknown)=>typeof value==='string'?(replacements.get(value)??value):value;
+    const saved=JSON.parse(raw,replaceURLs) as {id:string;state:GameState};
+    if(saved.id!==meta.id||!saved.state?.players?.length)throw Error('对局数据不完整。');
     const state=callLocalEngine<GameState>('salon/restoreDuelState',[saved.state]);
+    if(record){
+      const catalog=JSON.parse(JSON.stringify(record.catalog),replaceURLs) as Catalog;
+      if(catalog.baseRules)catalog.baseRules=callLocalEngine<BaseRules>('salon/restoreBaseRules',[catalog.baseRules]);
+      activate(catalog);
+      pinnedSkins=record.skins;
+    }
     recovered={id:meta.id,config:meta.config,state};liveMatch=meta.id;
-  }catch{await discardLocalMatch();}
+  }catch(error){
+    // The source snapshot and its session references are needed for another attempt.
+    recoveredURLs.forEach(releaseBlob);
+    recoveredURLs=[];
+    originalURL.clear();
+    const reason=error instanceof Error?error.message:'读取对局时出错。';
+    throw Error('暂时无法继续对局，原存档已保留。'+reason);
+  }
 }
 export const recoveredMatch=()=>recovered;
 export function rememberMatch(id:string,config:GameConfig) {

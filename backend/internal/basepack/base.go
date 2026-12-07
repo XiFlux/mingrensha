@@ -184,6 +184,8 @@ type outcome struct {
 	Title            string   `json:"title"`
 }
 
+const maxBaseBytes = 4 << 20
+
 func Validate(raw json.RawMessage) error {
 	var def struct {
 		FormatVersion int                        `json:"formatVersion"`
@@ -199,7 +201,7 @@ func Validate(raw json.RawMessage) error {
 		Profiles      map[string]profile         `json:"profiles"`
 		Victories     map[string][]outcome       `json:"victories"`
 	}
-	if len(raw) > 4<<20 {
+	if len(raw) > maxBaseBytes {
 		return errors.New("基础玩法包过大")
 	}
 	if err := json.Unmarshal(Freeze(raw), &def); err != nil {

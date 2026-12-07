@@ -55,7 +55,7 @@ function compileArt(artDir) {
 
 /** Both HTML entry points pin their own build's manifest. The offline desktop keeps disk URLs. */
 export function artPack({ admin = false } = {}) {
-  let pack, standaloneCore = false;
+  let pack, workerRevision, standaloneCore = false;
   return {
     name: 'mingrensha-art-pack',
     apply: (_, env) => env.command === 'build' && env.mode !== 'portable',
@@ -63,11 +63,19 @@ export function artPack({ admin = false } = {}) {
       standaloneCore = env.mode === 'core';
       return {build: {copyPublicDir: false}};
     },
-    buildStart() { if (!standaloneCore) pack = compileArt(join(publicDir, 'assets')); },
+    buildStart() {
+      if (standaloneCore) return;
+      pack = compileArt(join(publicDir, 'assets'));
+      workerRevision = sha256(Buffer.concat(['art-worker.js', 'art-sources-v1.js']
+        .map(file => readFileSync(join(publicDir, file)))));
+    },
     transformIndexHtml() {
       if (standaloneCore) return;
       const content = `/_art/manifests/${pack.version}.json`;
-      return [{ tag: 'meta', attrs: { name: 'mrs-art-manifest', content }, injectTo: 'head' }];
+      return [
+        {tag: 'meta', attrs: {name: 'mrs-art-manifest', content}, injectTo: 'head'},
+        {tag: 'meta', attrs: {name: 'mrs-art-worker', content: workerRevision}, injectTo: 'head'},
+      ];
     },
     writeBundle(output) {
       // dist/admin and dist share this on-disk pack, even for a standalone admin build.
