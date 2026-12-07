@@ -11,7 +11,7 @@ import { createCharacterUpdate } from './fixtures/character-package-update.mjs';
 import { checkPublishedPackages } from './official-packages.mjs';
 
 const repo = fileURLToPath(new URL('../', import.meta.url));
-const dist = path.join(repo, 'dist');
+const dist = path.resolve(process.argv[2] ?? path.join(repo, 'dist'));
 const output = path.join(repo, 'output/playwright/art-cache');
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const blobPath = hash => '/_art/blobs/' + hash + '.bin';
@@ -83,6 +83,20 @@ assert.equal(checkPublishedPackages(fixture.index, packageFiles), allPackages);
 const packageBytes = Buffer.from(JSON.stringify({...manifest,files:packageFiles}));
 const packagePath = manifestPath(packageBytes);
 overrides.set(packagePath, packageBytes);
+function extendRelease(files, name) {
+  const entry = newJPEG('/assets/testing/' + name + '.jpg', name);
+  files = [...files, entry];
+  const bytes = Buffer.from(JSON.stringify({...manifest, files}));
+  const url = manifestPath(bytes);
+  overrides.set(url, bytes);
+  return {entry, url, files};
+}
+const originDown = extendRelease(packageFiles, 'origin-503');
+const primaryDown = extendRelease(originDown.files, 'primary-503');
+const allMirrorsDown = extendRelease(primaryDown.files, 'mirrors-503');
+const primaryObjectDown = extendRelease(allMirrorsDown.files, 'object-503');
+const originManifests = new Set([originalPath, allMirrorsDown.url, primaryObjectDown.url]);
+const originObjects = new Set([blobPath(allMirrorsDown.entry.hash)]);
 let damagePackage = true;
 const requests = [];
 const mirrorLog = [];
@@ -101,7 +115,7 @@ const mime = {
 };
 // Even the valid mirrors run on different origins. Edge applies CORS and follows
 // redirects exactly as it does when the remote serves GitHub-hosted resources.
-const mirrorNames = ['slow', 'html', 'no-cors', 'bad-digest', 'fast'];
+const mirrorNames = ['slow', 'html', 'no-cors', 'bad-digest', 'fast', 'manifest-503'];
 const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
   for (const header of ['cookie', 'authorization', 'referer']) {
     if (req.headers[header]) privateHeadersSent.add(header);
@@ -118,6 +132,10 @@ const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
   try {
     if (file === 'manifest.json') {
       mirrorLog.push({name, event: 'probe'});
+      if (name === 'manifest-503' || manifestURL === allMirrorsDown.url || (name === 'fast' && manifestURL === primaryDown.url)) {
+        mirrorLog.push({name, event: 'probe-finished', status: 503});
+        return res.writeHead(503).end();
+      }
       let bytes = manifestURL === originalPath ? manifestBytes : overrides.get(manifestURL);
       if (name === 'html') bytes = Buffer.from('<html>mirror landing page</html>');
       if (name === 'bad-digest') bytes = Buffer.concat([bytes, Buffer.from('\n')]);
@@ -140,6 +158,7 @@ const mirrors = mirrorNames.map(name => createServer(async (req, res) => {
     mirrorLog.push({name, event: 'blob', resource});
     if (resource === heldBlob) await lastObjectGate;
     if (name === 'fast' && resource === blobPath(replacement.hash)) return res.writeHead(404).end();
+    if (name === 'fast' && resource === blobPath(primaryObjectDown.entry.hash)) return res.writeHead(503).end();
     let bytes = overrides.get(resource) ?? await readFile(path.join(dist, resource));
     if ((resource === blobPath(addition.hash) && (corrupt || name === 'fast')) || (resource === blobPath(newArchive.hash) && damagePackage)) {
       // Return a normal 200 of the expected length with a bad authentication tag.
@@ -175,7 +194,8 @@ const server = createServer(async (req, res) => {
       return res.end('function artSources(version) { return ' + JSON.stringify(sources) +
         '.map(source => ({ name: source.name, base: source.base + version + "/" })); }');
     }
-    if (pathname.startsWith('/_art/blobs/')) return res.writeHead(404).end();
+    if (pathname.startsWith('/_art/manifests/') && !originManifests.has(pathname)) return res.writeHead(503).end();
+    if (pathname.startsWith('/_art/blobs/') && !originObjects.has(pathname)) return res.writeHead(404).end();
     let bytes;
     if (pathname === '/' || pathname === '/admin/') {
       res.setHeader('Content-Type', 'text/html');
@@ -276,6 +296,8 @@ try {
   assert.ok(coldDownloads.every(record => record.name === 'fast'), 'Fastest valid mirror serves every cold-start object');
   assert.deepEqual(coldDownloads.map(record => record.resource).sort(), objects.map(blobPath).sort(),
     'Two simultaneous cold opens share every download');
+  assert.ok(mirrorLog.some(record => record.name === 'manifest-503' && record.status === 503), 'A mirror failed its manifest request');
+  assert.deepEqual(requests.filter(url => url.startsWith('/_art/')), [], 'Production prefers GitHub even when the bundled origin is up');
   await checkPlayback(first);
   report.firstInstall = {simultaneousTabs: 2, paths: manifest.files.length, blobs: objects.length,
     downloadBytes: manifest.files.filter((f,i,a) => a.findIndex(other => other.hash === f.hash) === i)
@@ -285,6 +307,7 @@ try {
   context = undefined;
 
   const warmStart = mirrorLog.length;
+  const warmOrigin = requests.length;
   context = await launch();
   const previous = await context.newPage();
   await previous.goto(gameURL, {waitUntil: 'domcontentloaded'});
@@ -301,6 +324,7 @@ try {
   assert.equal(await digestAt(admin, changed.path.replace('/assets/', '/admin/media/')), changed.hash);
   await admin.close();
   assert.deepEqual(mirrorLog.slice(warmStart), [], 'Restart and admin require neither mirror probes nor artwork downloads');
+  assert.deepEqual(requests.slice(warmOrigin).filter(url => url.startsWith('/_art/')), [], 'Restart and admin do not check the origin manifest either');
   report.repeatVisit = {blobs: 0, browserRestart: true, imageDecoded: true, videoRange: 206, apiResponses: counters};
 
   const upgradeStart = mirrorLog.length;
@@ -359,7 +383,7 @@ try {
   await retryPackage.click();
   await gameReady(changedPackTab);
   assert.deepEqual(blobRequestsSince(resumeAt).map(r => r.resource),[blobPath(newArchive.hash)],
-    'Retry reuses the verified catalog and the unchanged seventeen packages');
+    'Retry reuses the verified catalog and all unchanged packages');
   assert.equal(await digestAt(changedPackTab,newArchive.path),fixture.pack.sha256);
   assert.equal(await digestAt(changedPackTab,indexURL),newIndex.hash);
   assert.equal(await changedPackTab.evaluate(async url => (await fetch(url)).status,oldArchive),404);
@@ -374,17 +398,53 @@ try {
     characters:released.characters.length,archives:allPackages,unchangedArchives:allPackages-1,
     downloadedObjects:2, downloadedBytes:newIndex.bytes + newArchive.bytes + 56, resumeObjects:1,
     warmObjects:0, oldTabPreserved:true, rulesDigestUnchanged:true};
-  // A new HTML version can reach the site before its GitHub tag is available.
+  // If neither route has the HTML's exact release, it cannot install media.
   const unavailableStart = mirrorLog.length;
   current = manifestPath(Buffer.from('unpublished release'));
   const unavailable = await context.newPage();
   await unavailable.goto(gameURL, {waitUntil: 'domcontentloaded'});
   await unavailable.getByRole('button', {name: /重试|重新/}).waitFor();
   assert.match(await unavailable.locator('#art-detail').innerText(), /GitHub/);
-  assert.deepEqual(blobRequestsSince(unavailableStart), [], 'No media download starts without a verified remote release');
+  assert.deepEqual(blobRequestsSince(unavailableStart), [], 'No media download starts without a verified manifest');
   assert.equal(await digestAt(next, changed.path), replacement.hash);
   await unavailable.close();
-  assert.equal(requests.some(url => url.startsWith('/_art/blobs/')), false, 'Game origin never serves encrypted media for the new page');
+  assert.equal(requests.some(url => url.startsWith('/_art/blobs/')), false, 'No indexed object needed the origin until the dedicated fallback scenario');
+
+  async function checkFallback(release, expectedMirrors, expectedOrigin, localFirst = false) {
+    const start = mirrorLog.length;
+    const fromOrigin = requests.length;
+    current = release.url;
+    const page = await context.newPage();
+    if (localFirst) {
+      // Exercise pages that explicitly prefer the bundle, including old Baota builds.
+      await page.addInitScript(() => {
+        const post = ServiceWorker.prototype.postMessage;
+        ServiceWorker.prototype.postMessage = function (message, ...args) {
+          const adapted = message?.type === 'prepare-art' ? {...message, delivery:'local-v1'} : message;
+          return post.call(this, adapted, ...args);
+        };
+      });
+    }
+    await page.goto(gameURL, {waitUntil:'domcontentloaded'});
+    await gameReady(page);
+    assert.equal(await digestAt(page, release.entry.path), release.entry.hash);
+    assert.deepEqual(blobRequestsSince(start), expectedMirrors.map(name => ({name, event:'blob', resource:blobPath(release.entry.hash)})));
+    assert.deepEqual(requests.slice(fromOrigin).filter(url => url.startsWith('/_art/')), expectedOrigin);
+    const warmMirror = mirrorLog.length, warmOrigin = requests.length;
+    await page.reload({waitUntil:'domcontentloaded'});
+    await gameReady(page);
+    assert.deepEqual(mirrorLog.slice(warmMirror), []);
+    assert.deepEqual(requests.slice(warmOrigin).filter(url => url.startsWith('/_art/')), []);
+    await page.close();
+  }
+  await checkFallback(originDown, ['fast'], [originDown.url], true);
+  report.sameOrigin503FallsBackToGitHub = 'fast';
+  await checkFallback(primaryDown, ['slow'], []);
+  report.fastMirror503UsesNextVerifiedMirror = 'slow';
+  await checkFallback(allMirrorsDown, [], [allMirrorsDown.url, blobPath(allMirrorsDown.entry.hash)]);
+  report.allMirrorManifests503UseBundledOrigin = 'one changed object';
+  await checkFallback(primaryObjectDown, ['fast', 'slow'], []);
+  report.fastMirrorObject503UsesNextVerifiedMirror = 'slow';
   assert.ok(blobRequestsSince(0).every(record => ['fast', 'slow'].includes(record.name)),
     'Unverified, non-CORS and HTML mirrors are never used for media');
   assert.deepEqual([...privateHeadersSent], [], 'Remote mirrors receive no game-site credentials or referrer');

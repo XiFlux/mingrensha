@@ -85,3 +85,53 @@ func TestFormalNewDrawCard(t *testing.T) {
 		}
 	}
 }
+
+func TestFormalWorkbenchPublishesExecutablePeachAttack(t *testing.T) {
+	ctx := context.Background()
+	db := testutil.Database(t)
+	stageOfficialPacks(t, db)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(db.ImportCatalog(ctx, seed.Catalog))
+	must(db.SeedOfficialCatalog(ctx))
+	admin, err := db.InitializeAdministrator(ctx, "effect_editor", "测试编辑", "test-hash")
+	must(err)
+	draft, err := db.CatalogDraft(ctx, admin.ID)
+	must(err)
+	var base struct{ Cards map[string]map[string]any }
+	must(json.Unmarshal(draft.Document.BaseRules, &base))
+	card := base.Cards["tao"]
+	for _, use := range []string{"attack", "counter"} {
+		input, e := json.Marshal(map[string]any{"card": card, "effect": map[string]any{"use": use, "amount": 1}})
+		must(e)
+		if _, e = db.SaveFormalRules(ctx, admin.ID, draft.Revision, "cards", "tao", input, "校验不可执行的结算"); !errors.Is(e, store.ErrInvalid) {
+			t.Fatalf("saved an invalid %s effect: %v", use, e)
+		}
+	}
+	card["needsTarget"] = true
+	attack, err := json.Marshal(map[string]any{
+		"card": card, "effect": map[string]any{"use": "attack", "amount": 1, "needsTarget": true},
+	})
+	must(err)
+	draft, err = db.SaveFormalRules(ctx, admin.ID, draft.Revision, "cards", "tao", attack, "将桃改为攻击")
+	must(err)
+	published, err := db.PublishCatalog(ctx, admin.ID, draft.Revision, "发布攻击效果")
+	must(err)
+	doc, err := db.CatalogRelease(ctx, published.BaseReleaseID)
+	must(err)
+	two := 2
+	for _, platform := range []string{"local", "online"} {
+		result, e := current.RunDraftTrial(ctx, doc, current.TrialConfig{
+			Mode: "landlord3", Platform: platform, Seed: 117, Characters: []string{"daili", "jiang", "lanping"},
+			Play: &current.TrialPlay{Hands: [][]string{{"tao"}, {"jiu"}, {}}, Health: []*int{&two}, Targets: []int{1}},
+		})
+		must(e)
+		if result.Phase != "play" || result.Players[0].HP != 2 || result.Players[1].HP != result.Players[1].MaxHP-1 {
+			t.Fatalf("%s did not resolve the published attack: %+v", platform, result.Players)
+		}
+	}
+}

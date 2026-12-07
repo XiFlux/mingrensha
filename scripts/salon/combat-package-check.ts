@@ -117,4 +117,34 @@ function reload(s: GameState): GameState { return JSON.parse(JSON.stringify(s));
   assert.deepEqual(s.boardCues?.flatMap(c=>c.kind==='volley-projectile'?[[c.pid,c.target,c.amount]]:[]),[[0,1,2],[0,2,2]]);
   assert.ok(!('combatStack' in s));
 }
+{
+  let s = createGame({mode:'landlord3', seed:117, chars:['daili','gaoyu_haosi','lanping'], humanIds:[0,1,2]});
+  Object.assign(s, {phase:'play', turn:0, pending:null, effectQueue:[], skillPrompt:null, ask:null});
+  s.players[0].hp = 4;
+  s.players[0].hand = [card('opening-duel','juedou'), card('landlord-slash','sha')];
+  s.players[1].hp = s.players[1].maxHp = 1;
+  s.players[1].hand = [card('last-slash','sha')];
+  s.players[2].hand = [];
+  s = reducer(s,{type:'AI_PLAY',playerId:0,cardId:'opening-duel',target:1});
+  s = reducer(s,{type:'RESOLVE'});
+  assert.equal(s.phase,'respond');
+  assert.equal(s.ask?.playerId,1);
+  const pending = s.pending;
+  assert.equal(pending?.type,'duel');
+  if (pending?.type !== 'duel') throw Error('Expected the duel response');
+  s = reducer(reload({...s,viewerId:1}),{type:'RESPOND',cardId:'last-slash'});
+  assert.equal(s.players[1].alive,false);
+  assert.equal(s.players[2].alive,true);
+  // Cover both the new snapshot and the window already serialized by previous builds.
+  const stale: GameState = {...s,phase:'respond',pending:{...pending,cur:0},ask:{playerId:0,need:'sha',text:'legacy prompt'}};
+  for (const snapshot of [s, stale]) {
+    const restored = callLocalEngine<GameState>('salon/restoreDuelState', [reload(snapshot)]);
+    assert.equal(restored.phase,'play');
+    assert.equal(restored.ask,null);
+    assert.equal(restored.pending,null);
+    assert.equal(restored.players[0].hp,4);
+    assert.deepEqual(restored.players[0].hand.map(c=>c.id),['landlord-slash']);
+  }
+  console.log('✓ DuelWithLastSlashStaysClosedAfterLocalReload');
+}
 console.log('Official familiar and volley mechanics, serialized choices, public cues and private projections pass in Go/Wasm.');

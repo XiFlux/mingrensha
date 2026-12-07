@@ -143,6 +143,64 @@ func retirePhysicalCard(s, card V) V {
 	return object(spread{s}, pair{"removedCards", array(spread{field(s, "removedCards")}, card)})
 }
 
+func reclaimCanRetire(s V) bool {
+	drawSupply := len(items(field(s, "deck"))) + len(items(field(s, "discard")))
+	circulating, alive := drawSupply, 0
+	for _, entry := range items(field(s, "table")) {
+		if !truth(field(field(entry, "card"), "virtual")) {
+			circulating++
+		}
+	}
+	for _, p := range items(field(s, "players")) {
+		if truth(field(p, "alive")) {
+			alive++
+			circulating += len(heldPhysicalCards(p))
+		}
+	}
+	// Allow roughly two rounds of normal draws in the supply and keep enough
+	// physical cards for a further cycle even when several seats hold full hands.
+	return drawSupply >= 4*alive+4 && circulating > 10*alive+12
+}
+
+func botReclaimContributionValue(s, p, card V) float64 {
+	if ownsMechanic(p, "hand-health-cap") && handHealthLimit(p) == 1 &&
+		truth(findPack(realHand(p), field(card, "id"))) {
+		return -1
+	}
+	return number(cheapness(p, card, s))
+}
+
+func botReclaimPrefersCard(s, p V) bool {
+	if !reclaimCanRetire(s) {
+		return false
+	}
+	minimum := 5.
+	if number(field(p, "hp")) <= 2 {
+		minimum = 3.
+	}
+	for _, c := range contributionCards(p) {
+		if botReclaimContributionValue(s, p, c) >= minimum {
+			return true
+		}
+	}
+	return false
+}
+
+func botMayStartReclaim(s, frame, p V, options *list) bool {
+	if number(field(p, "hp")) <= 1 && !botReclaimPrefersCard(s, p) {
+		return false
+	}
+	if field(frame, "level") != 3. || reclaimCanRetire(s) {
+		return true
+	}
+	for _, option := range options.values {
+		if !cardDealsDamage(s, field(field(option, "card"), "kind")) {
+			return true
+		}
+	}
+	return false
+}
+
 func reclaimCardLabel(s, card V) V {
 	suit := field(vSUIT_SYMBOL, field(card, "suit"))
 	rank := field(card, "rank")
@@ -249,8 +307,9 @@ func stepReclaim(s, frame V) V {
 		frame = object(pair{"kind", turnLossReclaim}, pair{"stage", "pick"}, pair{"owners", array(owners[1:]...)},
 			pair{"owner", owner}, pair{"skill", skill}, pair{"level", float64(level)},
 			pair{"candidates", field(field(s, "reclaimLosses"), owner)}, pair{"selectedCards", array()}, pair{"batch", array()})
-		_, categories := reclaimCardOptions(s, frame)
-		if !truth(field(p, "alive")) || !awake || missing(skill) || categories == 0 {
+		options, categories := reclaimCardOptions(s, frame)
+		if !truth(field(p, "alive")) || !awake || missing(skill) || categories == 0 ||
+			(!truth(field(p, "isHuman")) && !botMayStartReclaim(s, frame, p, options)) {
 			setField(frame, "stage", "next")
 		} else {
 			s = skillActivationCue(s, owner, str(skill))

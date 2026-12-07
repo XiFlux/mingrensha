@@ -50,8 +50,9 @@ func directPlay(args ...V) V {
 			if truth(or(binary("===", target, undef), func() V { return !truth(method(legalTargets(vs, pid, vc), "includes", target)) })) {
 				return vs
 			}
-			var dmg V = binary("+", field(effect, "amount"), or(field(field(field(vs, "players"), pid), "drunk"), func() V { return float64(0) }))
-			var vnext V = pushLog(vs, concat("", who, " 对 ", nameOf(vs, target), " 使用【杀】", choose(binary(">", dmg, float64(1)), func() V { return "（酒）" }, func() V { return "" }), "。"))
+			drunk := number(packField(field(field(vs, "players"), pid), "drunk", 0.))
+			dmg := number(field(effect, "amount")) + drunk
+			var vnext V = pushLog(vs, concat("", who, " 对 ", nameOf(vs, target), " 使用", cardLabel(vc, vs), choose(drunk > 0, func() V { return "（酒）" }, func() V { return "" }), "。"))
 			vnext = updatePlayer(vnext, pid, fn(func(args ...V) V {
 				var vp V = argument(args, 0)
 				return object(spread{vp}, pair{"drunk", float64(0)})
@@ -90,7 +91,7 @@ func directPlay(args ...V) V {
 			var pd V = choose(binary("===", field(effect, "use"), "duel"), func() V {
 				return object(pair{"type", "duel"}, pair{"cardKind", field(vc, "kind")}, pair{"source", pid}, pair{"target", target}, pair{"cur", target})
 			}, func() V {
-				return object(pair{"type", "take"}, pair{"mode", choose(field(effect, "use") == "steal", func() V { return "shun" }, func() V { return "chai" })}, pair{"source", pid}, pair{"target", target})
+				return object(pair{"type", "take"}, pair{"cardKind", field(vc, "kind")}, pair{"mode", choose(field(effect, "use") == "steal", func() V { return "shun" }, func() V { return "chai" })}, pair{"source", pid}, pair{"target", target})
 			})
 			return playCard(vnext, pid, field(vc, "id"), pd, concat("→ ", nameOf(vs, target), ""))
 		}

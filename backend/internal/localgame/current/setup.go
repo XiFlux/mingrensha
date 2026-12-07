@@ -468,11 +468,7 @@ func newGame(config V, privateCardIDs bool) V {
 		if skill := combatSkill(p, phaseUseAwakening); !missing(skill) {
 			setField(p, "packMarks", setFamiliarMark(p, skill, 1, false))
 		}
-		if ownsMechanic(p, "hand-health-cap") {
-			limit := handHealthLimit(p)
-			setField(p, "maxHp", limit)
-			setField(p, "hp", min(number(field(p, "hp")), limit))
-		}
+		initializeHandHealth(p)
 	}
 	setField(vs, "packSubscriptions", buildSubscriptions(players))
 	var anliu V = object()

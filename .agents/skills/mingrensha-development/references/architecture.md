@@ -39,7 +39,7 @@ src/salon/ui/GameScreen.tsx
 
 ## 内容与生成链路
 
-v0.1.5.14 的生产入口让 Worker 从 GitHub 标签 `art-<清单 SHA-256>` 取媒体。`scripts/publish-art.mjs` 将构建产物验证后发布为仅含清单和加密文件的 Git 树。`public/art-sources-v1.js` 提供候选，Worker 并发验证清单、按实测耗时选站，单文件下载失败时换站。兼容 v0.1.5.13 的同源下载协议，已校验的对象继续使用同一 IndexedDB。普通生产构建仍应先发布标签再激活；宝塔 ZIP 构建为主站和管理端选择同源分发，从随包附带的 `web/_art/` 加载，无需发布 GitHub 标签。
+主站、管理端和宝塔 ZIP 优先从 GitHub 标签 `art-<清单 SHA-256>` 取媒体。`scripts/publish-art.mjs` 将构建产物验证后发布为仅含清单和加密文件的 Git 树。`public/art-sources-v1.js` 提供候选，Worker 并发验证清单并按实测耗时选站。单文件下载失败时依次换站，全部镜像不可用时核对同站清单并使用随包的 `web/_art/`。显式选择同源优先的页面也可在同源失败时进入镜像测速。两种入口共用按摘要验证的 IndexedDB 对象，正式激活前为本版发布标签。
 
 生产构建时，`scripts/art-pack.mjs` 将 `public/assets/` 转为 `/_art/` 内的清单和按内容寻址的 AES-GCM 对象。HTML 中的清单哈希标识本次美术版本。`public/art-worker.js` 校验对象后写入 IndexedDB，按标签页保存完整版本，拦截同源 `/assets/` 和管理端 `/admin/media/` 的 GET/HEAD。视频与音频支持 Range。新增媒体类型时同时维护 MIME 映射和浏览器验收。账号、上传文件、API、SSE 和引擎沿用各自路径。公网使用 HTTPS。
 
@@ -61,7 +61,7 @@ Go 能力与预设
 
 `src/content/catalog.ts` 维护内置目录、后端发布目录刷新、模式覆盖与对局锁定。角色包房间在创建时固定已发布目录。后台更新后，进行中的角色包房继续使用原有资料。
 
-`backend/internal/characterpkg/` 处理包，`internal/content/` 验证目录与资源，`internal/localcaps/` 和两端 `package_runtime.go` 参与能力声明与执行。`implementation.handler` 引用已实现能力；需要配套能力的复杂技能也要通过依赖校验。
+`backend/internal/characterpkg/` 处理包，`internal/content/` 验证目录与资源，`internal/localcaps/` 和两端 `package_runtime.go` 参与历史能力声明与执行。正式 v2 的 Go 校验和 JS 打包共用 `backend/internal/ruleprogram/engine_requirements.json`，从默认和模式覆盖的技能程序推导清单中的引擎能力。
 
 ## 展示、账号、管理和部署
 

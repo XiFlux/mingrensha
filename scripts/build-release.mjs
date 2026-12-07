@@ -21,8 +21,8 @@ if (!process.env.npm_execpath) throw new Error('Use npm run build:release');
 const label = `mingrensha-v${version}`; const zip = join(out, `${label}-baota-linux-amd64.zip`);
 if (existsSync(zip)) throw new Error(`Archive already exists: ${zip}`);
 console.log(`Building native Linux Baota package ${version}`);
-// The Baota archive includes the complete sealed art tree; use its own origin.
-const webEnv = { ...process.env, VITE_MRS_ART_DELIVERY: 'local' };
+// Keep the sealed art tree as a fallback and use the GitHub mirrors first.
+const webEnv = { ...process.env, VITE_MRS_ART_DELIVERY: 'github' };
 run(process.execPath, [process.env.npm_execpath, 'run', 'build'], {env: webEnv});
 run(process.execPath, [process.env.npm_execpath, 'run', 'build:admin'], {env: webEnv});
 run(process.execPath, [join(root, 'scripts/check-static-build.mjs')]);

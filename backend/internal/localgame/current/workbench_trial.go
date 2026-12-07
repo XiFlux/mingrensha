@@ -164,12 +164,21 @@ func trialPlay(ctx context.Context, m *Match, play *TrialPlay, out *TrialResult)
 		p := players[seat]
 		setField(p, "hand", hand)
 		setField(p, "isHuman", true)
+		initializeHandHealth(p)
+	}
+	for seat, p := range players {
 		if seat < len(play.Health) && play.Health[seat] != nil {
 			hp := *play.Health[seat]
 			if hp < 1 || hp > idx(field(p, "maxHp")) {
 				return fmt.Errorf("%d 号位体力超出范围", seat+1)
 			}
 			setField(p, "hp", float64(hp))
+		}
+		if field(p, "maxHp") == 0. {
+			// This seat starts out eliminated. The fixture does not represent a
+			// card loss during play and does not trigger death compensation.
+			setField(p, "alive", false)
+			setField(p, "roleOpen", true)
 		}
 	}
 	deck := array()
@@ -178,6 +187,11 @@ func trialPlay(ctx context.Context, m *Match, play *TrialPlay, out *TrialResult)
 	setField(m.state, "mulligan", nil)
 	setField(m.state, "turn", 0.)
 	setField(m.state, "phase", "play")
+	if result := checkResult(m.state); truth(result) {
+		setField(m.state, "result", result)
+		setField(m.state, "phase", "over")
+		return nil
+	}
 	targets := play.Targets
 	if targets == nil {
 		targets = []int{}

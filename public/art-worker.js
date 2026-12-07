@@ -112,6 +112,31 @@ async function scanMirrors(version, port) {
   return {bytes: valid[0].bytes, sources: valid.map(result => result.source)};
 }
 
+async function scanOrigin(version) {
+  const bytes = await verifiedManifest('/_art/manifests/' + version + '.json', version, {deadlineMs: 5000});
+  return {bytes, sources: [{base: '/_art/', name: '游戏服务器', idleMs: 45000}]};
+}
+
+function getArtRoute(version, port, github) {
+  const mirror = () => scanMirrors(version, port);
+  const origin = () => scanOrigin(version);
+  const [primary, secondary] = github ? [mirror, origin] : [origin, mirror];
+  let selection, fallback;
+  const trySecondary = () => (fallback ??= secondary());
+  const select = async () => {
+    try {
+      return {...await primary(), trySecondary};
+    } catch (first) {
+      try {
+        return await trySecondary();
+      } catch (second) {
+        throw new Error('GitHub 下载线路和游戏服务器均未取得有效的本版资源清单。' + first.message + '；' + second.message);
+      }
+    }
+  };
+  return () => (selection ??= select());
+}
+
 function parseManifest(bytes) {
   const manifest = JSON.parse(new TextDecoder().decode(bytes));
   if (manifest.schema !== 1 || !Array.isArray(manifest.files) || atob(manifest.key).length !== 32) {
@@ -140,40 +165,54 @@ function objectId(manifest, entry) {
   return manifest.key + '/' + entry.hash;
 }
 
-async function loadObject(entry, key, sources, progress, notify, port) {
+async function loadObject(entry, key, route, progress, notify, port) {
   // Progress counts each byte position once, including when a partial transfer switches mirrors.
   let furthest = 0;
   let lastError;
-  for (const source of [...sources]) {
-    let received = 0;
+  async function downloadFrom(sources) {
+    for (const source of [...sources]) {
+      let received = 0;
+      try {
+        const packed = await download(source.base + 'blobs/' + entry.hash + '.bin', entry.bytes + 28, {
+          idleMs: source.idleMs ?? 12000,
+          report(size) {
+            received += size;
+            if (received > furthest) {
+              progress.loaded += received - furthest;
+              furthest = received;
+              notify(false);
+            }
+          },
+        });
+        if (packed.length !== entry.bytes + 28 || await sha256(await decrypt(key, packed)) !== entry.hash) {
+          throw new Error('资源内容校验失败');
+        }
+        return packed;
+      } catch (error) {
+        lastError = error;
+        if (sources.length > 1 && sources[0] === source) {
+          sources.push(sources.shift());
+          port.postMessage({type: 'source', name: sources[0].name});
+        }
+      }
+    }
+  }
+  const packed = await downloadFrom(route.sources);
+  if (packed) return packed;
+  if (route.trySecondary) {
     try {
-      const packed = await download(source.base + 'blobs/' + entry.hash + '.bin', entry.bytes + 28, {
-        idleMs: source.name ? 12000 : 45000,
-        report(size) {
-          received += size;
-          if (received > furthest) {
-            progress.loaded += received - furthest;
-            furthest = received;
-            notify(false);
-          }
-        },
-      });
-      if (packed.length !== entry.bytes + 28 || await sha256(await decrypt(key, packed)) !== entry.hash) {
-        throw new Error('资源内容校验失败');
-      }
-      return packed;
-    } catch (error) {
-      lastError = error;
-      if (sources.length > 1 && sources[0] === source) {
-        sources.push(sources.shift());
-        port.postMessage({type: 'source', name: sources[0].name});
-      }
+      const {sources} = await route.trySecondary();
+      port.postMessage({type: 'source', name: sources[0].name});
+      const backup = await downloadFrom(sources);
+      if (backup) return backup;
+    } catch {
+      // The final object download error is more specific than an absent backup manifest.
     }
   }
   throw lastError;
 }
 
-async function installObjects(manifest, port, getMirrors) {
+async function installObjects(manifest, port, getRoute) {
   const stored = new Set(await allKeys('objects'));
   const missing = manifest.files.filter(entry => {
     const id = objectId(manifest, entry);
@@ -194,15 +233,15 @@ async function installObjects(manifest, port, getMirrors) {
   }
   notify(true);
   if (!missing.length) return;
-  const sources = getMirrors ? (await getMirrors()).sources : [{base: '/_art/', name: ''}];
-  if (getMirrors) port.postMessage({type: 'source', name: sources[0].name});
+  const route = await getRoute();
+  port.postMessage({type: 'source', name: route.sources[0].name});
   let next = 0;
   let failure;
   async function lane() {
     while (!failure && next < missing.length) {
       const entry = missing[next++];
       try {
-        const packed = await loadObject(entry, key, sources, progress, notify, port);
+        const packed = await loadObject(entry, key, route, progress, notify, port);
         await write(['objects'], tx => tx.objectStore('objects').put(packed, objectId(manifest, entry)));
         progress.completed++;
         notify(true);
@@ -243,13 +282,11 @@ async function prune(currentVersion) {
 }
 
 async function prepare(clientId, version, port, github) {
-  let scan;
-  const getMirrors = github ? () => (scan ??= scanMirrors(version, port)) : null;
+  const getRoute = getArtRoute(version, port, github);
   let manifest = await read('manifests', version);
   let pending = await read('state', 'pending');
   if (!manifest) {
-    const bytes = getMirrors ? (await getMirrors()).bytes :
-      await verifiedManifest('/_art/manifests/' + version + '.json', version);
+    const {bytes} = await getRoute();
     manifest = parseManifest(bytes);
     // A visit to the existing release must preserve the verified part of an interrupted update.
     pending = version;
@@ -258,7 +295,7 @@ async function prepare(clientId, version, port, github) {
       tx.objectStore('state').put(version, 'pending');
     });
   }
-  await installObjects(manifest, port, getMirrors);
+  await installObjects(manifest, port, getRoute);
   // A previously bound page can continue reading the old version until this commits.
   await write(['pages', 'state'], tx => {
     tx.objectStore('pages').put(version, clientId);

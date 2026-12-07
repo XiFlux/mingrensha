@@ -89,14 +89,12 @@ func editFormalRules(original json.RawMessage, section, id string, input json.Ra
 		var executable struct {
 			Use         string `json:"use"`
 			NeedsTarget bool   `json:"needsTarget"`
-			Range       int    `json:"range"`
 		}
 		if json.Unmarshal(in.Card, &def) != nil || def.Kind != id || !content.Text(def.Name, 1, 40) || json.Unmarshal(in.Effect, &executable) != nil {
 			return nil, fmt.Errorf("%w: 游戏牌标识、名称或效果无效", ErrInvalid)
 		}
 		var priorEffects map[string]struct {
-			Use         string
-			NeedsTarget bool
+			Use string
 		}
 		if err := json.Unmarshal(rules["effects"], &priorEffects); err != nil {
 			return nil, err
@@ -129,22 +127,8 @@ func editFormalRules(original json.RawMessage, section, id string, input json.Ra
 				return nil, fmt.Errorf("%w: 自定义摸牌锦囊仅能配置通用摸牌结算", ErrInvalid)
 			}
 		}
-		fixedWindow := func(use string) bool { return use == "dodge" || use == "counter" || use == "assassination" }
-		if previous.Use != executable.Use && (fixedWindow(previous.Use) || fixedWindow(executable.Use)) {
-			return nil, fmt.Errorf("%w: 此效果需保留牌本身的特殊使用窗口", ErrInvalid)
-		}
-		targeted := false
-		switch executable.Use {
-		case "attack", "duel", "assassination", "steal", "discardTarget":
-			targeted = true
-		}
-		// A historical pack can pin a different target flag. Preserve that flag
-		// on presentation edits while keeping a newly selected effect usable.
-		if previous.Use == executable.Use && previous.NeedsTarget == executable.NeedsTarget {
-			targeted = previous.NeedsTarget
-		}
-		if targeted != executable.NeedsTarget || executable.NeedsTarget != def.NeedsTarget || executable.Range < 0 || executable.Range > 32 {
-			return nil, fmt.Errorf("%w: 效果的目标规则或射程无效", ErrInvalid)
+		if executable.NeedsTarget != def.NeedsTarget {
+			return nil, fmt.Errorf("%w: 牌面与效果的目标规则不一致", ErrInvalid)
 		}
 		if err := put("cards", id, in.Card, copying); err != nil {
 			return nil, err

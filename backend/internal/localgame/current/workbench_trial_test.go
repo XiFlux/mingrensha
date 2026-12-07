@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 
 	"mingrensha/backend/internal/content"
@@ -75,6 +76,47 @@ func TestWorkbenchTrialShowsActualResponses(t *testing.T) {
 					t.Fatal("trial modified draft")
 				}
 			}
+		}
+	}
+}
+
+func TestWorkbenchTrialHandBoundHealthUsesFixtureBeforeValidatingBothPlatforms(t *testing.T) {
+	ids := []string{"daili", "gaoyu_haosi", "lanping"}
+	doc := content.Document{SalonCharacters: []content.Character{officialSheet(t, ids[0]), officialSheet(t, ids[1]), officialSheet(t, ids[2])}}
+	one, two, five := 1, 2, 5
+	for _, platform := range []string{"local", "online"} {
+		for _, tc := range []struct {
+			name  string
+			hand  []string
+			hp    *int
+			valid bool
+		}{
+			{"one_dodge_clamps_to_one", []string{"shan"}, nil, true},
+			{"one_is_valid_at_the_cap", []string{"shan"}, &one, true},
+			{"two_is_above_the_cap", []string{"shan"}, &two, false},
+			{"larger_hand_accepts_hp_above_opening_limit", []string{"shan", "shan", "shan", "shan", "shan"}, &five, true},
+			{"empty_hand_starts_at_zero", nil, nil, true},
+			{"empty_hand_cannot_set_positive_hp", nil, &one, false},
+		} {
+			t.Run(platform+"/"+tc.name, func(t *testing.T) {
+				cfg := TrialConfig{Mode: "landlord3", Platform: platform, Seed: 117, Characters: ids,
+					Play: &TrialPlay{Hands: [][]string{{"wuzhong"}, tc.hand, {}}, Health: []*int{nil, tc.hp}}}
+				report, err := RunDraftTrial(context.Background(), doc, cfg)
+				if !tc.valid {
+					if err == nil || !strings.Contains(err.Error(), "2 号位体力超出范围") {
+						t.Fatal("expected the recomputed maximum to reject the requested HP", err)
+					}
+					return
+				}
+				if err != nil || report.Phase != "play" {
+					t.Fatal(report.Phase, err)
+				}
+				limit := len(tc.hand)
+				seat := report.Players[1]
+				if seat.HP != limit || seat.MaxHP != limit || len(seat.Hand) != limit || len(report.Players[0].Hand) != 2 {
+					t.Fatalf("second seat = %+v, first seat drew %d cards", seat, len(report.Players[0].Hand))
+				}
+			})
 		}
 	}
 }

@@ -353,7 +353,8 @@ async function restoreSavedMatch(){
     }else if(meta.catalog!==local.id){await discardLocalMatch();return;}
     const saved=JSON.parse(raw,(_k,v)=>typeof v==='string'?(replacements.get(v)??v):v) as {id:string;state:GameState};
     if(saved.id!==meta.id||!saved.state?.players?.length){await discardLocalMatch();return;}
-    recovered={id:meta.id,config:meta.config,state:saved.state};liveMatch=meta.id;
+    const state=callLocalEngine<GameState>('salon/restoreDuelState',[saved.state]);
+    recovered={id:meta.id,config:meta.config,state};liveMatch=meta.id;
   }catch{await discardLocalMatch();}
 }
 export const recoveredMatch=()=>recovered;

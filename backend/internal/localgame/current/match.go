@@ -54,7 +54,7 @@ func (m *Match) UnmarshalJSON(b []byte) error {
 			setField(lp, "xigu", false)
 		}
 	}
-	m.state = resumeLegacyFenggong(m.state).(*record)
+	m.state = restoreDuelState(resumeLegacyFenggong(m.state)).(*record)
 	return nil
 }
 func fromWire(x any) V {

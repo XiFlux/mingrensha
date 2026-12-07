@@ -8,6 +8,15 @@ func handHealthLimit(player V) float64 {
 	return float64(len(items(realHand(player))))
 }
 
+// Setting an initial hand establishes health without emitting a loss event.
+func initializeHandHealth(p V) {
+	if ownsMechanic(p, "hand-health-cap") {
+		limit := handHealthLimit(p)
+		setField(p, "maxHp", limit)
+		setField(p, "hp", min(number(field(p, "hp")), limit))
+	}
+}
+
 func constrainHandHealth(before, after V) (V, float64) {
 	if !truth(field(after, "alive")) {
 		return after, 0
@@ -72,6 +81,10 @@ func settleHandCapDeaths(s V) V {
 			s = resumeDyingParent(s)
 		} else {
 			s = object(spread{s}, pair{"phase", phase}, pair{"dying", dying})
+			if next := cancelInterruptedDuel(s); next != s {
+				s = reduceAllAfter(next)
+				continue
+			}
 			switch phase {
 			case "dying":
 				s = processDying(s)

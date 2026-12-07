@@ -11,7 +11,7 @@ func trickOf(args ...V) V {
 	case "duel":
 		return packField(pd, "cardKind", "juedou")
 	case "take":
-		return choose(field(pd, "context"), func() V { return nil }, func() V { return field(pd, "mode") })
+		return choose(field(pd, "context"), func() V { return nil }, func() V { return packField(pd, "cardKind", field(pd, "mode")) })
 	case "aoe":
 		return field(pd, "kind")
 	default:
@@ -166,30 +166,24 @@ func aiWantsWuxie(args ...V) V {
 	if truth(binary("===", binary("%", field(w, "chain"), float64(2)), float64(1))) {
 		return false
 	}
-	var me V = field(field(vs, "players"), pid)
-	var friend V = fn(func(args ...V) V {
-		var vx V = argument(args, 0)
-		return and(!truth(!truth(field(field(field(vs, "players"), vx), "alive"))), func() V { return aiAllied(vs, pid, vx) })
-	})
-	var want V = false
-	if truth(method(array("ansha", "juedou", "chai", "shun"), "includes", field(w, "kind"))) {
-		want = and(call(friend, field(w, "target")), func() V { return !truth(call(friend, field(w, "source"))) })
-	} else {
-		if truth(or(binary("===", field(w, "kind"), "nanman"), func() V { return binary("===", field(w, "kind"), "wanjian") })) {
-			want = and(binary("===", field(w, "target"), pid), func() V { return binary("<=", field(me, "hp"), float64(2)) })
-		} else {
-			if field(cardEffect(vs, field(w, "kind")), "use") == "draw" {
-				want = binary("<", aiAttitude(vs, pid, field(w, "target")), -number(float64(0.2)))
-			}
+	players, target := field(vs, "players"), field(w, "target")
+	first := number(field(w, "chain")) == 0
+	pending := field(field(w, "pd"), "type")
+	switch pending {
+	case "take", "ansha", "duel":
+		if pending == "take" && !first {
+			return false
 		}
-	}
-	if truth(!truth(want)) {
+		source := field(w, "source")
+		return truth(field(field(players, target), "alive")) && truth(aiAllied(vs, pid, target)) &&
+			(!truth(field(field(players, source), "alive")) || !truth(aiAllied(vs, pid, source)))
+	case "aoe":
+		return target == pid && number(field(field(players, pid), "hp")) <= 2
+	case "wuzhong":
+		return first && number(aiAttitude(vs, pid, target)) < -0.2
+	default:
 		return false
 	}
-	if truth(binary(">", field(w, "chain"), float64(0))) {
-		return or(or(or(binary("===", field(w, "kind"), "ansha"), func() V { return binary("===", field(w, "kind"), "juedou") }), func() V { return binary("===", field(w, "kind"), "nanman") }), func() V { return binary("===", field(w, "kind"), "wanjian") })
-	}
-	return true
 }
 
 /* ---------- 鲁迅：活笔、横眉；张啸林：帮主、惧强、附敌 ---------- */

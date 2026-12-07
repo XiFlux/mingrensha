@@ -32,6 +32,8 @@ type card struct {
 
 type cardPresentation struct {
 	Name    string            `json:"name"`
+	Type    string            `json:"type"`
+	Equip   *equipment        `json:"equip"`
 	Voices  map[string]string `json:"voices"`
 	Artwork *struct {
 		Path  string   `json:"path"`
@@ -109,10 +111,68 @@ func validateIdentityProfile(mode string, p profile) error {
 }
 
 type effect struct {
-	Use      string `json:"use"`
-	Amount   int    `json:"amount"`
-	Response string `json:"response"`
-	Slot     string `json:"slot"`
+	Use         string `json:"use"`
+	Amount      int    `json:"amount"`
+	Response    string `json:"response"`
+	NeedsTarget bool   `json:"needsTarget"`
+	equipment
+}
+
+type equipment struct {
+	Slot  string `json:"slot"`
+	Range int    `json:"range"`
+}
+
+var fixedCardEffects = map[string]string{"ansha": "assassination", "shan": "dodge", "wuxie": "counter"}
+
+func validateCardEffect(kind string, card cardPresentation, e effect, cards map[string]json.RawMessage) error {
+	for id, use := range fixedCardEffects {
+		if (kind == id) != (e.Use == use) {
+			return fmt.Errorf("牌 %s 的特殊使用窗口与结算效果不匹配", kind)
+		}
+	}
+	targeted := false
+	switch e.Use {
+	case "attack", "duel", "assassination", "discardTarget", "steal":
+		targeted = true
+	}
+	if targeted != e.NeedsTarget {
+		return fmt.Errorf("牌 %s 的效果目标规则无效", kind)
+	}
+	switch e.Use {
+	case "draw", "heal", "drink", "attack", "duel", "assassination", "areaResponse":
+		if e.Amount < 1 || e.Amount > 32 {
+			return fmt.Errorf("牌 %s 效果数量无效", kind)
+		}
+	case "dodge", "counter", "discardTarget", "steal", "equip":
+	default:
+		return fmt.Errorf("牌 %s 使用了未注册的效果 %s", kind, e.Use)
+	}
+	if e.Use == "areaResponse" && cards[e.Response] == nil {
+		return fmt.Errorf("牌 %s 的响应牌无效", kind)
+	}
+	if e.Use != "equip" {
+		if card.Equip != nil || card.Type == "装备牌" || e.Slot != "" || e.Range != 0 {
+			return fmt.Errorf("牌 %s 的装备资料与效果不符", kind)
+		}
+		return nil
+	}
+	if card.Type != "装备牌" || card.Equip == nil || *card.Equip != e.equipment {
+		return fmt.Errorf("牌 %s 的装备资料与效果不符", kind)
+	}
+	switch e.Slot {
+	case "weapon":
+		if e.Range < 1 || e.Range > 32 {
+			return fmt.Errorf("牌 %s 的武器射程无效", kind)
+		}
+	case "armor", "minus", "plus":
+		if e.Range != 0 {
+			return fmt.Errorf("牌 %s 的装备射程无效", kind)
+		}
+	default:
+		return fmt.Errorf("牌 %s 缺少有效装备槽", kind)
+	}
+	return nil
 }
 
 type outcome struct {
@@ -164,24 +224,8 @@ func Validate(raw json.RawMessage) error {
 		if r := card.Rules; r != nil && (r.Timing == "" || r.Target == "" || r.Effect == "") {
 			return fmt.Errorf("牌 %s 的图鉴需填写时机、目标与效果", kind)
 		}
-		e := def.Effects[kind]
-		switch e.Use {
-		case "draw", "heal", "drink", "attack", "duel", "assassination", "areaResponse":
-			if e.Amount < 1 || e.Amount > 32 {
-				return fmt.Errorf("牌 %s 效果数量无效", kind)
-			}
-		case "dodge", "counter", "discardTarget", "steal":
-		case "equip":
-			switch e.Slot {
-			case "weapon", "armor", "minus", "plus":
-			default:
-				return fmt.Errorf("牌 %s 缺少有效装备槽", kind)
-			}
-		default:
-			return fmt.Errorf("牌 %s 使用了未注册的效果 %s", kind, e.Use)
-		}
-		if e.Use == "areaResponse" && def.Cards[e.Response] == nil {
-			return fmt.Errorf("牌 %s 的响应牌无效", kind)
+		if err := validateCardEffect(kind, card, def.Effects[kind], def.Cards); err != nil {
+			return err
 		}
 	}
 	for id, cards := range def.Decks {

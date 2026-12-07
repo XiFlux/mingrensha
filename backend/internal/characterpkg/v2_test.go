@@ -6,6 +6,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -14,6 +15,11 @@ import (
 )
 
 func sourceArchive(t *testing.T, folder string) []byte {
+	t.Helper()
+	return zipSources(t, sourceFiles(t, folder))
+}
+
+func sourceFiles(t *testing.T, folder string) map[string][]byte {
 	t.Helper()
 	root := filepath.Join("..", "..", "..", "content", filepath.FromSlash(folder))
 	files := map[string][]byte{}
@@ -28,11 +34,91 @@ func sourceArchive(t *testing.T, folder string) []byte {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return files
+}
+
+func zipSources(t *testing.T, files map[string][]byte) []byte {
+	t.Helper()
 	raw, err := characterpkg.Zip(files, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return raw
+}
+
+func TestV2RejectsOmittedEngineCapabilitiesInValidationPackingAndImport(t *testing.T) {
+	for _, tc := range []struct {
+		id      string
+		omitted []string
+	}{
+		{"yuge", []string{"punishment-record", "punishment-targeting"}},
+		{"gaoyu_haosi", []string{"hand-health-cap", "single-damage-guard"}},
+		{"xixi", []string{"phase-use-awakening", "turn-loss-reclaim"}},
+		{"majin", []string{"damage-retaliation-volley"}},
+		{"daili", []string{"search-and-play"}},
+		{"caiyp", []string{"rules.v2"}},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			files := sourceFiles(t, "official/"+tc.id)
+			original, err := characterpkg.DecodeV2(zipSources(t, files))
+			if err != nil {
+				t.Fatal(err)
+			}
+			manifest := original.Manifest
+			manifest.Requires.EngineCapabilities = slices.DeleteFunc(slices.Clone(manifest.Requires.EngineCapabilities), func(s string) bool {
+				return slices.Contains(tc.omitted, s)
+			})
+			files["manifest.json"], err = json.Marshal(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			incomplete := zipSources(t, files)
+			_, validateErr := characterpkg.DecodeV2(incomplete)
+			_, importErr := characterpkg.Read(incomplete, []string{"rules.v2"}, characterpkg.V2UICapabilities)
+			_, packErr := characterpkg.BuildV2(*original.Character, manifest, func(string) ([]byte, string, error) {
+				t.Fatal("must reject an incomplete manifest before reading media")
+				return nil, "", nil
+			})
+			for stage, check := range map[string]error{"validate": validateErr, "import": importErr, "pack": packErr} {
+				assertMissingCapabilities(t, stage, check, tc.omitted...)
+			}
+		})
+	}
+}
+
+func TestV2InfersExtensionRequirementsFromModeTriggersAndZones(t *testing.T) {
+	files := sourceFiles(t, "official/caiyp")
+	files["modes.json"] = []byte(`{"local.landlord3":{"skills":[{"id":"watch_health","name":"旁观","tag":"触发技","text":"观察体力上限变化","program":{"usableZones":["buildings"],"triggers":[{"event":"health.capLoss","actor":"any","effects":[{"op":"cue"}]}]}}]}}`)
+	_, err := characterpkg.DecodeV2(zipSources(t, files))
+	assertMissingCapabilities(t, "validate", err, "hand-health-cap", "place-building")
+	var manifest characterpkg.Manifest
+	if err := json.Unmarshal(files["manifest.json"], &manifest); err != nil {
+		t.Fatal(err)
+	}
+	manifest.Requires.EngineCapabilities = append(manifest.Requires.EngineCapabilities, "hand-health-cap", "place-building")
+	files["manifest.json"], err = json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := characterpkg.DecodeV2(zipSources(t, files)); err != nil {
+		t.Fatal("mode-only requirements were declared", err)
+	}
+}
+
+func assertMissingCapabilities(t *testing.T, stage string, err error, caps ...string) {
+	t.Helper()
+	if err == nil {
+		t.Fatalf("%s accepted omitted capabilities", stage)
+	}
+	issue := characterpkg.Diagnostic(err)
+	if issue.Code != "MISSING_CAPABILITY" || issue.File != "manifest.json" || issue.Field != "requires.engineCapabilities" {
+		t.Fatalf("%s reported an unrelated error: %+v", stage, issue)
+	}
+	for _, cap := range caps {
+		if !strings.Contains(issue.Message, cap) {
+			t.Fatalf("%s failed to name %s: %v", stage, cap, err)
+		}
+	}
 }
 func TestOfficialV2CatalogRoundTrip(t *testing.T) {
 	var index content.PackageIndex

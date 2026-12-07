@@ -179,6 +179,9 @@ func reduceAllAfter(args ...V) V {
 func reduce(args ...V) V {
 	var vs V = argument(args, 0)
 	var va V = argument(args, 1)
+	if next := cancelInterruptedDuel(vs); next != vs {
+		return next
+	}
 	switch field(va, "type") {
 	case "MULLIGAN_KEEP":
 

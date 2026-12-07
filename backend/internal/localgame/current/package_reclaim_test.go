@@ -3,6 +3,7 @@ package current
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -385,6 +386,116 @@ func TestReclaimBotChoosesHighValueCardsAcrossCategories(t *testing.T) {
 	if !validReclaimAnswer(m.state, combatFrame(m.state), field(answer, "choices")) {
 		t.Fatal("AI produced an illegal answer")
 	}
+}
+
+func TestReclaimBotPaysHealthOrSkipsWhenCardsAreScarce(t *testing.T) {
+	m := combatFixture(t, "xixi")
+	setCombatFamiliar(m, 2)
+	p := combatPlayer(m, 0)
+	setField(p, "hand", array(combatCard("wine-fee", "jiu")))
+	combatHealth(m, 2, 6)
+	if !botReclaimPrefersCard(m.state, p) {
+		t.Fatal("a low-HP bot with a full deck should pay with a spare card")
+	}
+	setField(m.state, "deck", array())
+	putLostCard(m, combatCard("lost-dodge", "shan"), "discard")
+	p = combatPlayer(m, 0)
+	frame := object(pair{"level", 2.}, pair{"candidates", array("lost-dodge")})
+	options, _ := reclaimCardOptions(m.state, frame)
+	if botReclaimPrefersCard(m.state, p) || !botMayStartReclaim(m.state, frame, p, options) {
+		t.Fatal("scarce cards should make a two-HP bot pay in health for a safe pickup")
+	}
+	combatHealth(m, 1, 6)
+	if botMayStartReclaim(m.state, frame, p, options) {
+		t.Fatal("one HP and scarce cards should prevent activation")
+	}
+	combatHealth(m, 3, 6)
+	putLostCard(m, combatCard("lost-attack", "sha"), "discard")
+	frame = object(pair{"level", 3.}, pair{"candidates", array("lost-attack")})
+	options, _ = reclaimCardOptions(m.state, frame)
+	if botMayStartReclaim(m.state, frame, combatPlayer(m, 0), options) {
+		t.Fatal("level three should not activate when every effect would retire another physical card")
+	}
+}
+
+func TestReclaimAutoplaySeed847PreservesCirculationAndFinishes(t *testing.T) {
+	report := runReclaimAutoplay(t, officialReclaimRoster(t), 847, []string{"yuge", "xixi", "majin", "lanping"})
+	if !report.usedReclaim || report.minimumSupply == 0 {
+		t.Fatal("the seed must still exercise the familiar's reclaim")
+	}
+	t.Logf("seed 847: %s after %d steps / %d rounds, %d permanently removed, minimum draw supply %d",
+		report.winner, report.steps, report.round, report.removed, report.minimumSupply)
+}
+
+func TestReclaimAutoplayBatchFinishesAndUsesReclaim(t *testing.T) {
+	roster := officialReclaimRoster(t)
+	used, longest := 0, 0
+	for seed := 824; seed <= 871; seed++ {
+		ids := []string{"yuge", "xixi", "majin", "lanping"}
+		if seed != 847 {
+			shift := seed % len(ids)
+			ids = append(append([]string(nil), ids[shift:]...), ids[:shift]...)
+		}
+		report := runReclaimAutoplay(t, roster, seed, ids)
+		if report.usedReclaim {
+			used++
+		}
+		longest = max(longest, report.steps)
+	}
+	if used == 0 {
+		t.Fatal("the familiar never reclaimed a card in the batch")
+	}
+	t.Logf("48 games finished, %d used reclaim, longest game %d steps", used, longest)
+}
+
+type reclaimAutoplayReport struct {
+	winner                               string
+	steps, round, removed, minimumSupply int
+	usedReclaim                          bool
+}
+
+func officialReclaimRoster(t *testing.T) json.RawMessage {
+	t.Helper()
+	roster, err := os.ReadFile("../../../../public/assets/packages/index.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return roster
+}
+
+func runReclaimAutoplay(t *testing.T, roster json.RawMessage, seed int, ids []string) reclaimAutoplayReport {
+	t.Helper()
+	m, err := NewMatchWithCatalog("team4", seed, ids, nil, []int{}, roster, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	report := reclaimAutoplayReport{minimumSupply: len(items(field(m.state, "deck")))}
+	lastLog := 0.
+	for m.Phase() != "over" && report.steps < 4000 {
+		phase, owner := m.Phase(), m.Owner()
+		if changed, err := m.Advance(true, nil); err != nil || !changed {
+			t.Fatalf("seed %d stopped in %s, seat %d: %v", seed, phase, owner, err)
+		}
+		report.steps++
+		report.minimumSupply = min(report.minimumSupply, len(items(field(m.state, "deck")))+len(items(field(m.state, "discard"))))
+		if !report.usedReclaim {
+			for _, line := range items(field(m.state, "log")) {
+				if number(field(line, "id")) >= lastLog && strings.Contains(str(field(line, "text")), "衔还给了") {
+					report.usedReclaim = true
+					break
+				}
+			}
+			lastLog = number(field(m.state, "logSeq"))
+		}
+	}
+	report.round = m.Round()
+	report.removed = len(items(field(m.state, "removedCards")))
+	report.winner = str(field(field(m.state, "result"), "title"))
+	if m.Phase() != "over" || len(items(field(field(m.state, "result"), "winners"))) == 0 {
+		t.Fatalf("seed %d did not finish after %d steps / %d rounds, removed %d, minimum supply %d",
+			seed, report.steps, report.round, report.removed, report.minimumSupply)
+	}
+	return report
 }
 
 func TestReclaimSelectionLimitAndOptionalStop(t *testing.T) {

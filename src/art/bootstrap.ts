@@ -11,6 +11,7 @@ type ArtProgress = {
 type ArtRoute = { type: 'scan'; count: number } | { type: 'source'; name: string };
 type ArtMessage = ArtProgress | ArtRoute | { type: 'pending' | 'ready' } | { type: 'error'; message: string };
 
+// The build selects the preferred route. The worker can fall back to the other.
 const delivery = import.meta.env.VITE_MRS_ART_DELIVERY === 'local' ? 'local-v1' : 'github-v1';
 const workerPath = `/art-worker.js?delivery=${delivery}`;
 const setupTimeout = 30_000;

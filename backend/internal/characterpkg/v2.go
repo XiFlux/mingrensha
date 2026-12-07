@@ -23,7 +23,7 @@ type DecodedV2 struct {
 	Assets    map[string]Media   `json:"assets"`
 }
 
-var V2EngineCapabilities = append([]string{"rules.v2"}, ruleprogram.Capabilities...)
+var V2EngineCapabilities = append([]string{ruleprogram.CoreCapability}, ruleprogram.Capabilities...)
 var V2UICapabilities = strings.Fields("wave petals transform form-change table-target voice skin effect armor ink yince seal bingjian flood aftermath place-jian image icon familiar-status volley-projectile")
 
 func allowedV2(n string) bool {
@@ -139,9 +139,6 @@ func decodeV2(files map[string][]byte, digest string, engine, ui []string) (*Dec
 				if n != "skills/"+s.ID+".json" {
 					return nil, fmt.Errorf("%s: 技能标识不符", n)
 				}
-				if err := ruleprogram.Validate(s.Program); err != nil {
-					return nil, issue("INVALID_RULE", n, "program", err)
-				}
 				skills[s.ID] = s
 			case strings.HasPrefix(n, "skins/"):
 				var s content.Skin
@@ -173,15 +170,12 @@ func decodeV2(files map[string][]byte, digest string, engine, ui []string) (*Dec
 		if len(skills) > 0 {
 			return nil, fmt.Errorf("manifest.json/skillOrder: 未列全技能")
 		}
-		if err := validateCombatCapabilities(c.Skills, m.Requires.EngineCapabilities); err != nil {
+		required, err := characterEngineCapabilities(c)
+		if err != nil {
 			return nil, err
 		}
-		for _, profile := range c.ModeProfiles {
-			if profile.Skills != nil {
-				if err := validateCombatCapabilities(*profile.Skills, m.Requires.EngineCapabilities); err != nil {
-					return nil, err
-				}
-			}
+		if err := requireDeclaredCapabilities(required, m.Requires.EngineCapabilities); err != nil {
+			return nil, err
 		}
 		if err := content.ValidateSalonCharacter(c); err != nil {
 			return nil, fmt.Errorf("character.json: %w", err)
@@ -218,30 +212,6 @@ func decodeV2(files map[string][]byte, digest string, engine, ui []string) (*Dec
 		}
 	}
 	return out, nil
-}
-
-func validateCombatCapabilities(skills []content.Skill, declared []string) error {
-	used := map[string]bool{}
-	for _, skill := range skills {
-		program, err := ruleprogram.Decode(skill.Program)
-		if err != nil {
-			return err
-		}
-		for _, capability := range program.Capabilities {
-			switch capability {
-			case "phase-use-awakening", "turn-loss-reclaim", "damage-retaliation-volley":
-				if !slices.Contains(declared, capability) || used[capability] {
-					return issue("INVALID_RULE", "skills/"+skill.ID+".json", "program.capabilities",
-						fmt.Errorf("能力 %s 须在清单中声明，且同一角色只能绑定一次", capability))
-				}
-				used[capability] = true
-			}
-		}
-	}
-	if used["turn-loss-reclaim"] && !used["phase-use-awakening"] {
-		return issue("INVALID_RULE", "manifest.json", "requires.engineCapabilities", fmt.Errorf("turn-loss-reclaim 需要 phase-use-awakening"))
-	}
-	return nil
 }
 
 type Scenario struct {

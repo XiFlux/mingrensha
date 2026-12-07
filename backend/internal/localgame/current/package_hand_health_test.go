@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"testing"
+
+	"mingrensha/backend/internal/content"
 )
 
 func handCapFixture(t *testing.T, hand, hp int) *Match {
@@ -223,5 +225,183 @@ func TestLastCardPlayedOrUsedToRescue(t *testing.T) {
 			}
 			assertHandHealth(t, m.state, 0, 0)
 		})
+	}
+}
+
+func TestDuelStopsWhenLastSlashKillsResponder(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		bot, extra bool
+	}{
+		{name: "human_last_slash"},
+		{name: "bot_last_slash", bot: true},
+		{name: "two_cards_keep_duel_alternating", extra: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := handCapDuel(t, tc.bot, tc.extra)
+			if !tc.bot {
+				if m.Phase() != "respond" || m.Owner() != 1 {
+					t.Fatal("farmer should respond first", m.Phase(), m.Owner())
+				}
+				m = persistedMatch(t, m)
+				combatAct(t, m, 1, []byte(`{"type":"RESPOND","cardId":"farmer-slash"}`))
+			}
+			m = persistedMatch(t, m)
+			response := method(field(m.state, "table"), "find", fn(func(args ...V) V {
+				return field(field(argument(args, 0), "card"), "id") == "farmer-slash"
+			}))
+			if missing(response) {
+				t.Fatal("the farmer must have answered with the physical slash")
+			}
+			if tc.extra {
+				if m.Player(1, "alive") != true || m.Player(1, "hp") != 1. || m.Phase() != "respond" || m.Owner() != 0 {
+					t.Fatal("the surviving farmer's response should pass the duel to the landlord", m.Phase(), m.Owner())
+				}
+				combatAct(t, m, 0, []byte(`{"type":"RESPOND","cardId":"landlord-slash"}`))
+				if m.Phase() != "respond" || m.Owner() != 1 {
+					t.Fatal("the landlord's slash should pass the duel back to the farmer", m.Phase(), m.Owner())
+				}
+				return
+			}
+			assertInterruptedHandCapDuel(t, m)
+		})
+	}
+}
+
+func TestDuelReloadClearsLegacyPromptWithDeadParticipant(t *testing.T) {
+	m := handCapDuel(t, false, false)
+	pd := object(spread{field(m.state, "pending")}, pair{"cur", 0.})
+	combatAct(t, m, 1, []byte(`{"type":"RESPOND","cardId":"farmer-slash"}`))
+	// Older builds saved the landlord's response after settling the death.
+	m.state = askHuman(m.state, pd, "sha", "legacy duel prompt", 0.).(*record)
+	assertInterruptedHandCapDuel(t, persistedMatch(t, m))
+}
+
+func TestDuelCounterWindowClosesWhenParticipantDies(t *testing.T) {
+	m := handCapDuelMatch(t, false)
+	setField(combatPlayer(m, 1), "hand", array(combatCard("farmer-counter", "wuxie")))
+	setField(combatPlayer(m, 2), "hand", array(combatCard("other-counter", "wuxie")))
+	startHandCapDuel(t, m)
+	if m.Phase() != "skill" || m.Owner() != 1 || field(field(m.state, "skillPrompt"), "type") != "wuxie" {
+		t.Fatal("expected the farmer's counter window", m.Phase(), m.Owner())
+	}
+	combatAct(t, m, 1, []byte(`{"type":"WUXIE","use":true,"cardId":"farmer-counter"}`))
+	if truth(field(m.state, "wuxie")) || truth(field(m.state, "skillPrompt")) {
+		t.Fatal("another counter was requested after a duel participant died")
+	}
+	assertInterruptedHandCapDuel(t, persistedMatch(t, m))
+}
+
+func TestDuelSettlesResponseSkillBeforeOpeningNextWindow(t *testing.T) {
+	for _, rescue := range []bool{false, true} {
+		t.Run(fmt.Sprintf("rescue_%t", rescue), func(t *testing.T) {
+			m := handCapDuelMatch(t, false)
+			p := combatPlayer(m, 1)
+			setField(p, "packSheet", fromWire(map[string]any{"skills": []map[string]any{{"id": "cost", "name": "代价", "program": map[string]any{
+				"triggers": []map[string]any{{"event": "card.responded", "effects": []map[string]any{{"op": "loseHP", "amount": 1}}}},
+			}}}}))
+			setField(m.state, "packSubscriptions", buildSubscriptions(field(m.state, "players")))
+			setField(p, "hp", 1.)
+			setField(p, "maxHp", 4.)
+			setField(p, "hand", array(combatCard("farmer-slash", "sha")))
+			if rescue {
+				setField(combatPlayer(m, 2), "hand", array(combatCard("rescue-peach", "tao")))
+			}
+			startHandCapDuel(t, m)
+			combatAct(t, m, 1, []byte(`{"type":"RESPOND","cardId":"farmer-slash"}`))
+			if !rescue {
+				assertInterruptedHandCapDuel(t, m)
+				return
+			}
+			if m.Phase() != "dying" || m.Owner() != 2 || truth(field(m.state, "ask")) {
+				t.Fatal("the response skill must finish before opening the landlord's response", m.Phase(), m.Owner())
+			}
+			m = persistedMatch(t, m)
+			combatAct(t, m, 2, []byte(`{"type":"DYING_SAVE","cardId":"rescue-peach"}`))
+			if m.Phase() != "respond" || m.Owner() != 0 || m.Player(1, "hp") != 1. {
+				t.Fatal("successful rescue should resume the original duel at the landlord", m.Phase(), m.Owner())
+			}
+		})
+	}
+}
+
+func TestGroupResponseSettlesDeathBeforeContinuingToNextTarget(t *testing.T) {
+	m := handCapDuelMatch(t, false)
+	setField(combatPlayer(m, 2), "skillsDisabled", true)
+	setField(combatPlayer(m, 0), "hand", array(combatCard("group", "nanman")))
+	setField(combatPlayer(m, 1), "hand", array(combatCard("last-slash", "sha")))
+	initializeHandHealth(combatPlayer(m, 1))
+	if err := m.ActWithSelection(0, []byte(`{"type":"PLAY"}`), &LocalSelection{"group", []int{}}); err != nil {
+		t.Fatal(err)
+	}
+	combatAdvance(t, m)
+	if m.Phase() != "respond" || m.Owner() != 1 {
+		t.Fatal("first farmer should see the group response", m.Phase(), m.Owner())
+	}
+	combatAct(t, m, 1, []byte(`{"type":"RESPOND","cardId":"last-slash"}`))
+	m = persistedMatch(t, m)
+	if m.Player(1, "alive") != false || m.Phase() != "respond" || m.Owner() != 2 {
+		t.Fatal("group effect must continue to the other farmer after the death", m.Phase(), m.Owner())
+	}
+}
+
+func handCapDuelMatch(t *testing.T, bot bool) *Match {
+	t.Helper()
+	ids := []string{"daili", "gaoyu_haosi", "lanping"}
+	rows := []content.Character{officialSheet(t, ids[0]), officialSheet(t, ids[1]), officialSheet(t, ids[2])}
+	roster, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := NewMatchWithCatalog("landlord3", 117, ids, nil, []int{0, 1, 2}, roster, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.state = object(spread{m.state}, pair{"turn", 0.}, pair{"phase", "play"}, pair{"mulligan", nil})
+	for seat, p := range items(field(m.state, "players")) {
+		setField(p, "team", []string{"landlord", "farmer", "farmer"}[seat])
+		setField(p, "hand", array())
+	}
+	setField(combatPlayer(m, 0), "hp", 4.)
+	setField(combatPlayer(m, 0), "hand", array(combatCard("landlord-duel", "juedou"), combatCard("landlord-slash", "sha")))
+	setField(combatPlayer(m, 1), "isHuman", !bot)
+	return m
+}
+
+func startHandCapDuel(t *testing.T, m *Match) {
+	t.Helper()
+	initializeHandHealth(combatPlayer(m, 1))
+	if err := m.ActWithSelection(0, []byte(`{"type":"PLAY"}`), &LocalSelection{"landlord-duel", []int{1}}); err != nil {
+		t.Fatal(err)
+	}
+	combatAdvance(t, m)
+}
+
+func handCapDuel(t *testing.T, bot, extra bool) *Match {
+	t.Helper()
+	m := handCapDuelMatch(t, bot)
+	hand := array(combatCard("farmer-slash", "sha"))
+	if extra {
+		hand.values = append(hand.values, combatCard("farmer-dodge", "shan"))
+	}
+	if bot {
+		// A virtual card keeps the bot's last-card caution from intervening,
+		// while the slash remains its only physical hand card.
+		hand.values = append(hand.values, object(spread{combatCard("virtual-dodge", "shan")}, pair{"virtual", true}))
+	}
+	setField(combatPlayer(m, 1), "hand", hand)
+	startHandCapDuel(t, m)
+	return m
+}
+
+func assertInterruptedHandCapDuel(t *testing.T, m *Match) {
+	t.Helper()
+	if m.Player(1, "alive") != false || m.Player(2, "alive") != true || m.Phase() != "play" ||
+		truth(field(m.state, "ask")) || truth(field(m.state, "pending")) {
+		t.Fatal("duel must close with one farmer dead and the other alive", m.Phase(), m.Owner())
+	}
+	if m.Act(0, []byte(`{"type":"GIVE_UP"}`)) == nil || m.Player(0, "hp") != 4. ||
+		missing(playableCard(m.state, 0., "landlord-slash")) {
+		t.Fatal("interrupted duel asked for or consumed the landlord's slash or health")
 	}
 }

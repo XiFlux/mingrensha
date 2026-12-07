@@ -3,6 +3,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync
 import { dirname, extname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { officialArchiveBytes, zip } from './package-zip.mjs';
+import { validateV2Requirements } from './v2-package-requirements.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'public/assets/packages');
@@ -108,6 +109,20 @@ function readPackage(folder, id, kind) {
       || providers.has(manifest.packageId)) throw new Error('Invalid manifest in ' + dir);
   providers.add(manifest.packageId);
 
+  let skills = [];
+  if (kind === 'character') {
+    const order = manifest.skillOrder ?? [];
+    const skillFiles = entries.filter(([name]) => /^skills\/[^/]+\.json$/.test(name));
+    if (skillFiles.length !== order.length || new Set(order).size !== order.length) throw new Error('Invalid skill order in ' + id);
+    skills = order.map(key => {
+      const skill = read('skills/' + key + '.json');
+      if (skill.id !== key) throw new Error('Mismatched skill ID ' + key);
+      return skill;
+    });
+  }
+  const modes = read('modes.json', {});
+  validateV2Requirements(id, manifest, skills, modes);
+
   const checks = Buffer.from(entries.map(([name, data]) => digest(data) + '  ' + name + '\n').join(''));
   put(join(dir, 'checksums.sha256'), checks);
   entries.push(['checksums.sha256', checks]);
@@ -150,17 +165,11 @@ function readPackage(folder, id, kind) {
     if (character.awakenedPortrait) character.awakenedPortrait = media(character.awakenedPortrait);
     for (const form of Object.values(character.forms ?? {})) form.portrait = media(form.portrait);
 
-    const order = manifest.skillOrder ?? [];
-    const skillFiles = entries.filter(([name]) => /^skills\/[^/]+\.json$/.test(name));
-    if (skillFiles.length !== order.length || new Set(order).size !== order.length) throw new Error('Invalid skill order in ' + id);
-    character.skills = order.map(key => {
-      const skill = read('skills/' + key + '.json');
-      if (skill.id !== key) throw new Error('Mismatched skill ID ' + key);
-      return skill;
-    });
+    character.skills = skills;
     character.skins = entries.filter(([name]) => /^skins\/[^/]+\.json$/.test(name)).map(([name]) => skin(read(name)));
     character.voices = read('voices.json', []).map(voice => ({ ...voice, asset: media(voice.asset) }));
-    for (const [key, file] of [['modeProfiles', 'modes.json'], ['presentation', 'presentation.json'], ['ai', 'ai.json']]) {
+    if (files.has('modes.json')) character.modeProfiles = modes;
+    for (const [key, file] of [['presentation', 'presentation.json'], ['ai', 'ai.json']]) {
       if (files.has(file)) character[key] = read(file);
     }
     for (const form of Object.values(character.presentation?.forms ?? {})) form.portrait = media(form.portrait);

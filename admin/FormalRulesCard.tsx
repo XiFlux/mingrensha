@@ -15,6 +15,7 @@ const labels:Record<string,string> = {
   assassination:'暗杀', areaResponse:'群体响应', counter:'无懈响应',discardTarget:'弃置目标牌',steal:'获得目标牌',equip:'装备',
 };
 const slots:Record<string,string> = {weapon:'武器',armor:'防具',minus:'−1 座驾',plus:'+1 座驾'};
+const fixedEffects = new Set(['assassination', 'dodge', 'counter']);
 type SkillProgram = {capabilities?:string[]};
 
 export function FormalCardEditor({ id, rules, draft, mode, session, save, reload, copying, setCopying }:{
@@ -45,9 +46,10 @@ export function FormalCardEditor({ id, rules, draft, mode, session, save, reload
   }
   if (!edited.artwork?.path) delete edited.artwork;
   const preview:FormalCard = {...edited,artwork:previewPath?{...art,path:previewPath}:undefined};
-  const effects:FormalEffect[] = [...Object.values(standard.effects), ...Object.values(rules.effects)];
-  const uses = [...new Set(effects.map(e=>e.use))];
-  const special = ['assassination','dodge','counter'];
+  const templates = Object.values(standard.effects) as FormalEffect[];
+  const uses = [...new Set(templates.map(e=>e.use))];
+  const builtinUse = (standard.effects as Record<string, FormalEffect>)[id]?.use;
+  const fixedEffect = builtinUse !== undefined && fixedEffects.has(builtinUse);
   const related = (draft.document.salonCharacters ?? []).flatMap(c=>{
     const descriptions = new Set<string>();
     const scopes = [['通用',c.skills], ...Object.entries(c.modeProfiles??{})
@@ -89,8 +91,8 @@ export function FormalCardEditor({ id, rules, draft, mode, session, save, reload
       : canCopy ? <button type="button" onClick={()=>{if(canLeaveEditor())setCopying(true)}}>从此牌复制为新牌</button>
       : <p className="admin-muted">新牌目前支持摸牌锦囊模板，可从【无中生有】复制。</p>}
     <fieldset><legend>结算</legend><div className="formal-grid">
-      <label>效果<select value={effect.use} disabled={copying || (isCustom && rules.effects[id].use==='draw') || special.includes(rules.effects[id].use)} onChange={e=>setEffect(structuredClone(effects.find(x=>x.use===e.target.value)!))}>
-        {uses.filter(use=>use===effect.use||!special.includes(use)).map(use=><option key={use} value={use}>{labels[use]??use}</option>)}
+      <label>效果<select value={effect.use} disabled={copying || (isCustom && rules.effects[id].use==='draw') || fixedEffect} onChange={e=>setEffect(structuredClone(templates.find(x=>x.use===e.target.value)!))}>
+        {uses.filter(use=>use===effect.use||!fixedEffects.has(use)).map(use=><option key={use} value={use}>{labels[use]??use}</option>)}
       </select></label>
       {effect.amount!==undefined && <label>数量<input type="number" min={1} max={32} required value={effect.amount} onChange={e=>setEffect({...effect,amount:Number(e.target.value)})}/></label>}
       {effect.use==='areaResponse' && <label>响应牌<select value={effect.response} onChange={e=>setEffect({...effect,response:e.target.value})}>

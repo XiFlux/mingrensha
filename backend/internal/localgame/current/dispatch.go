@@ -95,6 +95,8 @@ func init() {
 }
 func dispatch(name string, args []V) V {
 	switch name {
+	case "restoreDuelState":
+		return invokeExport(restoreDuelState, args)
 	case "packageActions":
 		return packageActions(argument(args, 0), argument(args, 1))
 	case "isIdentityMode":
