@@ -1,6 +1,6 @@
 {
   "formatVersion": 2,
-  "id": "official-0bac78eceae47a09",
+  "id": "official-f5d48ba4f38fab92",
   "rulesDigest": "7c9e8f67e101f29974700c4a5b8e766a336f6baa508fa5bebb9b6f4c4add106b",
   "packages": [
     {
@@ -153,15 +153,15 @@
       "version": "1.0.3",
       "characterId": "yuge",
       "filename": "org.neutrdice.character.yuge-1.0.3.mrs-character.zip",
-      "sha256": "f671a80702caf91b09a366dfbf3320950ca92205de2c0f5c573a8c1959c5616f"
+      "sha256": "eb2833374efe27eecd0211eb3a117411e56cd58172831d81f23f8aee2f76ee41"
     },
     {
       "kind": "character",
       "id": "org.neutrdice.character.xixi",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "characterId": "xixi",
-      "filename": "org.neutrdice.character.xixi-1.0.2.mrs-character.zip",
-      "sha256": "71088cee23c4735e1c23630af572edf2b7ea8cf14ad500776366a4ff4199b59e"
+      "filename": "org.neutrdice.character.xixi-1.0.3.mrs-character.zip",
+      "sha256": "4e18cdbb53e0fdcca03f6b102d757a8649566f8b1efadf638213da9501fc0d5d"
     },
     {
       "kind": "character",
@@ -169,7 +169,7 @@
       "version": "1.0.0",
       "characterId": "majin",
       "filename": "org.neutrdice.character.majin-1.0.0.mrs-character.zip",
-      "sha256": "39c24fde98577299431cfdceb92b7a6ceeace44019e0d1511abc6454e37c0dec"
+      "sha256": "41e58dcf81d64782c84ebbcc25df5121839ae6e4619fed8fed5be6390c9920f0"
     },
     {
       "kind": "skin",
@@ -2396,8 +2396,8 @@
       "female": true,
       "hp": 3,
       "maxHp": 3,
-      "portrait": "assets/packages/media/a756d330eb0d1d3eacd5e1fd97ec175ff3f4eb667df7c00242a146cc4a4ffdc3.webp",
-      "focus": "50% 22%",
+      "portrait": "assets/packages/media/ad50b50a78b640297898cdc647be11aba18619f1f0075a5d677ea628a25e2dcd.webp",
+      "focus": "52% 24%",
       "tone": [
         "#463c64",
         "#647dac"
@@ -2432,14 +2432,14 @@
         {
           "id": "default",
           "name": "原画",
-          "portrait": "assets/packages/media/a756d330eb0d1d3eacd5e1fd97ec175ff3f4eb667df7c00242a146cc4a4ffdc3.webp",
-          "fullPortrait": "assets/packages/media/f2cd764f19f6a6375534fd2e728bbf2ad1ab0ded91db1e4ca6dd7d5df189aeef.webp",
-          "focus": "50% 22%",
+          "portrait": "assets/packages/media/ad50b50a78b640297898cdc647be11aba18619f1f0075a5d677ea628a25e2dcd.webp",
+          "fullPortrait": "assets/packages/media/ad50b50a78b640297898cdc647be11aba18619f1f0075a5d677ea628a25e2dcd.webp",
+          "focus": "52% 24%",
           "portraitInset": [
             2,
-            20,
-            27,
-            20
+            22,
+            33,
+            27
           ]
         }
       ],
@@ -2451,7 +2451,7 @@
           },
           "plate": {
             "preset": "image",
-            "asset": "assets/packages/media/a756d330eb0d1d3eacd5e1fd97ec175ff3f4eb667df7c00242a146cc4a4ffdc3.webp"
+            "asset": "assets/packages/media/ad50b50a78b640297898cdc647be11aba18619f1f0075a5d677ea628a25e2dcd.webp"
           },
           "mark.penalty1": {
             "preset": "icon",
@@ -2505,7 +2505,7 @@
       "packageRef": {
         "id": "org.neutrdice.character.yuge",
         "version": "1.0.3",
-        "checksum": "f671a80702caf91b09a366dfbf3320950ca92205de2c0f5c573a8c1959c5616f"
+        "checksum": "eb2833374efe27eecd0211eb3a117411e56cd58172831d81f23f8aee2f76ee41"
       }
     },
     {
@@ -2517,8 +2517,8 @@
       "hp": 3,
       "initialHp": 3,
       "maxHp": 6,
-      "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
-      "focus": "50% 50%",
+      "portrait": "assets/packages/media/caeb79fc60a393f0b0b1f1c03515aca3c1f881e30654d5821fdd8ed7b6b64056.webp",
+      "focus": "50% 32%",
       "tone": [
         "#182b32",
         "#234941"
@@ -2540,7 +2540,7 @@
           "id": "lingji",
           "name": "灵击",
           "tag": "锁定技",
-          "text": "锁定技，每名角色的结束阶段，若灵猫已苏醒且你本回合失去的牌中有仍在公共区或弃牌堆的实体牌，你须从中选择至少一张，至多为灵猫等级，且各类别限选一张。你失去1点体力或将一张手牌或装备移出本局，然后回收所选且仍在公共区或弃牌堆的牌。若灵猫已满级，所选伤害牌改由灵猫按选牌顺序依次对所有存活角色使用。若以此法使用了伤害牌，此批牌结算完毕后你减1点体力上限。",
+          "text": "锁定技，每名角色的结束阶段，如果灵猫已唤醒，灵猫会展示你本回合失去的牌，你失去1体力或贡献1张牌以获得其中一张（每次升级可多发动1次，但须选择不同类型）\n如果此时灵猫已满级，灵猫会对场上所有角色使用其中的伤害牌然后令你减1体力上限",
           "program": {
             "capabilities": [
               "turn-loss-reclaim"
@@ -2552,8 +2552,14 @@
         {
           "id": "default",
           "name": "原画",
-          "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
-          "focus": "50% 50%"
+          "portrait": "assets/packages/media/caeb79fc60a393f0b0b1f1c03515aca3c1f881e30654d5821fdd8ed7b6b64056.webp",
+          "focus": "50% 32%",
+          "portraitInset": [
+            11,
+            26,
+            5,
+            22
+          ]
         }
       ],
       "voices": [],
@@ -2569,6 +2575,26 @@
             "asset": "assets/packages/media/f7a9a27b0822c711e6aa5926d8f6944316e8c12fa388e0384ce908f718c69534.webp",
             "fallback": "灵猫苏醒"
           },
+          "familiar.stage0": {
+            "preset": "image",
+            "asset": "assets/packages/media/af6985ba57cc81f13b50e22438ff890578529fb7632cefc43579b93baa55a7a1.webp",
+            "fallback": "休眠灵猫"
+          },
+          "familiar.stage1": {
+            "preset": "image",
+            "asset": "assets/packages/media/660c9e17a51db2b657646e0593992045a4e6997068ce79b9c53d7fe399c54e10.webp",
+            "fallback": "小奶猫"
+          },
+          "familiar.stage2": {
+            "preset": "image",
+            "asset": "assets/packages/media/a1f4decf08e75a07557ed2ce75ec3cb553a0d0c7ff748c4265954076e2dffc9d.webp",
+            "fallback": "成年灵猫"
+          },
+          "familiar.stage3": {
+            "preset": "image",
+            "asset": "assets/packages/media/e0213de5d77b9146dde45c3dccb44c389d5ba295e062c8981524e0177200b739.webp",
+            "fallback": "满级灵猫"
+          },
           "skill.huanling": {
             "preset": "familiar-awakening",
             "asset": "assets/packages/media/f7a9a27b0822c711e6aa5926d8f6944316e8c12fa388e0384ce908f718c69534.webp",
@@ -2583,8 +2609,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.xixi",
-        "version": "1.0.2",
-        "checksum": "71088cee23c4735e1c23630af572edf2b7ea8cf14ad500776366a4ff4199b59e"
+        "version": "1.0.3",
+        "checksum": "4e18cdbb53e0fdcca03f6b102d757a8649566f8b1efadf638213da9501fc0d5d"
       }
     },
     {
@@ -2597,8 +2623,8 @@
       "initialHp": 3,
       "maxHp": 3,
       "initialArmor": 1,
-      "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
-      "focus": "50% 50%",
+      "portrait": "assets/packages/media/0493049ffc48dbb59892d05285b33e2fe7a0cebed4399a83a5d7458ef1f18944.webp",
+      "focus": "54% 26%",
       "tone": [
         "#342022",
         "#673c2c"
@@ -2621,8 +2647,14 @@
         {
           "id": "default",
           "name": "原画",
-          "portrait": "assets/packages/media/befda5081a4f41b960b862b7425dfa9d0b74215513d1155413812767ac7ad089.webp",
-          "focus": "50% 50%"
+          "portrait": "assets/packages/media/0493049ffc48dbb59892d05285b33e2fe7a0cebed4399a83a5d7458ef1f18944.webp",
+          "focus": "54% 26%",
+          "portraitInset": [
+            7,
+            8,
+            12,
+            6
+          ]
         }
       ],
       "voices": [],
@@ -2643,7 +2675,7 @@
       "packageRef": {
         "id": "org.neutrdice.character.majin",
         "version": "1.0.0",
-        "checksum": "39c24fde98577299431cfdceb92b7a6ceeace44019e0d1511abc6454e37c0dec"
+        "checksum": "41e58dcf81d64782c84ebbcc25df5121839ae6e4619fed8fed5be6390c9920f0"
       }
     }
   ]

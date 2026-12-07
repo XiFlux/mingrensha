@@ -2,5 +2,6 @@
   "id": "default",
   "name": "原画",
   "portrait": "assets/portraits/xixi.webp",
-  "focus": "50% 50%"
+  "focus": "50% 32%",
+  "portraitInset": [11, 26, 5, 22]
 }

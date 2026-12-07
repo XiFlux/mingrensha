@@ -62,9 +62,9 @@ func finishFamiliarPlay(s V) V {
 	switch {
 	case awake:
 		level++
-		s = pushLog(s, concat(nameOf(s, pid), " 的灵猫升至 ", level, " 级。"), "system")
+		s = pushLog(s, concat(nameOf(s, pid), " 的灵猫升至 ", level, " 级！"), "system")
 	default:
-		s = pushLog(s, concat(nameOf(s, pid), " 的灵猫苏醒。"), "system")
+		s = pushLog(s, concat(nameOf(s, pid), " 唤醒了灵猫！"), "system")
 	}
 	s = packagePlayer(s, pid, "packMarks", setFamiliarMark(p, skill, level, true))
 	s = packagePlayer(s, pid, "hp", min(number(field(p, "maxHp")), number(field(p, "hp"))+1))
@@ -264,13 +264,13 @@ func stepReclaim(s, frame V) V {
 			return updateCombatFrame(s, object(spread{frame}, pair{"stage", "batch"}))
 		}
 		if !missing(field(frame, "selectedCards")) {
-			return openCombatPrompt(s, frame, object(pair{"title", "选择本回合失去的牌"}, pair{"kind", "option"},
+			return openCombatPrompt(s, frame, object(pair{"title", "灵猫展示了本回合失去的牌"}, pair{"kind", "option"},
 				pair{"options", options}, pair{"max", float64(min(level, categories))}, pair{"distinctCategory", true}))
 		}
 		// A saved game may already be in the middle of the older sequential choice.
-		title := "选择一张本回合失去的牌"
+		title := "灵猫展示了本回合失去的牌"
 		if selected > 0 {
-			title = "可再选择一张不同类别的牌"
+			title = "灵猫示意可再择不同类型"
 		}
 		return openCombatChoice(s, frame, "option", title, options, selected > 0)
 	case "cost", "contribute":
@@ -279,16 +279,16 @@ func stepReclaim(s, frame V) V {
 		}
 		if stage == "contribute" {
 			if len(contributionCards(p)) > 0 {
-				return openCombatChoice(s, frame, "option", "选择要移出本局的手牌或装备", contributionOptions(s, p), false)
+				return openCombatChoice(s, frame, "option", "挑选一张牌献给灵猫", contributionOptions(s, p), false)
 			}
 			frame = object(spread{frame}, pair{"stage", "cost"})
 			s = updateCombatFrame(s, frame)
 		}
 		options := array(object(pair{"id", "hp"}, pair{"label", "失去 1 点体力"}))
 		if len(contributionCards(p)) > 0 {
-			options.values = append(options.values, object(pair{"id", "card"}, pair{"label", "贡献一张手牌或装备（移出本局）"}))
+			options.values = append(options.values, object(pair{"id", "card"}, pair{"label", "向灵猫贡献一张手牌或装备"}))
 		}
-		return openCombatChoice(s, frame, "option", "支付本次【灵击】的代价", options, false)
+		return openCombatChoice(s, frame, "option", "灵猫伸爪索要报酬", options, false)
 	case "paid":
 		return collectReclaim(s, frame)
 	case "batch":
@@ -359,7 +359,7 @@ func answerReclaim(s, frame, choices V) V {
 		hp := number(field(p, "hp")) - 1
 		s = packagePlayer(s, owner, "hp", hp)
 		s = healthLossFx(s, owner, 1., "cost", undef)
-		s = pushLog(s, concat(nameOf(s, owner), " 为此失去 1 点体力。"), "hurt")
+		s = pushLog(s, concat(nameOf(s, owner), " 以 1 点体力回应了灵猫。"), "hurt")
 		if hp <= 0 {
 			return processDying(object(spread{s}, pair{"dying", object(pair{"victim", owner}, pair{"source", nil},
 				pair{"hpLossOnly", true}, pair{"queue", clockwise(s, owner)})}, pair{"phase", "dying"}))
@@ -384,7 +384,7 @@ func answerReclaim(s, frame, choices V) V {
 		}
 		s = retirePhysicalCard(s, card)
 		s = queuePackage(s, "cards.lost", owner, object(pair{"count", 1.}, pair{"area", area}))
-		s = pushLog(s, concat(nameOf(s, owner), " 贡献了一张牌，移出本局。"), "system")
+		s = pushLog(s, concat(nameOf(s, owner), " 向灵猫贡献了一张牌，被灵猫叼入灵界。"), "system")
 		return updateCombatFrame(s, object(spread{frame}, pair{"stage", "paid"}))
 	}
 	return s
@@ -415,7 +415,7 @@ func collectReclaim(s, frame V) V {
 		return updateCombatFrame(s, frame)
 	}
 	s = receiveCards(updateCombatFrame(s, frame), owner, array(card))
-	s = pushLog(s, concat(nameOf(s, owner), " 收回", cardLabel(card, s), "。"), "system")
+	s = pushLog(s, concat("灵猫将", cardLabel(card, s), "衔还给了 ", nameOf(s, owner), "。"), "system")
 	return settleCai(s)
 }
 
@@ -427,7 +427,7 @@ func reduceReclaimMaxHP(s, owner, p V) V {
 	s = updatePlayer(s, owner, fn(func(args ...V) V {
 		return object(spread{argument(args, 0)}, pair{"maxHp", cap}, pair{"hp", min(cap, number(field(p, "hp")))})
 	}))
-	s = pushLog(s, concat(nameOf(s, owner), " 的体力上限减 1。"), "hurt")
+	s = pushLog(s, concat("灵猫倾力一击，", nameOf(s, owner), " 减 1 点体力上限。"), "hurt")
 	if cap == 0 {
 		return kill(s, owner, nil)
 	}
@@ -475,13 +475,13 @@ func playPublicDamageCard(s, owner, card, skill V) V {
 	face := object(spread{card}, pair{"id", concat("combat-", seq)}, pair{"virtual", true}, pair{"ink", false})
 	sk := findPack(field(field(field(field(s, "players"), owner), "packSheet"), "skills"), skill)
 	title := packField(sk, "name", "技能")
-	s = pushLog(s, concat(nameOf(s, owner), " 的【", title, "】使用", cardLabel(card, s), "，目标为所有存活角色。"))
+	s = pushLog(s, concat(nameOf(s, owner), " 发动【", title, "】，灵猫扑向全场挥出", cardLabel(card, s), "！"))
 	s = countCommittedUse(s, owner)
 	s = recordCardActivity(s, owner, kind, targets)
 	s = maybeKaige(object(spread{s},
 		pair{"phase", "resolving"}, pair{"pending", receipt}, pair{"effectQueue", tail},
 		pair{"table", array(spread{field(s, "table")}, object(pair{"card", face}, pair{"from", owner},
-			pair{"seq", seq}, pair{"note", concat(title, " → 全场")}))},
+			pair{"seq", seq}, pair{"note", "灵猫 → 全场"}))},
 		pair{"aim", object(pair{"source", owner}, pair{"target", first}, pair{"targets", targets}, pair{"key", seq})},
 		pair{"seq", number(field(s, "seq")) + 1}))
 	return s

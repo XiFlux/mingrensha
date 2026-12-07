@@ -2,7 +2,7 @@
   "formatVersion": 2,
   "kind": "character",
   "packageId": "org.neutrdice.character.xixi",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "characterId": "xixi",
   "entry": "character.json",
   "skillOrder": ["huanling", "lingji"],

@@ -109,6 +109,30 @@ func TestVolleyOffersAfterDyingAndAfterDamageSubscriptions(t *testing.T) {
 	}
 }
 
+func TestPublicVolleyCharge(t *testing.T) {
+	m := combatFixture(t, "majin")
+	check := func(want any) {
+		t.Helper()
+		for seat := 0; seat < 3; seat++ {
+			view := m.PlayerView(seat).(map[string]any)
+			if got := view["publicVolleyCharge"]; !reflect.DeepEqual(got, want) {
+				t.Fatalf("seat %d charge = %#v, want %#v", seat, got, want)
+			}
+			assertCombatPrivate(t, m, seat)
+		}
+	}
+	check(nil)
+	combatHealth(m, 4, 5)
+	hurtVolley(t, m, 1)
+	check(map[string]any{"pid": 0., "count": 2., "damage": 2., "random": false, "stage": "offer"})
+	chooseCombat(t, m, "launch")
+	chooseCombat(t, m, "1")
+	m = persistedMatch(t, m)
+	check(map[string]any{"pid": 0., "count": 1., "damage": 2., "random": false, "stage": "aim"})
+	chooseCombat(t, m, "2")
+	check(nil)
+}
+
 func TestVolleyLocksCountPowerAndControlAndRecordsBlockedHit(t *testing.T) {
 	m := combatFixture(t, "majin")
 	combatHealth(m, 4, 5)

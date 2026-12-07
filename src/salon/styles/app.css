@@ -233,14 +233,16 @@ button.seat {
     0 0 0 1px rgba(10, 6, 4, 0.9),
     0 10px 22px rgba(0, 0, 0, 0.55),
     inset 0 0 0 1px rgba(255, 240, 210, 0.06);
-  transition:
-    box-shadow var(--t-mid) var(--ease),
-    border-color var(--t-mid) var(--ease),
-    filter var(--t-mid);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: layout paint;
+  transition: border-color 140ms var(--ease);
 }
 .portrait {
   position: absolute;
   inset: 0;
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 .portrait img {
   width: 100%;
@@ -248,6 +250,7 @@ button.seat {
   object-fit: cover;
   display: block;
   user-select: none;
+  backface-visibility: hidden;
 }
 .portrait.missing {
   display: flex;
@@ -493,67 +496,34 @@ button.seat {
   border-bottom: 1px solid rgba(150, 61, 54, 0.8);
 }
 
-/* 受伤反馈：短促闪红 + 轻震 */
-.seat.is-hurt .seat-frame {
-  animation: hurt-shake 240ms var(--ease);
+/* Recoil the frame while the seat's target and cached layout stay anchored. */
+.seat.is-hurt:not([data-still]) .seat-frame { animation:seat-recoil 290ms cubic-bezier(.16,.76,.32,1) both; }
+@keyframes seat-recoil {
+  0% { filter:brightness(2.1) contrast(1.25); transform:perspective(600px); }
+  16% { filter:brightness(2.1) contrast(1.25); transform:perspective(600px)
+    translate3d(var(--hit-dx),var(--hit-dy),-9px) rotateX(var(--hit-rx)) rotateY(var(--hit-ry)) scale(.92); }
+  46% { filter:none; transform:perspective(600px) translate3d(calc(var(--hit-dx)*-.24),calc(var(--hit-dy)*-.24),1px)
+    rotateY(calc(var(--hit-ry)*-.26)) scale(1.018); }
+  73% { transform:perspective(600px) scale(.992); }
+  100% { transform:none; filter:none; }
 }
-.seat.is-hurt .seat-frame::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 40%, rgba(185, 60, 50, 0.1), rgba(150, 30, 25, 0.55));
-  animation: hurt-flash 520ms ease-out forwards;
-  pointer-events: none;
-}
-.hurt-num {
-  position: absolute;
-  left: 50%;
-  top: 38%;
-  transform: translate(-50%, -50%);
-  font-family: var(--sans);
-  font-weight: 700;
-  font-size: 34px;
-  color: #ffd9d2;
-  text-shadow:
-    0 0 2px #5c1612,
-    0 2px 6px rgba(0, 0, 0, 0.8);
-  animation: hurt-num 650ms ease-out forwards;
-  pointer-events: none;
-}
-@keyframes hurt-shake {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  25% {
-    transform: translateX(-4px);
-  }
-  60% {
-    transform: translateX(3px);
-  }
-}
-@keyframes hurt-flash {
-  from {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-  }
-}
+.seat.is-hurt .seat-frame::after { content:''; position:absolute; inset:0; z-index:5; pointer-events:none;
+  box-shadow:inset 0 0 0 2px #ffd7b2,inset 0 0 18px #db5535; animation:hit-glint .25s ease-out both; }
+.seat[data-hit-tier=armor] .seat-frame::after { box-shadow:inset 0 0 0 2px #eafcff,inset 0 0 24px #c3c5ad; }
+@keyframes hit-glint { 0%,18% {opacity:1} 100% {opacity:0} }
+.seat[data-still].is-hurt .seat-frame::after { animation:none; box-shadow:inset 0 0 0 2px #e8bf86; }
 @keyframes hurt-num {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, -30%);
-  }
-  20% {
-    opacity: 1;
-    transform: translate(-50%, -50%);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -85%);
-  }
+  0% { opacity:1; transform:translate(-50%,-35%) scale(.35); }
+  18% { transform:translate(-50%,-74%) scale(1.36); }
+  39% { transform:translate(-50%,-82%) scale(1); }
+  68% { opacity:1; }
+  100% { opacity:0; transform:translate(-50%,-146%) scale(.95); }
 }
+.seat:not([data-still]) .armor-hit .armor-art { animation:armor-rattle .18s ease-out; }
+@keyframes armor-rattle { 0%,48% {transform:rotate(-10deg)} 22%,68% {transform:rotate(8deg)} 100% {transform:none} }
+.lethal-vignette { position:fixed; inset:0; z-index:56; pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 42%,#681d1a94 100%); animation:lethal-pulse 280ms both; }
+@keyframes lethal-pulse { 0%,100% {opacity:0} 18% {opacity:1} }
 
 /* 指向线 */
 .aim {
@@ -570,7 +540,7 @@ button.seat {
   stroke-linecap: round;
   stroke-dasharray: 1 1;
   stroke-dashoffset: 1;
-  animation: aim-grow 380ms cubic-bezier(0.3, 0.6, 0.2, 1) var(--d, 0ms) forwards;
+  animation: aim-grow var(--aim-travel) cubic-bezier(0.3, 0.6, 0.2, 1) var(--d, 0ms) forwards;
 }
 .aim .aim-glow {
   stroke-width: 22;
@@ -579,10 +549,12 @@ button.seat {
 .aim .aim-band {
   stroke-width: 8;
   opacity: 0.75;
+  animation-duration:calc(var(--aim-travel) - 30ms);
   animation-delay: calc(var(--d, 0ms) + 30ms);
 }
 .aim .aim-core {
   stroke-width: 2.2;
+  animation-duration:calc(var(--aim-travel) - 60ms);
   animation-delay: calc(var(--d, 0ms) + 60ms);
 }
 .aim-beam {
@@ -594,7 +566,7 @@ button.seat {
   transform-box: fill-box;
   transform-origin: center;
   mix-blend-mode: screen;
-  animation: aim-flare 620ms ease-out calc(var(--d, 0ms) + 420ms) forwards;
+  animation: aim-flare 620ms ease-out calc(var(--d, 0ms) + var(--aim-travel)) forwards;
 }
 @keyframes aim-grow {
   to {

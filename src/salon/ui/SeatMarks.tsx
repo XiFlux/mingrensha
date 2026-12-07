@@ -2,6 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties
 import { effectArt, packageCharacter } from '../packages/catalog';
 import { JIANG_SKILLS } from '../game/skills';
 import type { BoardCue, Player } from '../game/types';
+import { DraggableFamiliarPet, FamiliarSprite, familiarSpriteFor, type FamiliarStatus } from './FamiliarPet';
 import './seat-marks.css';
 
 type MarkKind = 'meng' | 'jian' | 'fudi' | 'debt' | 'chongyan' | 'yuhuo' | 'sha-ban' | 'sha-quota' | 'package';
@@ -12,7 +13,7 @@ export interface SeatMark {
   description: string;
   asset?:string;
   glyph?:string;
-  status?: { sleeping: boolean; level: number };
+  status?: FamiliarStatus;
   count?: number;
   mist?: string;
   verdict?: { slot: number; source: number; owner: string; frame: string };
@@ -53,7 +54,7 @@ export function publicSeatMarks(p: Player, fudiBy: string[], fixedLimit: boolean
     const penalty = parts.length===4 && /^\d+$/.test(parts[1]) && Object.prototype.hasOwnProperty.call(penaltyText,key);
     const sourceId=Number(parts[1]), seat=players?.find(source=>source.id===sourceId)?.logicalSeat??sourceId+1;
     const fallback = effect?.fallback && effect.fallback!=='icon'?effect.fallback:undefined;
-    const status = effect?.preset === 'familiar-status' ? {sleeping:key === 'familiarDormant',level:count} : undefined;
+    const status = effect?.preset === 'familiar-status' ? {sleeping:key === 'familiarDormant',level:count,ownerCharId:owner?.id ?? p.charId} : undefined;
     const label=status?`${fallback??def?.name??'灵猫'} · ${count}级`:penalty?`${fallback??'罚'+key.slice(-1)} · ${seat}号位`:fallback??def?.name??'标记';
     const description=penalty?`${seat}号位${owner?.name??''}记录：${penaltyText[key]}。当前 ${count} 层。`:def?.text??label;
     const frame = penalty ? effectArt(owner, 'field.punishment') : undefined;
@@ -67,10 +68,10 @@ export function publicSeatMarks(p: Player, fudiBy: string[], fixedLimit: boolean
 
 function Token({ mark }: { mark: SeatMark }) {
   if(mark.kind==='package'){
-    if (mark.status) return <span className="familiar-medal" data-dormant={mark.status.sleeping || undefined} aria-hidden="true">
-      {mark.asset && <img className="seat-medal-art" src={mark.asset} alt="" draggable={false} onError={e=>{ e.currentTarget.hidden=true; }} />}
-      <b>{mark.status.sleeping ? '眠' : mark.status.level}</b>
-    </span>;
+    if (mark.status) {
+      const sprite = familiarSpriteFor(mark.status.ownerCharId, mark.status, mark.asset);
+      return sprite ? <FamiliarSprite key={sprite} src={sprite} /> : null;
+    }
     if (mark.asset) return <img className="seat-medal-art" src={mark.asset} alt="" draggable={false} />;
     return <svg className="seat-medal-art" viewBox="0 0 36 36" aria-hidden="true">
       <path d="M12 2h12l10 9v14l-10 9H12L2 25V11Z" fill="#29473c" stroke="#d7b36f" strokeWidth="2"/>
@@ -150,16 +151,16 @@ export function MarkButton({ mark, face }: { mark: SeatMark; face?: ReactNode })
       {!face && numeral && <b className={`medal-count${numeral.length > 3 ? ' compact' : ''}`} aria-hidden="true">{numeral}</b>}
     </button>
     <div id={id} ref={detail} className="medal-detail" role="dialog" aria-label={`${mark.label}效果`}>
-      <header><Token mark={mark}/><strong>{mark.label}{numeral && ` · ${numeral}`}</strong><button type="button" aria-label="关闭标记详情" onClick={() => { detail.current?.hidePopover(); button.current?.focus(); }}>×</button></header>
+      <header><Token mark={mark} /><strong>{mark.label}{numeral && ` · ${numeral}`}</strong><button type="button" aria-label="关闭标记详情" onClick={() => { detail.current?.hidePopover(); button.current?.focus(); }}>×</button></header>
       <p>{mark.description}</p>
     </div>
   </>;
 }
 
 type Cue = { mark: SeatMark; slot: number; rows: number; change: 'gain' | 'spend'; arrival?: boolean };
-interface Props { marks: SeatMark[]; actor: Player; history?: BoardCue[]; connected: boolean; reduced: boolean }
+interface Props { marks: SeatMark[]; actor: Player; history?: BoardCue[]; connected: boolean; reduced: boolean; big?: boolean }
 
-export function SeatMarks({ marks, actor, history, connected, reduced }: Props) {
+export function SeatMarks({ marks, actor, history, connected, reduced, big = false }: Props) {
   const previous = useRef<{ id: number; charId: string; lastCue: number; marks: SeatMark[] } | null>(null);
   const [burst, setBurst] = useState<{ seq: number; cues: Cue[] } | null>(null);
   const serial = useRef(0);
@@ -196,7 +197,12 @@ export function SeatMarks({ marks, actor, history, connected, reduced }: Props) 
     timer.current = window.setTimeout(() => setBurst(null), cues.some(cue => cue.arrival) ? 1100 : 640);
   });
   return <div className="status-band seat-tokens" style={{ '--mark-rows': Math.max(1, marks.length) } as CSSProperties} role="group" aria-label={marks.length ? `状态：${marks.map(seatMarkName).join('、')}` : undefined} aria-hidden={!marks.length || undefined}>
-    {marks.map(mark => <MarkButton key={mark.id} mark={mark} />)}
+    {marks.map(mark => {
+      if (!mark.status) return <MarkButton key={mark.id} mark={mark} />;
+      // The engine switches marks on awakening, but the same pet keeps its perch.
+      const key = mark.id.replace(/\/familiar(?:Dormant|Level)$/, '/familiar');
+      return <DraggableFamiliarPet key={key} status={mark.status} fallbackAsset={mark.asset} label={seatMarkName(mark)} seat={actor.seat} big={big} reduced={reduced} />;
+    })}
     {burst?.cues.map(({ mark, slot, rows, change, arrival }) => <span key={`${burst.seq}-${mark.id}`} aria-hidden="true" className={`mark-cue mark-${change}`}
       data-mark-kind={mark.kind} data-mark-effect={`${mark.kind}-${change}`} style={{ '--mark-slot': slot, '--mark-rows': rows, '--mark-wait': arrival ? '460ms' : '0ms' } as CSSProperties}>
       {change === 'spend' && <span className="spent-fragment"><Token mark={mark} /></span>}

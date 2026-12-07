@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { AIM_IMPACT_MS } from './boardTiming';
 import { FX_SLOW } from '../theme';
 
 export interface AimGeom {
@@ -11,8 +12,7 @@ export interface AimGeom {
   delay?: number;
 }
 
-/** 群体锦囊相邻两道光束的发出间隔 */
-export const AIM_STAGGER = 110;
+
 
 /** 指向特效总时长（毫秒）：光束生长 → 光点流过 → 目标受击光晕 → 淡出 */
 export const AIM_MS = 1150 * FX_SLOW;
@@ -44,7 +44,7 @@ export const AimBeam = memo(function AimBeam({ g }: { g: AimGeom }) {
   const id = `aim${g.key}`;
 
   return (
-    <svg className="aim" aria-hidden style={{ ['--d' as string]: `${g.delay ?? 0}ms` }}>
+    <svg className="aim" aria-hidden style={{ ['--aim-travel' as string]: AIM_IMPACT_MS+'ms', ['--d' as string]: `${g.delay ?? 0}ms` }}>
       <defs>
         <linearGradient id={`${id}-grad`} gradientUnits="userSpaceOnUse" x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2}>
           <stop offset="0" stopColor="#b08d57" stopOpacity="0" />
@@ -74,8 +74,8 @@ export const AimBeam = memo(function AimBeam({ g }: { g: AimGeom }) {
       </g>
       {/* 沿光束滑行的亮点 */}
       <circle className="aim-spark" r="6" fill="#fff1cf" filter={`url(#${id}-soft)`} opacity="0">
-        <animateMotion path={d} begin={`${0.2 * FX_SLOW + (g.delay ?? 0) / 1000}s`} dur={`${0.42 * FX_SLOW}s`} fill="freeze" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines="0.45 0 0.2 1" />
-        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.8;1" begin={`${0.2 * FX_SLOW + (g.delay ?? 0) / 1000}s`} dur={`${0.5 * FX_SLOW}s`} fill="freeze" />
+        <animateMotion path={d} begin={`${(g.delay ?? 0) / 1000}s`} dur={`${AIM_IMPACT_MS / 1000}s`} fill="freeze" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines="0.45 0 0.2 1" />
+        <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.8;1" begin={`${(g.delay ?? 0) / 1000}s`} dur={`${(AIM_IMPACT_MS + 45) / 1000}s`} fill="freeze" />
       </circle>
       {/* 目标处受击光晕 */}
       <circle className="aim-flare" cx={g.x2} cy={g.y2} r="70" fill={`url(#${id}-flare)`} />

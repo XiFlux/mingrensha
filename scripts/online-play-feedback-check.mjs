@@ -45,7 +45,7 @@ function installRoom(mode) {
     if (room) return room;
     const rangeTest=mode==='range-targets';
     const gameMode=rangeTest?'identity5':'landlord3';
-    const chars=mode==='portrait-effects'?['yuge','gaoyu_haosi','lanping']:rangeTest?['daili','huang','du','zhang','caiyp']:['du','huang','daili'];
+    const chars=mode==='volley-target'?['majin','huang','daili']:mode==='portrait-effects'?['yuge','gaoyu_haosi','lanping']:rangeTest?['daili','huang','du','zhang','caiyp']:['du','huang','daili'];
     full = native('createGame', {mode:gameMode,seed:55,chars,humanSeat:1});
     Object.assign(full, {phase:'play',turn:0,ask:null,skillPrompt:null,mulligan:null});
     const hand = full.players[0].hand;
@@ -168,6 +168,16 @@ function installRoom(mode) {
       room.receipt={matchId:room.matchId,commandId:cmd.commandId,appliedVersion:room.version};
     }
     applied.set(cmd.commandId,structuredClone(room));
+  };
+  if (mode==='volley-target') test.offerVolley = () => {
+    Object.assign(full.players[0],{isHuman:true,hp:4,maxHp:5,armorPoints:0});
+    full=native('reducer',{...full,phase:'resolving',pending:{type:'sha',source:1,target:0,dmg:1,black:false}},{type:'RESOLVE'});
+    full=native('reducer',full,{type:'GIVE_UP'});
+    const salon=native('playerView',full,0);
+    if (salon.publicVolleyCharge?.count!==2 || salon.combatStack) throw Error('Expected projected two-shot offer');
+    room={...room,version:room.version+1,salon,phase:salon.phase,localSelection:false,salonActor:0};
+    test.push();
+    return salon.skillPrompt.windowId;
   };
   if (mode==='skill-cues') test.activate = () => {
     const id=(room.salon.boardCues?.at(-1)?.id ?? 0)+1;
@@ -364,6 +374,29 @@ async function check(mode) {
     await page.goto(origin+'/?view=online&table=landlord3&room=123456',{waitUntil:'domcontentloaded'});
     try { await page.locator('.hand-card').first().waitFor({timeout:45000}); }
     catch (cause) { throw new Error(mode+' failed to enter the table: '+(await page.locator('body').innerText()).slice(0,500)+' '+errors.join(', '),{cause}); }
+    if(mode==='volley-target'){
+      const offer=await page.evaluate(()=>roomTest.offerVolley());
+      await page.locator('[data-pid="1"] .seat-target').click();
+      await page.waitForFunction(()=>roomTest.commands.length===1);
+      assert.deepEqual(await page.evaluate(()=>roomTest.commands[0].action),{type:'PACKAGE_CHOOSE',windowId:offer,choices:['launch']});
+      // Push the target prompt before acknowledging the launch. The second
+      // action must wait for the command gate and revalidate its seat option.
+      await page.evaluate(()=>{roomTest.apply(0);roomTest.push();});
+      await page.evaluate(()=>roomTest.finish('ok',0));
+      await page.waitForFunction(()=>roomTest.commands.length===2);
+      const second=await page.evaluate(()=>roomTest.commands[1].action);
+      assert.notEqual(second.windowId,offer);
+      assert.deepEqual(second.choices,['1']);
+      await page.evaluate(()=>{roomTest.apply(1);roomTest.finish('ok',1);});
+      await page.locator('[data-pid="2"] .seat-target').click();
+      await page.waitForFunction(()=>roomTest.commands.length===3);
+      assert.deepEqual(await page.evaluate(()=>roomTest.commands[2].action.choices),['2']);
+      await page.evaluate(()=>{roomTest.apply(2);roomTest.finish('ok',2);});
+      await page.locator('.inline-decision,.skill-action-strip .hint').filter({hasText:'炎爆'}).waitFor({state:'detached'});
+      assert.deepEqual(errors,[]);
+      console.log('PASS volley-target (one offer click across SSE/POST, then one click for the remaining legal target)');
+      return;
+    }
     if(mode==='portrait-effects'){
       await checkPortraitEffects(page);
       assert.deepEqual(errors,[]);
@@ -733,7 +766,7 @@ async function check(mode) {
 }
 const modes=process.argv.slice(2);
 try {
-  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','mismatched-digest','skill-cues','portrait-effects'];
+const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','mismatched-digest','skill-cues','portrait-effects','volley-target'];
   for (const mode of modes.length ? modes : scenarios) {
     assert.ok(scenarios.includes(mode),'Unknown scenario '+mode);
     await check(mode);

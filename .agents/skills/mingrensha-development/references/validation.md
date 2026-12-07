@@ -82,4 +82,6 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 
 浏览器使用本次构建的 Wasm，将 `SALON_URL` 指向本地游戏。运行 `node scripts/salon/package-runtime-ui-check.mjs examples/firstguest-1.0.0.mrs-character.zip` 检查五人、八人身份配比和目录回滚；运行 `node scripts/salon/match-retention-ui-check.mjs` 检查关页后的存档回收、同种子双桌刷新和旧存档保留期。
 
-运行 `node scripts/salon/combat-package-ui-check.mjs` 检查空立绘、公开状态、牌面多选顺序、类别互斥、窄屏滚动、墨水贡品牌背、选择重连与连发的动态和静态效果。后端的 `TestCombatPackageRoomRestartWithPostgres` 使用隔离 schema 验证正式房的选牌与付费窗口、嵌套发射及其他席位视图。
+运行 `node scripts/salon/combat-package-ui-check.mjs` 检查空立绘、公开状态、牌面多选顺序、类别互斥、窄屏滚动、墨水贡品牌背、选择重连与连发的动态和静态效果。运行 `node scripts/salon/phase2-impact-ui-check.mjs` 验证档案徽章、实际受击分档与跳字、前景粒子绘制、减少动态和两代 WebGL 着色器；截图写入 `output/playwright/phase2-ui-impact/`。本机验证未发布的生产预览时，以 `VITE_MRS_ART_DELIVERY=local` 构建并提供同源美术包，`SALON_URL` 指向该预览，`SALON_SHADER_URL` 指向同一工作区的 Vite 开发服务以读取原始着色器。后端的 `TestCombatPackageRoomRestartWithPostgres` 使用隔离 schema 验证正式房的选牌与付费窗口、嵌套发射及其他席位视图。
+
+运行 `node scripts/salon/phase3-vfx-ui-check.mjs` 检查挽尊两架飞机的落点、炎爆两种蓄力、瞄准、逐枚点射和 389/390ms 体力边界，同时在 WebGL1 和 WebGL2 编译并链接技能着色器。实机截图保存在 `output/playwright/phase3-vfx/`。`SALON_URL` 和 `SALON_SHADER_URL` 沿用受击检查的约定。生产构建后运行 `npm run check:online-play-feedback -- volley-target`，覆盖先收到目标窗口 SSE、后收到发射回执的点射流程。

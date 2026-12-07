@@ -8,7 +8,7 @@
   "initialHp": 3,
   "maxHp": 6,
   "portrait": "assets/portraits/xixi.webp",
-  "focus": "50% 50%",
+  "focus": "50% 32%",
   "tone": ["#182b32", "#234941"],
   "brief": "魔法学院的唤灵学徒，随身携带一只休眠的灵猫。",
   "defaultSkin": "default"

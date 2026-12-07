@@ -68,9 +68,6 @@
 @keyframes forge-number { 0%,40%{opacity:0;} 51%,100%{opacity:1;} }
 @keyframes forge-ring { 0%,40%{opacity:0;transform:scale(.52);} 47%{opacity:.85;} 68%,100%{opacity:0;transform:scale(1.35);} }
 @keyframes shield-to-slot { 0%,61%{transform:translate(0,0);opacity:1;} 92%{opacity:1;} 100%{transform:translate(var(--dx),var(--dy)) scale(.31);opacity:0;} }
-.motion-seal .sealed-letter { display:block;width:54px;height:34px;position:absolute;left:-27px;top:-17px;background:linear-gradient(150deg,#0000 48.6%,#ad8b5d 50%,#0000 51%) 0 0/50% 100% no-repeat,linear-gradient(210deg,#0000 48.6%,#ae996d 50%,#0000 51%) 100% 0/50% 100% no-repeat,#e9dcb9; border:1px solid #b2945b;box-shadow:0 2px 5px #17100790;animation:letter-to-deck 690ms var(--start-delay) ease-in-out both; }
-.sealed-letter::after {content:'';position:absolute;width:9px;height:9px;border-radius:50%;top:40%;left:42%;background:#934532;box-shadow:inset 0 0 0 2px #aa6744;}
-@keyframes letter-to-deck { 0%{opacity:0;transform:rotate(-8deg) scale(.65);} 18%,34%{opacity:1;transform:rotate(-6deg) scale(1);} 91%{opacity:1;} 100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(4deg) scale(.39);} }
 .volley-projectile {
   position: fixed;
   z-index: 92;
@@ -78,7 +75,6 @@
   justify-items: center;
   pointer-events: none;
   transform: translate(-50%, -50%);
-  animation: volley-shot 680ms ease-out var(--shot-delay) both;
 }
 .volley-projectile i {
   width: 32px;
@@ -89,7 +85,6 @@
 }
 .volley-projectile img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .volley-projectile img[hidden] { display: none; }
-.volley-projectile[data-still] { animation: none; }
 .volley-projectile span {
   padding: 2px 6px;
   color: #ffdfaa;
@@ -98,10 +93,4 @@
   border-radius: 4px;
   font-size: 12px;
   white-space: nowrap;
-}
-@keyframes volley-shot {
-  0% { opacity: 0; }
-  10% { opacity: 1; }
-  72% { opacity: 1; transform: translate(calc(-50% + var(--shot-x)), calc(-50% + var(--shot-y))); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--shot-x)), calc(-50% + var(--shot-y))) scale(1.35); }
 }

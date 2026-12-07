@@ -243,6 +243,8 @@ func dispatch(name string, args []V) V {
 		return invokeExport(recordEightUse, args)
 	case "observeEight":
 		return invokeExport(observeEight, args)
+	case "publicVolleyCharge":
+		return publicVolleyCharge(argument(args, 0))
 	case "responseProgress":
 		return invokeExport(responseProgress, args)
 	case "HUMAN":

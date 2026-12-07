@@ -26,7 +26,7 @@ export function duBoardChoice(state:GameState, viewer:number, canAct:boolean, di
     const jiuhu=pr.type==='duJiuhu', title=jiuhu?'救护':'烟利';
     const twice=state.players[viewer].duDouble===(jiuhu?'jiuhu':'yanli');
     const count=twice?`（第 ${3-pr.remaining} 次）`:'';
-    hint=!pr.choosing ? `可发动【${title}】${count}，${jiuhu?'弃一张红色手牌，为一名角色回复1点体力':'获得一名未因此次火并受伤的目标的一张牌'}。` :
+    hint=!pr.choosing ? `你可以发动【${title}】${count}，${jiuhu?'弃置一张红色手牌，为一名角色回复 1 点体力':'获得一名未因此次火并受伤的目标的一张牌'}` :
       chooseHand && !cards.length ? '选择一张红色手牌' : target!==null ? `【${title}】${nameOf(state,target)}` :
       jiuhu?'点选要救护的角色':'点选要取牌的角色';
     actions=<div className="board-choice-actions" role="group" aria-label={title}>

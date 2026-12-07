@@ -233,6 +233,8 @@
   pointer-events: none;
   inset: 0;
   color: #84ddd3;
+  contain: strict;
+  transform: translateZ(0);
 }
 .academy-invocation[data-preset="ember-seal"] { color: #f9ab58; }
 .academy-invocation i {
@@ -242,6 +244,7 @@
   border-radius: 50%;
   box-shadow: inset 0 0 10px currentColor, 0 0 12px currentColor;
   opacity: 0;
+  will-change: transform, opacity;
   animation: academy-ring 850ms ease-out both;
 }
 .academy-invocation i + i { animation-delay: 130ms; }

@@ -4,21 +4,22 @@ import type { Member } from '../online/types';
 import { TEAM_NAMES } from '../game/modes';
 import { UiIcon } from './UiIcon';
 import { SeatMarks, publicSeatMarks, romanCount, seatMarkName, type SeatMark } from './SeatMarks';
-import { RoleInstrument } from './SkillStudio';
+import { SkillStatus } from './SkillStudio';
 import { SeatTurnFrame } from './SeatTurnFrame';
 import { CloudVeil, GuardImpact, InvocationArt, SkillSeal, VerdictFrame } from './PortraitEffects';
 import { SkillText } from './SkillText';
 import { createPortal } from 'react-dom';
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { refreshSeatLayout, setSeatFrame } from '../scene/vfx/domAnchors';
 import { CARD_DEFS } from '../game/cards';
 import { handLimitBreakdown } from '../game/reducer';
 import { charOf, displayOf, formOf, SEAT_LABEL, type Form } from '../game/characters';
-import type { FxHurt, Player, GameState } from '../game/types';
-import { currentSkills, JIANG_SKILLS, KATSURAGI_OPTIONS } from '../game/skills';
+import type { HitImpact } from './useHitImpacts';
+import type { Player, GameState } from '../game/types';
+import { currentSkills, JIANG_SKILLS } from '../game/skills';
 import { HealthRail } from './HealthRail';
 import type { BadgeRole } from './RoleBadge';
 import { SeatInsignia } from './SeatInsignia';
-import { LuxunTypeStatus } from './RevisionSkillPanels';
 import {HandLimitInfo,type LimitBreakdown} from './HandLimitInfo';
 
 /** 立绘：加载失败时明确标注缺失，不用占位图冒充 */
@@ -62,7 +63,9 @@ interface SeatProps {
   allowInspect?: boolean;
   targeted: boolean;
   aimedAt: boolean;
-  hurt: FxHurt | null;
+  hits: HitImpact[];
+  displayHp:number;
+  displayArmor:number;
   dodgeKey?: number;
   onClick?: () => void;
   big?: boolean;
@@ -91,12 +94,18 @@ interface SeatProps {
   buildingParticipants?: string[];
 }
 
-export function Seat({ player, tableState, member, host, connected = true, incomingArmor=0, isTurn, phaseText, targetable, allowInspect = true, targeted, aimedAt, hurt, dodgeKey, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [], dimmed = false, onBlockedClick, flash, judgmentSource, arrivingEquipIds, buildingCount=0,buildingThreshold=0,buildingParticipants=[] }: SeatProps) {
+export function Seat({ player, tableState, member, host, connected = true, incomingArmor=0, isTurn, phaseText, targetable, allowInspect = true, targeted, aimedAt, hits, displayHp, displayArmor, dodgeKey, onClick, big, dying, badge, note, onGuessRole, reduced = false, fudiBy = [], dimmed = false, onBlockedClick, flash, judgmentSource, arrivingEquipIds, buildingCount=0,buildingThreshold=0,buildingParticipants=[] }: SeatProps) {
   // 立绘形态：觉醒（蓝萍）或任务结局（汪精卫）
   const awakened = player.packForm??(player.lp || player.wjw ? formOf(player) : false);
   const ch = useMemo(() => displayOf(player.charId, awakened), [player.charId, awakened]);
   // GameScreen 统一控制事件寿命；角色框只展示本次有效的受伤反馈。
-  const activeHurt = hurt?.playerId === player.id ? hurt : null;
+  const activeHurt = hits[hits.length-1];
+  const visiblyAlive = player.alive || (displayHp > 0 && displayHp > player.hp);
+  const recoil = activeHurt?.tier === 'heavy' || activeHurt?.tier === 'lethal' ? 19 : 11;
+  const hitStyle = activeHurt && {
+    '--hit-dx':activeHurt.dx*recoil+'px', '--hit-dy':activeHurt.dy*recoil+'px',
+    '--hit-rx':-activeHurt.dy*12+'deg', '--hit-ry':activeHurt.dx*14+'deg',
+  } as CSSProperties;
   const turnDescription = useId();
   const activePhase = isTurn && player.alive ? phaseText : null;
 
@@ -110,7 +119,7 @@ export function Seat({ player, tableState, member, host, connected = true, incom
     targetable ? 'is-targetable' : '',
     targeted ? 'is-targeted' : '',
     aimedAt ? 'is-aimed' : '',
-    player.alive ? '' : 'is-dead',
+    visiblyAlive ? '' : 'is-dead',
     activeHurt ? 'is-hurt' : '',
     flash ? 'is-invoking' : '',
     dying ? 'is-dying' : '',
@@ -118,7 +127,7 @@ export function Seat({ player, tableState, member, host, connected = true, incom
     .filter(Boolean)
     .join(' ');
 
-  const hp = Math.max(0, player.hp);
+  const hp = Math.max(0, displayHp);
   // 虚拟牌不算手牌：手牌数只显示实体牌
   const realN = player.hand.filter((c) => !c.virtual).length;
   const [infoOpen, setInfoOpen] = useState(false);
@@ -137,6 +146,15 @@ export function Seat({ player, tableState, member, host, connected = true, incom
   const ownSkills = infoOpen ? [...currentSkills(player), ...(player.team==='landlord' ? [{id:'bahu',name:'跋扈',tag:'模式技能',text:'准备阶段先摸一张；本回合普通杀的次数上限 +1。先结算此模式摸牌，再处理人物准备技能。'}] : [])] : [];
   const derived = JIANG_SKILLS.filter((s) => (s.id === 'chongyan' && player.chongyan) || (s.id === 'yuhuo' && player.yuhuo));
   const rootRef = useRef<HTMLDivElement>(null);
+  const frameRef = useCallback((frame: HTMLDivElement | null) => setSeatFrame(player.id, frame), [player.id]);
+  useLayoutEffect(() => refreshSeatLayout(player.id), [player.id, player.seat, big, still]);
+  useLayoutEffect(() => {
+    if (!activeHurt || still) return;
+    const frame = rootRef.current?.querySelector('.seat-frame');
+    for (const animation of frame?.getAnimations() ?? []) {
+      if (animation instanceof CSSAnimation && animation.animationName === 'seat-recoil') animation.currentTime = 0;
+    }
+  }, [activeHurt?.key, still]);
   const infoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!infoOpen) return;
@@ -163,9 +181,9 @@ export function Seat({ player, tableState, member, host, connected = true, incom
   const label = `${badge && badge.text !== '？' ? `${badge.guessed ? '猜测' : ''}${badge.text} ` : ''}${ch.name}，体力 ${hp}/${player.maxHp}，手牌 ${realN} 张${markSummary ? '，' + markSummary : ''}${targetable ? '，可选为目标' : ''}`;
 
   return (
-    <div className={cls} aria-label={label} ref={rootRef} data-still={still || undefined}>
-      <div className="seat-frame">
-        <Portrait charId={player.charId} dead={!player.alive} awakened={awakened} />
+    <div className={cls} style={hitStyle} data-hit-tier={activeHurt?.tier} aria-label={label} ref={rootRef} data-still={still || undefined}>
+      <div className="seat-frame" ref={frameRef}>
+        <Portrait charId={player.charId} dead={!visiblyAlive} awakened={awakened} />
         {player.alive && <CloudVeil key={player.charId} mist={mist} bank={mistBank}
           leaf={effectArt(artwork,'field.leaf')} still={still} />}
         {flash && player.alive && !still && <InvocationArt key={flash.key} preset={skillPreset} />}
@@ -174,13 +192,13 @@ export function Seat({ player, tableState, member, host, connected = true, incom
         {!badge && <span className="seat-index" role="img" aria-label={SEAT_LABEL[player.id]} title={SEAT_LABEL[player.id]}>
           <span aria-hidden="true">{String(player.id + 1).padStart(2, '0')}</span>
         </span>}
-        {!player.alive && <div className="seat-dead">阵亡</div>}
+        {!visiblyAlive && <div className="seat-dead">阵亡</div>}
         {dodgeKey !== undefined && !activeHurt && <div role="status" className="dodge-mark" key={dodgeKey}>闪避</div>}
-        {activeHurt && (
-          <div className="hurt-num" key={activeHurt.key}>
-            <small>体力</small>−{activeHurt.amount}
-          </div>
-        )}
+        {hits.map((hit,i) => <div className="hurt-num" key={hit.key} data-tier={hit.tier} data-severe={hit.amount>=2 || undefined}
+          style={{'--hit-offset':-i*20+'px'} as CSSProperties} role="status">
+          {hit.amount > 0 && <span><small>体力</small>−{hit.amount}</span>}
+          {hit.armor > 0 && <span className="blocked-armor">−{hit.armor} 甲</span>}
+        </div>)}
         <EquipIcons player={player} arriving={arrivingEquipIds} />
 
         <span className="name-shade" aria-hidden="true" />
@@ -189,12 +207,12 @@ export function Seat({ player, tableState, member, host, connected = true, incom
       {player.alive && <GuardImpact key={player.charId + "-impact"} impactId={guardBreakId} bank={mistBank ?? effectArt(artwork, 'field.guard')} still={still} />}
       {player.alive && <VerdictFrame key={player.charId} marks={marks} recorder={judgmentSource}
         inspectable={allowInspect && !targetable && !dimmed} still={still} />}
-      <SeatMarks marks={marks.filter(mark => !mark.verdict && !mark.mist)} actor={player} history={tableState?.boardCues} connected={connected} reduced={reduced} />
+      <SeatMarks marks={marks.filter(mark => !mark.verdict && !mark.mist)} actor={player} history={tableState?.boardCues} connected={connected} reduced={reduced} big={big} />
       <span className="seat-state-glow" aria-hidden="true" />
       {activePhase && <SeatTurnFrame id={turnDescription} name={ch.name} phase={activePhase} reduced={reduced} />}
       <div className="seat-side">
-        <HealthRail hp={player.hp} maxHp={player.maxHp} />
-        {((player.armorPoints??0)>0||incomingArmor>0) && <span className={`armor-points has-armor${incomingArmor>0?' receiving-armor':''}`} role="img" aria-label={`护甲 ${player.armorPoints}`} title={`独立护甲 ${player.armorPoints} 点；每点抵挡1点伤害，失去体力不扣甲`}><img className="armor-art" src="assets/ui/armor-shield-v1.png" alt="" draggable={false}/><b>{Math.max(0,(player.armorPoints??0)-incomingArmor)||''}</b></span>}
+        <HealthRail hp={displayHp} maxHp={player.maxHp} lost={activeHurt?.amount} />
+        {(displayArmor>0||incomingArmor>0||!!activeHurt?.armor) && <span className={`armor-points has-armor${incomingArmor>0?' receiving-armor':''}${activeHurt?.armor?' armor-hit':''}`} role="img" aria-label={`护甲 ${displayArmor}`} title={`独立护甲 ${displayArmor} 点；每点抵挡1点伤害，失去体力不扣甲`}><img className="armor-art" src="assets/ui/armor-shield-v1.png" alt="" draggable={false}/><b>{Math.max(0,displayArmor-incomingArmor)||(activeHurt?.armor ? '0' : '')}</b></span>}
         {usesMechanic(player,'place-building')&&<span className={`building-chip${buildingCount>=buildingThreshold&&buildingThreshold>0?' is-ready':''}`} aria-label={`楼 ${buildingCount} 张，结束阶段条件：楼数不小于 ${buildingThreshold}`} title={`楼 ${buildingCount} 张；结束阶段楼数≥${buildingThreshold}时弃置${buildingThreshold}张楼，仅本回合实际供楼且存活的参与者各选1项奖励。参与者：${buildingParticipants.join('、')||'无'}。楼不是手牌，牌面仅许家印可查看。`}><img src="assets/ui/building-house-v1.png" alt="" draggable={false}/><b>{buildingCount}/{buildingThreshold}</b></span>}
         {player.alive && <span className="hand-chip" data-empty={realN === 0 || undefined} data-digits={String(realN).length}
           role="img" title={`手牌 ${realN} 张`} aria-label={`手牌 ${realN} 张`}>
@@ -267,7 +285,6 @@ function EquipIcons({ player, arriving }: { player: Player; arriving?: Set<strin
 /** 点击头像展开的技能卡：名人简介、势力与技能说明 */
 function SkillCard({ player, tableState, member, host, marks, skills, anchor, panel, onClose, handLimitInfo }: { tableState?:GameState; member?:Member; host?:boolean; player: Player; marks: SeatMark[]; skills: { id: string; name: string; tag: string; text: string; derived?: boolean }[]; anchor: RefObject<HTMLDivElement>; panel: RefObject<HTMLDivElement>; onClose: () => void; handLimitInfo?:LimitBreakdown }) {
   const ch = { ...charOf(player.charId), ...displayOf(player.charId, formOf(player)) };
-  const disabledCombo = KATSURAGI_OPTIONS.filter(option => player.katsuragi?.disabled.includes(option.id));
   const equips = (['weapon', 'armor', 'plus', 'minus'] as const).flatMap((slot) => (player.equips[slot] ? [player.equips[slot]!] : []));
   useLayoutEffect(() => {
     const pop = panel.current;
@@ -299,8 +316,6 @@ function SkillCard({ player, tableState, member, host, marks, skills, anchor, pa
       </header>
       <div className="dossier-body">
       {member&&<div className="net-dossier-character"><strong>{ch.name}</strong><span>{ch.faction} · 角色技能</span></div>}
-      {tableState&&!member&&<RoleInstrument p={player} s={tableState}/>}
-      {usesMechanic(player,'virtual-use-limit')&&<LuxunTypeStatus player={player}/>}
       {skills.length ? (
         <ul>
           {skills.map((s) => (
@@ -308,18 +323,17 @@ function SkillCard({ player, tableState, member, host, marks, skills, anchor, pa
               <div className="skill-card-name">
                 <SkillSeal character={player.charId} skill={s.id} />
                 <b>{s.name}</b>
-                <em>{s.tag}</em>
-                {((s.id === 'huidi' && player.huidiUsed) || (s.id === 'bingjian' && player.bingjianUsed)) && <em className="spent">已使用</em>}
+                {!(tableState && (s.id === 'xiongbo' || s.id === 'huidi') && s.tag === '限定技') && <em>{s.tag}</em>}
+                {tableState && <SkillStatus id={s.id} p={player} s={tableState}/>}
+                {(s.id === 'bingjian' && player.bingjianUsed) && <em className="spent">已使用</em>}
               </div>
               <SkillText skill={s} />
-              {s.id === 'lianji' && disabledCombo.length > 0 && <p className="skill-card-brief">已失效 · {disabledCombo.map(option => option.label).join('、')}</p>}
             </li>
           ))}
         </ul>
       ) : (
         <p className="skill-card-empty">本局无角色技能</p>
       )}
-      {member&&tableState&&<details className="net-character-state"><summary>角色状态</summary><RoleInstrument p={player} s={tableState}/></details>}
       {marks.some(m => m.kind !== 'chongyan' && m.kind !== 'yuhuo') && <>
         <h4 className="skill-card-sub">身上标记</h4>
         <ul>{marks.filter(m => m.kind !== 'chongyan' && m.kind !== 'yuhuo').map(m => <li key={m.id}>

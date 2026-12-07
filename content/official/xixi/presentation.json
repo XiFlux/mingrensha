@@ -2,6 +2,10 @@
   "effects": {
     "mark.familiarDormant": {"preset": "familiar-status", "asset": "assets/effects/familiar.webp", "fallback": "灵猫休眠"},
     "mark.familiarLevel": {"preset": "familiar-status", "asset": "assets/effects/familiar.webp", "fallback": "灵猫苏醒"},
+    "familiar.stage0": {"preset": "image", "asset": "assets/effects/familiar-sleep.webp", "fallback": "休眠灵猫"},
+    "familiar.stage1": {"preset": "image", "asset": "assets/effects/familiar-kitten.webp", "fallback": "小奶猫"},
+    "familiar.stage2": {"preset": "image", "asset": "assets/effects/familiar-cat.webp", "fallback": "成年灵猫"},
+    "familiar.stage3": {"preset": "image", "asset": "assets/effects/familiar-spirit.webp", "fallback": "满级灵猫"},
     "skill.huanling": {"preset": "familiar-awakening", "asset": "assets/effects/familiar.webp", "fallback": "唤灵"},
     "skill.lingji": {"preset": "familiar-awakening", "asset": "assets/effects/familiar.webp", "fallback": "灵击"}
   }

@@ -1,5 +1,10 @@
 import {transferAnchorSnapshots} from '../scene/transferAnchors';
 
+export const VOLLEY_IMPACT_MS = 390;
+export const VOLLEY_STAGGER_MS = 140;
+export const AIM_IMPACT_MS = 320;
+export const AIM_STAGGER = 110;
+
 export const INK_MS = 1000;
 export const SHIELD_MS = 1040;
 export const WAVE_LIFT_MS = 310;

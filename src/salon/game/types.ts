@@ -67,9 +67,11 @@ export interface GameConfig {
 
 
 export interface Player {
-  packSheet?:{skills?:import('./skills.contract').SkillDef[];capabilities?:Record<string,string>};
+  packSheet?:{skills?:(import('./skills.contract').SkillDef & {program?:{triggers?:unknown[]}})[];capabilities?:Record<string,string>};
   packEnabled?:Record<string,boolean>;
   packMarks?:Record<string,number>;
+  packState?:Record<string,Record<string,{value:unknown;scope:string;stamp:number|boolean}>>;
+  packFreeTypes?:{turn:number;types:string[]};
   packForm?:string|boolean;
   packLevels?:Record<string,number>;
   id: number;
@@ -381,7 +383,7 @@ export type BoardEffect =
   | {kind: 'trick'; pid: number; mode: 'chai' | 'shun'; requestId: number}
   | {kind: 'armor'; pid: number; amount: number}
   | {kind: 'ink'; pid: number}
-  | {kind: 'seal'; pid: number}
+  | {kind: 'seal'; pid: number; source?:number}
   | {kind: 'place-jian'; source: number; pid: number; amount: number}
   | {kind: 'yince'; pid:number; suit:Suit; own:number; opposing:number; contest?: {
       cai:number; opponent:number; ownCards:Pick<Card,'kind'|'rank'>[]; opponentCards:Pick<Card,'kind'|'rank'>[];
@@ -393,7 +395,12 @@ export type BoardCue = BoardEffect & {id: number};
 
 export interface CardMove { id: number; requestId?: number; reason: 'draw' | 'flood' | 'gain' | 'discard' | 'equip' | 'building' | 'use'; from: { pid?: number; area: 'deck' | TakeArea | 'building' }; to: { pid?: number; area: 'hand' | 'discard' | 'table' | 'building' | keyof Equips }; card: Card }
 
+export interface VolleyCharge {
+  pid:number; count:number; damage:number; random:boolean; stage:'offer'|'aim';
+}
+
 export interface GameState {
+  publicVolleyCharge?:VolleyCharge|null;
   packRulesDigest?:string;
   packageActionsForViewer?:{id:string;name:string;text:string}[];
   /** Seat projection only. New authority replaces it on every room version. */

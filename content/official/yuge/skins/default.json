@@ -3,6 +3,6 @@
   "name": "原画",
   "portrait": "assets/portraits/yuge.webp",
   "fullPortrait": "assets/portraits/yuge-full.webp",
-  "focus": "50% 22%",
-  "portraitInset": [2, 20, 27, 20]
+  "focus": "52% 24%",
+  "portraitInset": [2, 22, 33, 27]
 }

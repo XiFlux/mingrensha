@@ -129,7 +129,7 @@ func moveToDeck(args ...V) V {
 		var vc V = ownedCard(vp, cardId)
 		_ = method(cards, "push", vc)
 		if truth(binary("===", field(field(vs, "skillPrompt"), "type"), "wanzun")) {
-			vnext = boardCue(vnext, object(pair{"kind", "seal"}, pair{"pid", playerId}))
+			vnext = boardCue(vnext, object(pair{"kind", "seal"}, pair{"pid", playerId}, pair{"source", field(field(vs, "skillPrompt"), "source")}))
 		}
 		vnext = updatePlayer(vnext, playerId, fn(func(args ...V) V {
 			var pl V = argument(args, 0)

@@ -10,6 +10,31 @@ var volleyContinuationFields = []string{
 
 func volleyMissingHP(p V) float64 { return number(field(p, "maxHp")) - number(field(p, "hp")) }
 
+// Only the topmost volley is visible. Its targets, hit history and continuation
+// belong to the authority and never enter the public presentation record.
+func publicVolleyCharge(s V) V {
+	frame := combatFrame(s)
+	if field(frame, "kind") != damageRetaliationVolley {
+		return nil
+	}
+	id := field(frame, "owner")
+	owner := field(field(s, "players"), id)
+	if !truth(field(owner, "alive")) {
+		return nil
+	}
+	switch field(frame, "stage") {
+	case "offer":
+		if x := volleyMissingHP(owner); x > 0 {
+			return object(pair{"pid", id}, pair{"count", x}, pair{"damage", x}, pair{"random", number(field(owner, "hp")) < x}, pair{"stage", "offer"})
+		}
+	case "fire":
+		if remaining := number(field(frame, "remaining")); remaining > 0 {
+			return object(pair{"pid", id}, pair{"count", remaining}, pair{"damage", field(frame, "damage")}, pair{"random", !truth(field(frame, "controlled"))}, pair{"stage", "aim"})
+		}
+	}
+	return nil
+}
+
 func offerDamageVolley(s, target V) V {
 	p := field(field(s, "players"), target)
 	skill := combatSkill(p, damageRetaliationVolley)

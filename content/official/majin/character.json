@@ -9,7 +9,7 @@
   "maxHp": 3,
   "initialArmor": 1,
   "portrait": "assets/portraits/majin.webp",
-  "focus": "50% 50%",
+  "focus": "54% 26%",
   "tone": ["#342022", "#673c2c"],
   "brief": "魔法学院的火术学徒，受伤时可将躁动的火元素凝成火球。",
   "defaultSkin": "default"

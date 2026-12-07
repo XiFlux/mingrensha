@@ -118,3 +118,5 @@ v0.1.5.2：room.ts新增skills-v2引擎、个人技能decision、公开事件序
 
 
 v0.1.5.3：个人decision新增可选的selectableCardIds，仅当前响应者可见，空数组表示没有合法牌；save的target表示实际濒死角色。角色快照可携带公开brief/faction供角色卡显示，旧快照缺省不补写。
+
+`salon-v4` 的 `salon.publicVolleyCharge` 是可选公开投影。蓄力时给出发动席位 `pid`、剩余火球 `count`、每枚伤害 `damage`、随机标志 `random` 和阶段 `offer` 或 `aim`，结束时为 `null`。可选目标只出现在决策者的 `skillPrompt.options` 中。挽尊的 `seal` 事件用 `pid` 表示贡献者，可选 `source` 表示收件人。

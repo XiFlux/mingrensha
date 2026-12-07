@@ -9,13 +9,17 @@ import { attackRange, cardUsability } from '../game/reducer';
  * 卡牌详情区：悬停、键盘聚焦或选中手牌时显示牌名、时机、目标、效果与当前修正。
  * 固定在操作区左上方，不遮挡手牌与按钮；只读，不会因查阅而出牌。
  */
-export function CardDetail({ card, notes, asKind }: { card: Card | null; notes: string[]; asKind?: Card['kind'] }) {
+export function CardDetail({ card, notes, asKind, onPreview }: { card: Card | null; notes: string[]; asKind?: Card['kind']; onPreview?:(id:string|null)=>void }) {
   if (!card) return null;
   const kind = asKind ?? card.kind;
   const def = CARD_DEFS[kind];
   const rule = cardRule(kind);
+  const first = rule.effect.match(/^.*?[。；]/s)?.[0] ?? rule.effect;
+  const rest = rule.effect.slice(first.length).trim();
   return (
-    <aside className="card-detail" aria-live="polite" aria-label={`${def.name}详情`}>
+    <aside onMouseEnter={() => onPreview?.(card.id)} onMouseLeave={() => onPreview?.(null)}
+      onFocus={() => onPreview?.(card.id)} onBlur={e => {if (!e.currentTarget.contains(e.relatedTarget)) onPreview?.(null);}}
+      className="card-detail" aria-live="polite" aria-label={`${def.name}详情`}>
       <header>
         {cardScene(kind) && <img src={cardScene(kind)} className="cd-art" aria-hidden="true" alt="" draggable={false}/>}
         <div className="cd-title"><span className="cd-type">{def.type}</span><strong>{def.name}</strong></div>
@@ -25,25 +29,28 @@ export function CardDetail({ card, notes, asKind }: { card: Card | null; notes: 
         </span>
       </header>
       {asKind && asKind !== card.kind && <p className="cd-convert">由【{CARD_DEFS[card.kind].name}】转化使用</p>}
-      <p className="cd-effect">{rule.effect}</p>
-      <dl>
-        <dt>时机</dt>
-        <dd>{rule.timing}</dd>
-        {rule.target!=='——' && <><dt>目标</dt><dd>{rule.target}</dd></>}
-      </dl>
-      {notes.length > 0 && (
-        <ul className="cd-notes">
-          {notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-      )}
+      <p className="cd-effect">{first.replace(/；$/, '。')}</p>
+      <details className="cd-rules" key={card.id}><summary>使用条件与修正</summary>
+        {rest && <p className="cd-effect">{rest}</p>}
+        <dl>
+          <dt>时机</dt>
+          <dd>{rule.timing}</dd>
+          {rule.target!=='——' && <><dt>目标</dt><dd>{rule.target}</dd></>}
+        </dl>
+        {notes.length > 0 && (
+          <ul className="cd-notes">
+            {notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+        )}
+      </details>
     </aside>
   );
 }
 
-export function HandCardDetail({card, state, viewer, fromBuilding, converting, showUsability}: {
-  card: Card; state: GameState; viewer: number; fromBuilding: boolean; converting: boolean; showUsability: boolean;
+export function HandCardDetail({card, state, viewer, fromBuilding, converting, showUsability,onPreview}: {
+  card: Card; state: GameState; viewer: number; fromBuilding: boolean; converting: boolean; showUsability: boolean; onPreview:(id:string|null)=>void;
 }) {
   const human = state.players[viewer];
   const asKind = converting ? 'juedou' : undefined;
@@ -60,5 +67,5 @@ export function HandCardDetail({card, state, viewer, fromBuilding, converting, s
     const u = cardUsability(state, viewer, asKind ? { ...card, kind: asKind } : card);
     if (!u.ok) notes.push(`现在不能使用：${u.reason}`);
   }
-  return <CardDetail card={card} asKind={asKind} notes={notes} />;
+  return <CardDetail card={card} asKind={asKind} notes={notes} onPreview={onPreview} />;
 }

@@ -313,6 +313,7 @@ func playerView(args ...V) V {
 	var sanitize fn
 	var vids fn
 	var vv V = call(vstructuredClone, vs)
+	setField(vv, "publicVolleyCharge", publicVolleyCharge(vs))
 	setField(vv, "packageActionsForViewer", packageActions(vs, viewer))
 	for _, k := range []string{"packSubscriptions", "packQueue", "packCause", "packResume", "packAfter", "packRescue", "packHolds", "handCapDeaths", "punishmentTurn", "drawPhaseOwner",
 		"combatStack", "combatChoice", "combatChoiceSerial", "reclaimLosses", "familiarPlayOwner", "familiarPlayUses", "removedCards"} {

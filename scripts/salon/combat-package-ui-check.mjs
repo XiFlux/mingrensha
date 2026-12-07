@@ -3,7 +3,7 @@ import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const url = process.env.SALON_URL ?? 'http://127.0.0.1:5180/';
-const screenshots = 'output/playwright/academy-packages';
+const screenshots = process.env.SALON_SCREENSHOTS ?? 'output/playwright/academy-packages';
 const matchKey = 'mrs.local.match.v2.state';
 await mkdir(screenshots, {recursive:true});
 const browser = await chromium.launch(process.env.PW_CHROMIUM_EXECUTABLE_PATH ? {executablePath:process.env.PW_CHROMIUM_EXECUTABLE_PATH} :
@@ -33,19 +33,13 @@ try {
     const portrait = dossier.locator('.portrait img');
     assert.ok(await portrait.evaluate(async img=>{
       await img.decode();
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth;
-      c.height = img.naturalHeight;
-      const ctx = c.getContext('2d');
-      ctx.drawImage(img,0,0);
-      return ctx.getImageData(0,0,c.width,c.height).data.every((value,i)=>i%4!==3||value===0)
-        && getComputedStyle(img.parentElement).backgroundImage.includes('linear-gradient');
+      return img.naturalWidth >= 500 && img.naturalHeight >= 500;
     }));
     await dossier.locator('.skill-seal').first().evaluate(img=>img.decode());
     await page.getByRole('button',{name:name+'技能试演'}).click();
     const own = page.locator('[data-pid="0"]');
     await own.locator('[data-character="'+id+'"] img').waitFor();
-    if (id === 'xixi') await own.getByRole('button',{name:'灵猫休眠 · 1级'}).waitFor();
+    if (id === 'xixi') await page.getByRole('button',{name:'灵猫休眠 · 1级'}).waitFor();
     await page.waitForFunction(key=>!!sessionStorage.getItem(key),matchKey);
     await page.evaluate(({key,id})=>{
       const native = (method, ...args) => {
@@ -86,11 +80,30 @@ try {
     },{key:matchKey,id});
     await page.reload();
     const dialog = page.locator('.pkg-decision');
+    const inline = page.locator('.dock .actions .inline-decision');
+    async function checkInline(name) {
+      await inline.waitFor();
+      assert.equal(await dialog.count(),0);
+      for (const [width,height] of [[1366,800],[844,390],[430,285],[390,844]]) {
+        await page.setViewportSize({width,height});
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const layout = await inline.evaluate(el => {
+          const rect = el.getBoundingClientRect();
+          const cards = [...document.querySelectorAll('.dock .hand-card')].map(c => c.getBoundingClientRect());
+          const handTop = cards.length ? Math.min(...cards.map(c => c.top)) : document.querySelector('.dock .hand').getBoundingClientRect().top;
+          return {left:rect.left,right:rect.right,bottom:rect.bottom,handTop};
+        });
+        assert.ok(layout.left >= -1 && layout.right <= width+1 && layout.bottom <= layout.handTop+1,
+          name+' '+width+' '+JSON.stringify(layout));
+        if(width !== 430) await page.screenshot({path:screenshots+'/'+name+'-'+width+'.png'});
+      }
+      await page.setViewportSize({width:1366,height:800});
+    }
     const confirmButton = dialog.getByRole('button',{name:'确定',exact:true});
     const confirm = () => confirmButton.click();
     if (id === 'xixi') {
-      await own.getByRole('button',{name:'灵猫苏醒 · 3级'}).waitFor();
-      await dialog.getByRole('heading',{name:'选择本回合失去的牌',exact:true}).waitFor();
+      await page.getByRole('button',{name:'灵猫苏醒 · 3级'}).waitFor();
+      await dialog.getByRole('heading',{name:'灵猫展示了本回合失去的牌',exact:true}).waitFor();
       const choice = kind => dialog.locator('.pkg-choice-card').filter({has:page.locator(`.card-face.kind-${kind}`)});
       const order = kind => choice(kind).locator('.pkg-choice-order').textContent();
       const readyToCapture = async () => {
@@ -112,13 +125,14 @@ try {
       await choice('tao').click();
       assert.equal(await choice('shan').isDisabled(),true);
       await page.reload();
-      await dialog.getByRole('heading',{name:'选择本回合失去的牌',exact:true}).waitFor();
+      await dialog.getByRole('heading',{name:'灵猫展示了本回合失去的牌',exact:true}).waitFor();
       assert.deepEqual(await Promise.all(['mirror','shun','tao'].map(order)),['1','2','3']);
       assert.equal(await choice('sha').isDisabled(),true);
       assert.equal(await choice('juedou').isDisabled(),true);
       await readyToCapture();
       await page.screenshot({path:screenshots+'/reclaim-multiselect.png'});
       await page.setViewportSize({width:430,height:285});
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const compact = await dialog.evaluate(el=>{
         const box = el.getBoundingClientRect();
         const options = el.querySelector('.pkg-decision-card-options');
@@ -128,9 +142,9 @@ try {
       assert.equal(compact,true,'The card area scrolls while confirmation stays on screen');
       await page.setViewportSize({width:1366,height:800});
       await confirm();
-      await dialog.getByRole('button',{name:/贡献一张/}).click();
-      await confirm();
-      await dialog.getByRole('heading',{name:'选择要移出本局的手牌或装备',exact:true}).waitFor();
+      await checkInline('lingji-cost');
+      await inline.getByRole('button',{name:'贡献 1 张牌'}).click();
+      await dialog.getByRole('heading',{name:'挑选一张牌献给灵猫',exact:true}).waitFor();
       assert.equal(await dialog.locator('.card-face').count(),5);
       assert.equal(await choice('shan').locator('.pkg-choice-caption').textContent(),'手牌');
       assert.equal(await choice('vest').locator('.pkg-choice-caption').textContent(),'装备区');
@@ -152,18 +166,44 @@ try {
           && !owner.equips.armor && s.removedCards?.length===1 && s.removedCards[0].id==='offering-coat';
       },matchKey);
     } else {
-      await dialog.getByRole('button',{name:/发射 1 枚火球/}).click();
-      await confirm();
+      if (reduced) await checkInline('yanbao-offer');
+      assert.match(await inline.innerText(),/你可以发动【炎爆】，自选 1 名角色各造成 1 点伤害/);
+      assert.deepEqual(await inline.getByRole('button').allTextContents(),['发动','放弃']);
+      await inline.getByRole('button',{name:'发动',exact:true}).click();
+      // Observe paints from the real reducer command. The rail must keep its old value in flight.
+      await own.evaluate(el => {
+        const read = () => el.querySelector('.health-rail').getAttribute('aria-label');
+        const before = read();
+        window.volleyTrace = {before};
+        const observer = new MutationObserver(() => {
+          const t = window.volleyTrace;
+          if (document.querySelector('.inline-decision')?.textContent.includes('对随机') && t.launch === undefined) {
+            t.launch = performance.now(); t.launchHp = read();
+          }
+          if (t.launch !== undefined && read() !== before && el.querySelector('.hurt-num')) {
+            t.impact = performance.now(); observer.disconnect();
+          }
+        });
+        observer.observe(document.body,{childList:true,subtree:true,attributes:true});
+      });
       await own.locator('.seat-target').click();
-      const targetActions = page.getByRole('group',{name:'选择下一枚火球的目标'});
-      await targetActions.getByRole('button',{name:'确定',exact:true}).click();
       const shot = page.locator('[data-cue="volley-projectile"]');
-      await shot.waitFor();
-      assert.equal(await shot.evaluate(el=>getComputedStyle(el).animationName),reduced?'none':'volley-shot');
+      if (reduced) {
+        await shot.waitFor();
+        assert.equal(await shot.evaluate(el=>getComputedStyle(el).animationName),'none');
+      } else assert.equal(await shot.count(),0);
       if (reduced) await page.getByRole('status',{name:'火球',exact:true}).waitFor();
       await page.screenshot({path:screenshots+'/volley-'+(reduced?'static':'motion')+'.png'});
-      await dialog.getByRole('button',{name:/发射 2 枚火球.*随机/}).waitFor();
-      await dialog.getByRole('button',{name:'放弃',exact:true}).click();
+      await page.waitForFunction(() => window.volleyTrace.impact !== undefined);
+      const trace = await page.evaluate(() => window.volleyTrace);
+      if (reduced) assert.ok(trace.impact - trace.launch < 120,JSON.stringify(trace));
+      else {
+        assert.equal(trace.launchHp,trace.before);
+        assert.ok(trace.impact - trace.launch >= 355 && trace.impact - trace.launch < 550,JSON.stringify(trace));
+      }
+      console.log('Volley '+(reduced?'reduced':'motion')+' '+JSON.stringify(trace));
+      assert.match(await inline.innerText(),/你可以发动【炎爆】，对随机 2 名角色各造成 2 点伤害/);
+      await inline.getByRole('button',{name:'放弃',exact:true}).click();
     }
     assert.deepEqual(errors,[]);
     await context.close();

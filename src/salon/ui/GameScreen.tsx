@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ClockContext, DecisionClock, type ClockView } from '../online/DecisionClock';
 import type { Member, Surrender } from '../online/types';
 import { duBoardChoice } from './DuBoardChoice';
-import { SkillPlate, tableSkillDesk } from './SkillStudio';
+import { WorkbenchHeading } from './SkillStudio';
 import { BoardEffects, useBoardEffects } from './BoardEffects';
 import { SettingsPanel } from './SettingsPanel';
 import { UiIcon } from './UiIcon';
@@ -61,15 +61,23 @@ import { takeView } from '../game/reducer';
 import { TargetCardPickerHost } from './TargetCardPicker';
 import { CardTransferLayer, captureTransferAnchors, useCardTransfers } from './CardTransferLayer';
 import { TableScene } from '../scene/TableScene';
+import { HitImpactLayer } from '../scene/vfx/HitImpactLayer';
+import { PaperPlaneFlock } from '../scene/vfx/PaperPlaneFlock';
+import { PyroblastVfx, pyroblastSnap } from '../scene/vfx/PyroblastVfx';
+
+import { useHitImpacts } from './useHitImpacts';
+import { StageVfxCanvas } from '../scene/vfx/StageVfxCanvas';
+import { useStageShake } from '../scene/vfx/cameraShake';
 import { MOTION } from '../theme';
-import { AIM_MS, AIM_STAGGER, AimBeam, type AimGeom } from './AimBeam';
+import { AIM_STAGGER } from './boardTiming';
+import { AIM_MS, AimBeam, type AimGeom } from './AimBeam';
 import { useTransientBattleEvent } from './useTransientBattleEvent';
 import { Hand } from './Hand';
 import { RoundIndicator } from './RoundIndicator';
 import { HandCardDetail } from './CardDetail';
 import { CardFace } from './CardFace';
 import { OpeningHand } from './OpeningHand';
-import { SongSkillPanel } from './SongSkillPanel';
+import { CiyouChoice, SongSkillPanel } from './SongSkillPanel';
 import { ResultOverlay } from './ResultOverlay';
 import { Seat } from './Seat';
 import { CodexScreen } from './CodexScreen';
@@ -86,10 +94,10 @@ import {InkTypeControls} from './InkTypeControls';
 import {useBoardSkillChoice, useShuluChoice} from './BoardSkillChoice';
 import {InkStudyPanel} from './InkStudyPanel';
 import {XuSkillPanel} from './XuSkillPanel';
-import { PackageDecision,usePackageBoardChoice } from '../packages/PackageDecision';
+import { InlinePackageDecision,isInlinePackagePrompt,legacyVolleyCharge,PackageDecision,usePackageBoardChoice } from '../packages/PackageDecision';
 import { PackageEffects } from '../packages/PackageEffects';
 import { usesMechanic } from '../packages/mechanics';
-import { packageActions } from '../game/reducer';
+import { packageActions, publicVolleyCharge } from '../game/reducer';
 import { installedBaseRules,rememberMatch,saveMatch,clearDecision } from '../packages/catalog';
 
 // These actions update the pending choice without moving a card between zones.
@@ -158,8 +166,15 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     return ()=>clearTimeout(timer);
   },[localSession,localState]);
   const [onlineXuView, setOnlineXuView] = useState(false);
+  const [stageReady,setStageReady]=useState(false);
+  const stillSkills=reduced || !stageReady;
   const snapshot = online?.state;
-  const state = useMemo(() => forTableRender(snapshot ? { ...snapshot, xuView: onlineXuView } : { ...localState }), [snapshot, onlineXuView, localState]);
+  const state = useMemo(() => {
+    if (snapshot) return forTableRender({...snapshot,xuView:onlineXuView});
+    const view=forTableRender({...localState,publicVolleyCharge:null});
+    const charge=publicVolleyCharge(view);
+    return charge ? forTableRender({...view,publicVolleyCharge:charge}) : view;
+  },[snapshot,onlineXuView,localState]);
   const HUMAN = useMemo(() => humanId(state), [state]);
   const rememberExperiment = useCallback((exitReason?: string) => {
     if (online || !state.eightMetrics) return;
@@ -180,7 +195,10 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   const [skillActionRoot, setSkillActionRoot] = useState<HTMLDivElement | null>(null);
   const skillFlash = useSkillActivations(state.boardCues, state.players, online?.connected ?? true, !online && !initialState);
   useGameSfx(state, online?.connected ?? true,!initialState);
-  const boardCues = useBoardEffects(state, reduced, online?.connected ?? true);
+  const cueClock = useRef(0);
+  useLayoutEffect(()=>{cueClock.current=performance.now();},[state]);
+  const charge = state.publicVolleyCharge === undefined ? legacyVolleyCharge(state.skillPrompt) : state.publicVolleyCharge;
+  const boardCues = useBoardEffects(state, reduced, online?.connected ?? true, cueClock, charge);
   const inkStarted = boardCues.filter(c => c.kind === 'ink').slice(-1)[0]?.started;
   const cutin = useSkillCutin(state, reduced);
   const dispatch = useCallback((action: Parameters<typeof reducer>[1]) => {
@@ -240,7 +258,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   const [huangChoosing,setHuangChoosing]=useState(false);
   const shulu = useShuluChoice(state, HUMAN, !online || online.canAct, dispatch);
   const decisionScope=online?.decisionScope??localSession??'preview';
-  const packageChoice=usePackageBoardChoice(state,HUMAN,!online||online.canAct,decisionScope,dispatch);
+  const packageChoice=usePackageBoardChoice(state,HUMAN,!online||online.canAct,decisionScope,dispatch,charge,online?.connected??true);
   const boardChoice = useBoardSkillChoice(state, HUMAN, !online || online.canAct, dispatch)
     ?? packageChoice ?? duBoardChoice(state, HUMAN, !online || online.canAct, dispatch) ?? shulu.choice;
   const xuPrompt=state.phase==='skill'&&state.skillPrompt;
@@ -248,7 +266,8 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   const inkStudy=xuPrompt && xuPrompt.type==='huomo' && xuPrompt.source===HUMAN && xuPrompt.target!==null && (!online || online.canAct) ? xuPrompt : null;
   const opening = state.phase === 'mulligan' ? state.mulligan : null;
   const songPrompt=state.skillPrompt;
-  const songDecision=songPrompt?.type==='wanzun'&&songPrompt.queue[0]===HUMAN||songPrompt?.type==='ciyou'&&songPrompt.source===HUMAN;
+  const ciyouChoose = state.phase === 'skill' && songPrompt?.type === 'ciyou' && songPrompt.source === HUMAN && songPrompt.stage === 'choose' ? songPrompt : null;
+  const songDecision=songPrompt?.type==='wanzun'&&songPrompt.queue[0]===HUMAN||songPrompt?.type==='ciyou'&&songPrompt.source===HUMAN&&songPrompt.stage!=='choose';
   const overlayOpen = songDecision || !!opening || !!inkStudy || codexOpen || cardsOpen || !!pickerView || huangChoosing || xuDecision;
   const [roleGuesses, setRoleGuesses] = useState<Partial<Record<number, Role>>>({});
   const [guessPicker, setGuessPicker] = useState<{ playerId: number; x: number; y: number } | null>(null);
@@ -402,6 +421,10 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
         if (guessPicker) { closeGuess(); return; }
         if (boardChoice) { boardChoice.skip(); return; }
         if (state.phase === 'skill') {
+          if (state.skillPrompt?.type === 'package' && state.skillPrompt.optional && state.skillPrompt.source === HUMAN && (!online || online.canAct)) {
+            dispatch({ type: 'PACKAGE_CHOOSE', windowId: state.skillPrompt.windowId, choices: [] });
+          }
+          if (ciyouChoose) dispatch({type:'CIYOU_CHOOSE',end:null});
           if (state.skillPrompt?.type === 'target') dispatch({ type: 'SKILL_MODE', operation: state.skillPrompt.operation });
           if (comboAsk?.option) dispatch({ type: 'KATSURAGI_SELECT', option: comboAsk.option });
           return;
@@ -413,19 +436,24 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     };
     window.addEventListener('keydown', f);
     return () => window.removeEventListener('keydown', f);
-  }, [state.selectedTargets.length, state.phase, state.skillPrompt, overlayOpen, settingsOpen, logOpen, guessPicker, closeGuess, cutin, comboAsk, boardChoice]);
+  }, [state.selectedTargets.length, state.phase, state.skillPrompt, overlayOpen, settingsOpen, logOpen, guessPicker, closeGuess, cutin, comboAsk, boardChoice, ciyouChoose]);
 
   const names = useMemo(() => Object.fromEntries(state.players.map((p) => [p.id, nameOf(state, p.id)])) as Record<number, string>, [state.players]);
   const seats = useMemo(() => Object.fromEntries(state.players.map((p) => [p.id, p.seat])) as Record<number, SeatPos>, [state.players]);
 
   /* 指向光束：杀的来源与目标 */
   const stageRef = useRef<HTMLDivElement>(null);
+  useStageShake(stageRef, reduced);
   useEffect(() => {
     if (stageRef.current) stageRef.current.inert = overlayOpen || !!cutin;
   }, [overlayOpen, cutin]);
   // 指向光束：单体牌一道；群体锦囊按座次依次向每名目标各发一道
   const dodge = useTransientBattleEvent(state.dodge ?? null, 1050);
-  const activeHurt = useTransientBattleEvent(state.hurt, 650);
+  const hits = useHitImpacts(state,reduced,online?.connected ?? true,cueClock);
+  const activeHits = hits.filter(hit => hit.started);
+  const inFlight = hits.some(hit => !hit.started);
+  const lethalHits = activeHits.filter(hit => hit.tier === 'lethal');
+  const lethalHit = lethalHits[lethalHits.length-1];
   const activeAim = useTransientBattleEvent(state.phase === 'over' ? null : state.aim,
     (reduced ? 500 : AIM_MS) + Math.max(0, (state.aim?.targets?.length ?? 1) - 1) * AIM_STAGGER);
   const [aimLines, setAimLines] = useState<AimGeom[]>([]);
@@ -476,25 +504,23 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     return { against, pred, need, legal, ink, selfDuel: pd.type === 'duel' && pd.source === HUMAN, cardName: pd.type === 'sha' ? '杀' : pd.type === 'aoe' ? CARD_DEFS[pd.kind].name : '决斗' };
   })();
   if (state.phase === 'over') hint = state.result?.title ?? '对局结束';
-  else if (bingjian?.confirm) hint = '发动兵谏？每收一张【杀】，本回合可多用一次【杀】。未交者下个出牌阶段禁用【杀】。';
+  else if (bingjian?.confirm) hint = '你可以发动【兵谏】，令所有其他角色交出【杀】或下个出牌阶段禁用【杀】';
   else if (bingjianAsk) hint = `交给${nameOf(state,bingjianAsk.source)}一张【杀】，或下个出牌阶段禁用【杀】。`;
   else if (offering && skill?.type === 'lianmou') {
-    hint = `是否让 ${nameOf(state, skill.source)} 多摸一张牌，并获得“盟”标记？`;
+    hint = `你可以发动【联谋】，令${nameOf(state, skill.source)}摸一张牌并获得「盟」`;
   }
-  else if (modifying && skill?.type === 'target') hint = `【联谋】${CARD_DEFS[skill.card.kind].name} · 当前目标：${skill.targets.map(id => nameOf(state, id)).join('、') || '无'}。${skill.candidate === null ? `请选择要${skill.operation === 'add' ? '增加' : '移除'}的目标` : `确认${skill.operation === 'add' ? '增加' : '移除'} ${nameOf(state, skill.candidate)}`}`;
+  else if (modifying && skill?.type === 'target') hint = `你可以发动【联谋】，${skill.operation === 'add' ? '增加' : '移除'}${skill.candidate === null ? '一名目标' : `目标 ${nameOf(state,skill.candidate)}`}`;
   else if (myTurn && selHidden) {
     hint = ordinaryTypes.length ? '' : '这张墨水牌此刻没有普通声明入口';
   } else if (declaring && state.inkDeclare && sel) {
     const xw = declareOpts.find((o) => o.kind === state.inkDeclare)?.xuewang;
     hint = `已声明为【${CARD_DEFS[state.inkDeclare].name}】${xw ? '（雪王转化）' : '（出牌后明示）'}${CARD_DEFS[state.inkDeclare].needsTarget ? (state.selectedTargets.length ? '：点「出牌」' : '：请选择目标') : '：点「出牌」'}`;
-  } else if (jinfuAsk) hint = `【紧缚】选一至两张手牌变为墨水牌洗入牌堆（已选 ${jinfuAsk.picks.length}），再选择获得两张墨水牌或摸两张牌`;
+  } else if (jinfuAsk) hint = `【紧缚】选择 1 至 2 张手牌（${jinfuAsk.picks.length}/2）`;
   else if (myTurn && state.inkCommit && sel) hint = `墨水牌明示为【${CARD_DEFS[sel.kind].name}】：必须使用，请选择目标`;
   else if (kaigeAsk) {
-    hint = `【慨歌】${nameOf(state, kaigeAsk.user)} 的【${CARD_DEFS[kaigeAsk.kind].name}】已经结算完毕：是否${kaigeAsk.kind==='nanman'||kaigeAsk.kind==='wanjian'?'':`对 ${nameOf(state,kaigeAsk.target)} `}使用你的【${CARD_DEFS[kaigeAsk.kind].name}】？`;
-    hintSub = '选择原目标并使用同名手牌，或不发动。';
+    hint = `你可以发动【慨歌】，回敬一张【${CARD_DEFS[kaigeAsk.kind].name}】`;
   } else if (converting && !sel) {
-    hint = `【归路】本回合还有 ${(human.wjw?.lost ?? 0) - (human.wjw?.converted ?? 0)} 张牌必须当作【决斗】使用：选一张手牌`;
-    hintSub = '请选择一张手牌和决斗目标。';
+    hint = `【归路】选择一张牌当作【决斗】使用（余 ${(human.wjw?.lost ?? 0) - (human.wjw?.converted ?? 0)} 次）`;
   } else if (comboAsk) {
     const trigger = KATSURAGI_OPTIONS.find(option => option.id === comboAsk.trigger);
     const effect = KATSURAGI_OPTIONS.find(option => option.id === comboAsk.option)?.effect;
@@ -508,16 +534,16 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
     const interaction=wuxieAsk.source===wuxieAsk.target?who(wuxieAsk.source):`${who(wuxieAsk.source)} 对 ${who(wuxieAsk.target)}`;
     hint = wuxieAsk.chain%2 ? `${interaction}的【${trick}】已被抵消。用【无懈可击】恢复效果？`
       : `${interaction}的【${trick}】将生效。用【无懈可击】抵消？`;
-  } else if (shouxiAsk) hint = `你即将受到 ${shouxiAsk.amount} 点伤害：是否发动【受袭】判定？红色伤害 −1，黑色伤害 +1`;
-  else if (swapAsk) hint = `${nameOf(state, swapAsk.target)} 的【受袭】判定牌为【${CARD_DEFS[swapAsk.card.kind].name}】（${['heart', 'diamond'].includes(swapAsk.card.suit) ? '红色，伤害 −1' : '黑色，伤害 +1'}）：是否用你的一张“奸”替换？（“奸”背面朝上，换上来是什么看运气）`;
-  else if (bonusAsk) hint = `【暗杀】指定 ${nameOf(state, bonusAsk.target)}：是否移去其 1 张“奸”，令伤害 +1？`;
-  else if (wyq?.mode === 'zhijian') hint = wyq.cards.length === 0 ? '【除奸】置奸：点选至多 2 张手牌，再选择一名其他角色（每名角色本回合限一次）' : wyq.target === null ? `已选 ${wyq.cards.length} 张手牌，选择要扣置“奸”的角色` : `将 ${wyq.cards.length} 张手牌扣置于 ${nameOf(state, wyq.target)}，作为“奸”`;
-  else if (wyq?.mode === 'chujian') hint = wyq.from === null ? '【除奸】选择一名有两张以上“奸”的角色，移去其两张' : wyq.target === null ? `移去 ${nameOf(state, wyq.from)} 的两张“奸”，再选择一名有“奸”的角色作为【暗杀】目标` : `移去 ${nameOf(state, wyq.from)} 的两张“奸”，视为对 ${nameOf(state, wyq.target)} 使用【暗杀】`;
+  } else if (shouxiAsk) hint = `你可以发动【受袭】，进行判定以尝试免受这 ${shouxiAsk.amount} 点伤害`;
+  else if (swapAsk) hint = `你可以发动【受袭】，用一张「奸」替换本次判定牌【${CARD_DEFS[swapAsk.card.kind].name}】`;
+  else if (bonusAsk) hint = '你可以发动【除奸】，移去目标 1 张「奸」令本次暗杀伤害 +1';
+  else if (wyq?.mode === 'zhijian') hint = `【置奸】${wyq.cards.length && wyq.target === null ? '请点选目标角色' : '请选择手牌'}（${wyq.cards.length}/2）`;
+  else if (wyq?.mode === 'chujian') hint = wyq.from === null ? '【除奸】请选择移去「奸」的角色' : `【除奸】${wyq.target === null ? '请点选暗杀目标' : `目标：${nameOf(state,wyq.target)}`}`;
   else if (flooding && skill?.type === 'chongyan') {
     const keepN = human.hand.length - floodDropCount(human);
-    hint = `【冲淹】你有“盟”：装备全部保留，点选要保留的 ${keepN} 张手牌（已选 ${skill.keep.length}），其余弃置`;
+    hint = `【冲淹】请选择要保留的手牌（${skill.keep.length}/${keepN}）`;
   }
-  else if (wanzunPick) hint = `【挽尊】选择至多两名体力值大于你的角色（已选 ${wanzunPick.picks.length}），各将一张牌置于牌堆底`;
+  else if (wanzunPick) hint = `你可以发动【挽尊】，选择至多 2 名角色各将一张牌置于牌堆底（${wanzunPick.picks.length}/2）`;
   else if (spectating) hint = `你已阵亡，观战中… ${nameOf(state, state.turn)} 行动`;
   else if (askingMe && state.dying) {
     const v = state.dying.victim;
@@ -538,7 +564,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   else if (skill?.type === 'wanzun') hint = `【挽尊】等待 ${nameOf(state, skill.queue[0])} 选择一张牌置底`;
   else if (skill?.type === 'ciyou') hint = skill.stage === 'choose' ? `【慈幼】此次置入 ${skill.count} 张牌，选择展示位置` : '【慈幼】排列展示的牌，再确认发放';
   else if (myTurn) {
-    if (!sel) hint = state.juntongMode ? '【军统】选择一张手牌弃置' : buildingView?'【黑手】你可以使用这些牌':'选择一张手牌';
+    if (!sel) hint = state.juntongMode ? '【军统】选择一张手牌弃置' : buildingView?'黑手 · 选楼牌':'选择一张手牌';
     else if (!playState.ok) hint = converting ? `【归路】当作【决斗】：${playState.reason}` : playState.reason;
     else if (CARD_DEFS[sel.kind].needsTarget) {
       const max = maxTargets(state, HUMAN, sel);
@@ -559,7 +585,6 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   const canSelectHand = !online || online.canAct || online.canDraftNext;
   const handUsable = useCallback((c: (typeof human.hand)[number]) => (!canSelectHand ? ({ok:false,reason:'等待其他玩家操作'}) : bingjianAsk ? (bingjianSha(state,HUMAN,c) ? {ok:true} as const : {ok:false,reason:'需交出手中的【杀】'} as const) : state.juntongMode ? cardUsability(state,HUMAN,c) : converting ? cardUsability(state, HUMAN, { ...c, kind: 'juedou', converted: true }) : wyq?.mode === 'zhijian' || jinfuAsk || flooding ? ({ ok: true } as const) : hidden(c) ? ordinaryInkOptions(state,HUMAN,c).length?({ok:true} as const):({ok:false,reason:'当前窗口不能声明这张墨水牌'} as const) : cardUsability(state, HUMAN, c)), [state, HUMAN, hidden, wyq, converting, jinfuAsk, flooding, canSelectHand, bingjianAsk]);
 
-  const commandDesk = blocked || boardChoice || inkStudy ? null : tableSkillDesk(state,buildingView,dispatch,hint);
   const identity = isIdentityMode(state.mode);
   const eightResponse = state.mode === 'identity8' ? online ? state.publicResponse : responseProgress(state) : null;
   const revisionTrial=config.skillDemo?(config.chars[0]==='xujiayin'?'许家印试演':config.chars[0]==='huang'?'黄金荣试演':config.chars[0]==='tokugawa_gashuin'?'德川试演':config.chars[1]==='huang'&&identity?'赎路试演':null):null;
@@ -568,13 +593,37 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   // The server's decision window keeps running while an HTTP acknowledgment is in flight.
   const visibleClock = clock && (clock.clock.shared || clock.clock.actor === HUMAN) ? clock : null;
   const vote = online?.surrender;
+  const turnPid = opening || state.phase === 'over' ? null : state.turn;
+  const packageOptions = state.phase === 'skill' && skill?.type === 'package' && (skill.kind === 'option' || skill.kind === 'suit') && skill.source === HUMAN;
+  const inlinePackage = packageOptions && isInlinePackagePrompt(skill);
+  const packageDialog = packageOptions && !inlinePackage;
+  const compactDesk = !packageDialog && !inlinePackage && !ciyouChoose && !inkStudy && !blocked &&
+    (boardChoice || wanzunPick || jinfuAsk || offering || modifying || swapAsk || bonusAsk || shouxiAsk ||
+      comboAsk || kaigeAsk || wyq || state.juntongMode || (myTurn && (converting || buildingView)));
+  const lightingDimmed = overlayOpen || !!cutin || settingsOpen || deathAsk || !!guessPicker || packageDialog;
+  const choosingSeat = choosingTarget || boardChoice || modifying || comboNeedsTarget || wanzunPick || wyq || targets.length > 0;
+  const recessSeats = turnPid !== null && !lightingDimmed && !choosingSeat;
 
 
   return (
     <SkillOwnerContext.Provider value={human}><ClockContext.Provider value={visibleClock}>
-      <TableScene inkStarted={inkStarted} table={state.table} seats={seats} deckCount={state.deck.length} discard={state.discard} hiddenDiscardIds={flyingDiscards} reduced={reduced} flyMs={flyMs} names={names} lastDraw={state.lastDraw} discardFx={state.discardFx} turnSeat={opening || state.phase === 'over' ? null : state.players[state.turn].seat} />
+      <TableScene inkStarted={inkStarted} table={state.table} seats={seats} deckCount={state.deck.length} discard={state.discard} hiddenDiscardIds={flyingDiscards} reduced={reduced} flyMs={flyMs} names={names} lastDraw={state.lastDraw} discardFx={state.discardFx} turnSeat={turnPid === null ? null : state.players[turnPid].seat} />
+      <StageVfxCanvas turnPid={turnPid} isSelfTurn={turnPid === HUMAN} reduced={reduced} dimmed={lightingDimmed} onReady={setStageReady}>
+        <PaperPlaneFlock cues={boardCues} players={state.players}/>
+        <PyroblastVfx charge={charge} cues={boardCues} hits={hits} players={state.players} targets={!lightingDimmed && skill?.type==='package' && skill.skill==='yanbao' && skill.kind==='target' ? packageChoice?.targets : undefined}/>
+        <HitImpactLayer hits={activeHits}/>
+      </StageVfxCanvas>
+      {!reduced && lethalHit && <div className="lethal-vignette" aria-hidden key={lethalHit.key}/>}
 
-      <div className={`stage mode-${state.mode}${opening ? ' is-mulligan' : ''}`} ref={stageRef}>
+      <div className={`stage mode-${state.mode}${opening ? ' is-mulligan' : ''}`} ref={stageRef} data-recess-seats={recessSeats || undefined}
+        onClick={e => {
+          if (!lightingDimmed && skill?.type === 'package' && skill.skill === 'yanbao' && skill.kind === 'target' && packageChoice && pyroblastSnap.pid !== null) {
+            const el = e.target as Element | null;
+            if (!el?.closest('button, a, input, select, [role="dialog"], .topbar, .dock, .seat-slot')) {
+              packageChoice.selectTarget(pyroblastSnap.pid);
+            }
+          }
+        }}>
         {/* 顶栏 */}
         <header className="topbar">
           <RoundIndicator state={state} label={`第${roundLabel(state.round)}轮`} />
@@ -587,7 +636,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             </button>
           </div>
         </header>
-        {deathAsk && (
+        {deathAsk && !inFlight && (
           <div className="death-card" role="dialog" aria-label="你已阵亡">
             <h3>你已阵亡</h3>
             <p>{isTeamMode(state.mode) ? '队伍共享最终胜负，可以继续观看本局。' : '本局还在继续，你的阵营仍可能获胜。'}</p>
@@ -653,8 +702,12 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
         {/* 座位 */}
         {eightResponse && Number.isInteger(eightResponse.actor) && <div className="eight-response" role="status">{eightResponse.label} · {nameOf(state,eightResponse.actor)} · 尚余 {eightResponse.remaining} 人</div>}
         {state.players.map((p) => {
-          const isTurn = !opening && state.turn === p.id && state.phase !== 'over';
-          const dyingSeat = state.phase === 'dying' && state.dying?.victim === p.id;
+          const isTurn = turnPid === p.id;
+          const seatHits = activeHits.filter(hit => hit.targetPid === p.id);
+          const incoming = hits.filter(hit => !hit.started && hit.targetPid === p.id);
+          const displayHp = p.hp + incoming.reduce((n,hit) => n+hit.amount,0);
+          const displayArmor = (p.armorPoints ?? 0) + incoming.reduce((n,hit) => n+hit.armor,0);
+          const dyingSeat = displayHp <= 0 && state.phase === 'dying' && state.dying?.victim === p.id;
           const phaseText = isTurn ? turnPhaseLabel(state) : null;
           let note: string | null = null;
           // 只有【杀】本身可用、且确实因距离被排除时才标“超出范围”；次数用尽等原因由提示行说明
@@ -663,7 +716,8 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             if (seatDistance > range) note = `距离 ${seatDistance} · 超出范围`;
           }
           return (
-            <div key={p.id} className={`seat-slot slot-${p.seat}${pickerView?.target === p.id ? ' is-zone-target' : ''}`} data-pid={p.id}>
+            <div key={p.id} className={`seat-slot slot-${p.seat}${pickerView?.target === p.id ? ' is-zone-target' : ''}`} data-pid={p.id}
+              data-volley-hit={!reduced && seatHits.length>0 && boardCues.some(c=>c.kind==='volley-projectile' && c.target===p.id) || undefined}>
               <Seat
                 player={p} tableState={state} member={online?.members?.find(member => member.id === p.id)} host={online?.host===p.id} connected={online?.connected ?? true}
                 incomingArmor={reduced ? 0 : boardCues.reduce((n,c)=>c.kind==='armor'&&c.pid===p.id?n+c.amount:n,0)}
@@ -679,14 +733,14 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
                 targetable={targets.includes(p.id)}
                 dimmed={!!boardChoice && boardChoice.targets.length > 0 && !targets.includes(p.id) || choosingTarget && p.id !== HUMAN && p.alive && !targets.includes(p.id)}
                 onBlockedClick={choosingTarget ? () => setBlocked(blockedReason(p.id)) : undefined}
-                flash={skillFlash[p.id]}
+                flash={!stillSkills && (skillFlash[p.id]?.skill==='yanbao' || skillFlash[p.id]?.skill==='wanzun') ? undefined : skillFlash[p.id]}
                 judgmentSource={activeAim && (activeAim.targets ?? [activeAim.target]).includes(p.id) && usesMechanic(state.players[activeAim.source],'punishment-targeting')
                   ? activeAim.source : choosingTarget && targets.includes(p.id) && usesMechanic(state.players[HUMAN],'punishment-targeting') ? HUMAN : undefined}
                 targeted={boardChoice ? (packageChoice?.selectedTargets.includes(p.id)||boardChoice.target===p.id) : comboAsk ? comboNeedsTarget && comboAsk.target === p.id : wanzunPick ? wanzunPick.picks.includes(p.id) : wyq ? wyq.target === p.id || wyq.from === p.id : modifying && skill?.type === 'target' ? skill.candidate === p.id : state.selectedTargets.includes(p.id)}
                 aimedAt={!!activeAim && (activeAim.targets ?? [activeAim.target]).includes(p.id)}
                 dying={dyingSeat}
                 dodgeKey={dodge?.playerId === p.id ? dodge.key : undefined}
-                hurt={activeHurt}
+                hits={seatHits} displayHp={displayHp} displayArmor={displayArmor}
                 badge={roleBadge(identity, HUMAN, p, roleGuesses)}
                 onGuessRole={identity && p.id !== HUMAN && !p.roleOpen && p.alive ? anchor => {
                   guessAnchor.current = anchor;
@@ -715,8 +769,8 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
 
             {config.tutorial && <TutorialCoach state={state} onExit={onMenu} />}
             {visibleClock && !overlayOpen && <DecisionClock {...visibleClock}/>}
-            {online?.pendingPlayCardId || online?.pendingLabel ? <PendingActionHint key={online.pendingPlayCardId||online.pendingLabel} label={online.pendingLabel || '正在出牌…'} range={online.predictedRange}/> : commandDesk}
-            {!online?.pendingPlayCardId && !online?.pendingLabel && hint && !inkStudy && !commandDesk && <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering && !comboAsk && !boardChoice && !bingjian ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
+            {online?.pendingPlayCardId || online?.pendingLabel ? <PendingActionHint key={online.pendingPlayCardId||online.pendingLabel} label={online.pendingLabel || '正在出牌…'} range={online.predictedRange}/> : null}
+            {!online?.pendingPlayCardId && !online?.pendingLabel && hint && !inkStudy && !inlinePackage && !ciyouChoose && !packageDialog && !compactDesk && <p className={`hint ${!myTurn && !responding && !askingMe && !modifying && !offering && !comboAsk && !boardChoice && !bingjian ? 'muted' : ''} ${askingMe ? 'urgent' : ''}`} aria-live="polite">
               {hint}
               {myTurn && !boardChoice && !selHidden && sel && (sel.kind === 'nanman' || sel.kind === 'wanjian') && <span className="battle-affected">受影响角色：{aoeTargets(state,HUMAN,sel.kind).map(id=>`${nameOf(state,id)}${human.team&&state.players[id].team===human.team?'（队友）':''}`).join('、') || '无'}；按原牌目标条件依次结算</span>}
               {state.mode !== 'demo6' && choosingSha && !blocked && <span className="hint-sub">攻击范围 {range}</span>}
@@ -726,7 +780,10 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
               <button type="button" className="btn btn-secondary" aria-pressed={!comboRestoring} disabled={!comboExecuteChoices.length} title={comboExecuteChoices.length ? undefined : '没有可执行的选项'} onClick={() => { if (comboRestoring) dispatch({ type: 'KATSURAGI_MODE', mode: 'execute' }); }}>执行选项</button>
               <button type="button" className="btn btn-secondary" aria-pressed={comboRestoring} disabled={!comboRestoreChoices.length} title={comboRestoreChoices.length ? undefined : '没有已失效的选项'} onClick={() => { if (!comboRestoring) dispatch({ type: 'KATSURAGI_MODE', mode: 'restore' }); }}>复原选项</button>
             </div>}
-            <div className="btn-row">
+            <div className={compactDesk ? "btn-row skill-action-strip" : "btn-row"}>
+              {compactDesk && !online?.pendingLabel && !online?.pendingPlayCardId && <p className="hint" role="status">{hint}</p>}
+              {inlinePackage && <InlinePackageDecision prompt={skill} charge={charge} onDecline={packageChoice?.skip} busy={!!online && !online.canAct} dispatch={dispatch}/>}
+              {ciyouChoose && <CiyouChoice count={Math.min(ciyouChoose.count,state.deck.length)} busy={!!online && !online.canAct} dispatch={dispatch}/>}
               {boardChoice?.actions}
               {comboAsk && <>
                 {KATSURAGI_OPTIONS.filter(option => comboChoices.includes(option.id)).map(option => (
@@ -735,14 +792,14 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
                 <button type="button" className="btn btn-primary" disabled={!comboReady} title={comboReady ? undefined : comboNeedsTarget ? '请选择一名角色' : '请选择一项'} onClick={() => dispatch({ type: 'KATSURAGI_CONFIRM' })}>{comboRestoring ? '确认复原' : '确认'}</button>
                 <button type="button" className="btn btn-ghost" onClick={() => dispatch({ type: 'KATSURAGI_PASS' })}>不发动</button>
               </>}
-              {bingjian?.confirm && <><button type="button" className="btn btn-primary" onClick={() => dispatch({type:'BINGJIAN_CONFIRM',use:true})}>发动兵谏</button><button type="button" className="btn btn-ghost" onClick={() => dispatch({type:'BINGJIAN_CONFIRM',use:false})}>不发动</button></>}
+              {bingjian?.confirm && <><button type="button" className="btn btn-primary" onClick={() => dispatch({type:'BINGJIAN_CONFIRM',use:true})}>发动</button><button type="button" className="btn btn-ghost" onClick={() => dispatch({type:'BINGJIAN_CONFIRM',use:false})}>不发动</button></>}
               {bingjianAsk && <><button type="button" className="btn btn-primary" disabled={!state.selectedCardId} onClick={() => state.selectedCardId && dispatch({type:'BINGJIAN_GIVE',cardId:state.selectedCardId})}>交出【杀】</button><button type="button" className="btn btn-ghost" onClick={() => dispatch({type:'BINGJIAN_GIVE',cardId:null})}>不交</button></>}
               {offering && <><button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'LIANMOU_OFFER', accept: true })}>助摸一张 · 获得盟</button><button type="button" className="btn btn-secondary" onClick={() => dispatch({ type: 'LIANMOU_OFFER', accept: false })}>不参与</button></>}
               {modifying && skill?.type === 'target' && <><button type="button" aria-pressed={skill.operation === 'add'} className="btn btn-secondary" disabled={!canAddTarget} title={canAddTarget ? undefined : '没有可增加的合法目标'} onClick={() => dispatch({ type: 'SKILL_MODE', operation: 'add' })}>增加目标</button><button type="button" aria-pressed={skill.operation === 'remove'} className="btn btn-secondary" disabled={!canRemoveTarget} title={canRemoveTarget ? undefined : '当前没有可移除的目标'} onClick={() => dispatch({ type: 'SKILL_MODE', operation: 'remove' })}>移除目标</button><button type="button" className="btn btn-primary" disabled={skill.candidate === null} title={skill.candidate === null ? '请先选择一名目标' : undefined} onClick={() => dispatch({ type: 'SKILL_CONFIRM' })}>确认调整</button><button type="button" className="btn btn-ghost" onClick={() => dispatch({ type: 'SKILL_PASS' })}>保持不变</button></>}
               {kaigeAsk && (
                 <>
                   {kaigeAsk.targets.length>1&&<select aria-label="慨歌原目标" value={kaigeAsk.target} onChange={e=>dispatch({type:'KAIGE_TARGET',target:Number(e.target.value)})}>{kaigeAsk.targets.map(id=><option key={id} value={id}>{nameOf(state,id)}</option>)}</select>}
-                  <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'KAIGE', use: true })}>慨歌 · 跟进</button>
+                  <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'KAIGE', use: true })}>发动</button>
                   <button type="button" className="btn btn-secondary" onClick={() => dispatch({ type: 'KAIGE', use: false })}>不发动</button>
                 </>
               )}
@@ -755,7 +812,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
               )}
               {wanzunPick && (
                 <>
-                  <button type="button" className="btn btn-primary" disabled={!wanzunPick.picks.length} title={wanzunPick.picks.length ? undefined : '请选择至少一名角色'} onClick={() => dispatch({ type: 'WANZUN_GO' })}>挽尊 · 发动</button>
+                  <button type="button" className="btn btn-primary" disabled={!wanzunPick.picks.length} title={wanzunPick.picks.length ? undefined : '请选择至少一名角色'} onClick={() => dispatch({ type: 'WANZUN_GO' })}>发动</button>
                   <button type="button" className="btn btn-secondary" onClick={() => dispatch({ type: 'WANZUN_CANCEL' })}>取消</button>
                 </>
               )}
@@ -769,7 +826,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
               )}
               {shouxiAsk && (
                 <>
-                  <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'SHOUXI', judge: true })}>受袭 · 判定</button>
+                  <button type="button" className="btn btn-primary" onClick={() => dispatch({ type: 'SHOUXI', judge: true })}>发动</button>
                   <button type="button" className="btn btn-secondary" onClick={() => dispatch({ type: 'SHOUXI', judge: false })}>不判定</button>
                 </>
               )}
@@ -910,7 +967,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
 
         {state.phase === 'skill' && skill?.type === 'fenggong' && skill.source === HUMAN && (
           <section className="fenggong-panel" role="dialog" aria-label="逢共觉醒">
-            <SkillPlate character="lanping" title="逢共" note={`更名江青 · 已选 ${skill.picks.length}/2 项`}/>
+            <WorkbenchHeading title="逢共" note={`更名江青 · 已选 ${skill.picks.length}/2 项`}/>
             <div className="fenggong-options">
               {(
                 [
@@ -936,7 +993,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
             </button>
           </section>
         )}
-        {flooding && skill?.type === 'chongyan' && <section className="flood-panel card-choice-panel skill-workbench" role="dialog" aria-label="冲淹保留牌选择"><SkillPlate character="jiang" art="water" title="冲淹" note={`点选保留 ${skill.keep.length}/${human.hand.length-floodDropCount(human)} 张 · 其余 ${floodDropCount(human)} 张随水弃置。装备保留。`}/><div className="flood-area"><h3>手牌区</h3><div className="flood-cards">{human.hand.map((c,i) => <button type="button" key={c.id} aria-label={hidden(c)?`墨水手牌 ${i+1}，看不清`:`${SUIT_SYMBOL[c.suit]}${RANK_TEXT[c.rank]}${CARD_DEFS[c.kind].name}`} aria-pressed={skill.keep.includes(c.id)} onClick={() => dispatch({ type: 'FLOOD_KEEP', area: 'hand', cardId: c.id })}>{hidden(c)?<div className="card-face card-ink-hidden"><span className="ink-blot"/><b>墨</b></div>:<CardFace card={c}/> }</button>)}</div></div><button type="button" className="btn btn-primary" disabled={skill.keep.length !== human.hand.length - floodDropCount(human)} onClick={() => dispatch({ type: 'FLOOD_CONFIRM' })}>确认保留，弃置其余</button></section>}
+        {flooding && skill?.type === 'chongyan' && <section className="flood-panel card-choice-panel skill-workbench" role="dialog" aria-label="冲淹保留牌选择"><WorkbenchHeading title="冲淹" note={`选保留牌 (${skill.keep.length}/${human.hand.length-floodDropCount(human)})`}/><div className="flood-area"><h3>手牌区</h3><div className="flood-cards">{human.hand.map((c,i) => <button type="button" key={c.id} aria-label={hidden(c)?`墨水手牌 ${i+1}，看不清`:`${SUIT_SYMBOL[c.suit]}${RANK_TEXT[c.rank]}${CARD_DEFS[c.kind].name}`} aria-pressed={skill.keep.includes(c.id)} onClick={() => dispatch({ type: 'FLOOD_KEEP', area: 'hand', cardId: c.id })}>{hidden(c)?<div className="card-face card-ink-hidden"><span className="ink-blot"/><b>墨</b></div>:<CardFace card={c}/> }</button>)}</div></div><button type="button" className="btn btn-primary" disabled={skill.keep.length !== human.hand.length - floodDropCount(human)} onClick={() => dispatch({ type: 'FLOOD_CONFIRM' })}>确认保留，弃置其余</button></section>}
 
         {/* 战报 */}
         <aside className={`log ${logOpen ? 'open' : ''}`}>
@@ -952,10 +1009,10 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
               <LogList state={state} />
             </div>
           )}
-          {!logOpen && state.log.length > 0 && <div className="log-last">{state.log[state.log.length - 1].text}</div>}
+          {!logOpen && !inFlight && state.log.length > 0 && <div className="log-last">{state.log[state.log.length - 1].text}</div>}
         </aside>
 
-        {state.phase === 'over' && state.result && <ResultOverlay state={state} rematch={online?.rematch} onlineHost={online?online.host===HUMAN:undefined} onRestart={onRestart} onMenu={onMenu} />}
+        {!inFlight && state.phase === 'over' && state.result && <ResultOverlay state={state} rematch={online?.rematch} onlineHost={online?online.host===HUMAN:undefined} onRestart={onRestart} onMenu={onMenu} />}
         {guessPicker && <RoleGuessMenu name={nameOf(state, guessPicker.playerId)} current={roleGuesses[guessPicker.playerId]} x={guessPicker.x} y={guessPicker.y} onClose={closeGuess} onChoose={role => { setRoleGuesses(old => ({ ...old, [guessPicker.playerId]: role })); closeGuess(); }} />}
       </div>
       {online && overlayOpen && !cardsOpen && !codexOpen && <button className="net-overlay-settings net-icon" aria-label="设置" onClick={()=>setSettingsOpen(v=>!v)}><UiIcon name="settings"/></button>}
@@ -965,10 +1022,10 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
         mine={opening.queue[0] === HUMAN} waitingFor={names[opening.queue[0]]}
         reduced={reduced} online={!!online} canAct={!online || online.canAct}
         onRedraw={() => dispatch({type:'MULLIGAN_REDRAW'})} onKeep={() => dispatch({type:'MULLIGAN_KEEP'})}/>}
-      {state.phase==='skill' && skill?.type==='package' && (skill.kind==='option'||skill.kind==='suit') && skill.source===HUMAN && <PackageDecision key={skill.windowId} scope={decisionScope} prompt={skill} busy={!!online&&!online.canAct} dispatch={dispatch}/>}
+      {packageDialog && <PackageDecision key={skill.windowId} scope={decisionScope} prompt={skill} busy={!!online&&!online.canAct} dispatch={dispatch}/>}
       <TargetCardPickerHost players={state.players} view={flights.length ? null : pickerView} dispatch={dispatch} reduced={reduced} />
       <CardTransferLayer flights={state.phase === 'over' ? [] : flights} onDone={transferDone} viewerCanReadInk={canReadInk(human)} />
-      <BoardEffects cues={boardCues} viewer={HUMAN} reduced={reduced} players={state.players}/>
+      <BoardEffects cues={boardCues} viewer={HUMAN} reduced={reduced} stillSkills={stillSkills} players={state.players}/>
       <PackageEffects state={state} reduce={reduced} connected={online?.connected??true}/>
       {huangChoosing&&myTurn&&<HuangBangzhuPanel state={state} dispatch={dispatch} onClose={()=>setHuangChoosing(false)}/>}
       <XuSkillPanel state={state} dispatch={dispatch}/>
@@ -992,15 +1049,19 @@ function HandWithDetails({stage, state, viewer, converting, showUsability, previ
   hovered: { current: string | null };
 }) {
   const [preview, setPreview] = useState<string | null>(null);
+  const dismiss = useRef<number>();
+  useEffect(() => () => clearTimeout(dismiss.current), []);
   const onPreview = useCallback((id: string | null) => {
-    hovered.current = id;
-    setPreview(id);
+    clearTimeout(dismiss.current);
+    const update = () => { hovered.current = id; setPreview(id); };
+    if (id === null) dismiss.current = window.setTimeout(update,240);
+    else update();
   }, [hovered]);
   const card = previewEnabled && hand.cards.find(c => c.id === (preview ?? state.selectedCardId));
   return <>
     <Hand {...hand} onPreview={onPreview}/>
     {card && !hand.isInkHidden?.(card) && stage.current && createPortal(
-      <HandCardDetail card={card} state={state} viewer={viewer} fromBuilding={hand.zone === 'building'}
+      <HandCardDetail onPreview={onPreview} card={card} state={state} viewer={viewer} fromBuilding={hand.zone === 'building'}
         converting={converting} showUsability={showUsability}/>, stage.current)}
   </>;
 }

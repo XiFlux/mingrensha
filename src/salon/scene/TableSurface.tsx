@@ -1,13 +1,9 @@
-import { Component, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { CardFace } from '../ui/CardFace';
 import type { TableSceneProps } from './TableScene';
 import { screenAnchors } from './transferAnchors';
 
-export class TableSceneBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
-}
+export { SceneBoundary as TableSceneBoundary } from './SceneBoundary';
 
 /** The same public zones remain visible when a graphics context is unavailable. */
 export function TableSurface({ table, names, deckCount, discard, hiddenDiscardIds = [], inkStarted, reduced }: TableSceneProps) {

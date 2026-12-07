@@ -67,12 +67,15 @@ Go 能力与预设
 
 隐恻的公开结算事件在弃置完成后记录双方席位与牌面，只保留牌名、点数和本次花色。客户端从事件重现较量，回复提示使用事件的濒死目标席位。旧快照缺少较量详情时，牌桌用已有花色、弃牌数和胜负展示简版结果。
 
+汐汐的四个灵猫形态由 OpenAI ImageGen 生成，通过角色包的 `familiar.stage0` 至 `familiar.stage3` 引用。透明 WebP 序列条按等大的正方形横向排列，播放器以图片原始尺寸识别帧数。减少动态时显示第 0 帧，旧版单图也可继续使用。
+
 规则实际发动技能时向 `boardCues` 写入 `skill-activation`。其中 `pid` 为发动者，`skill` 为技能 ID。例：赎路记录发动赎路的角色，联谋改目标记录消耗盟标记的角色。可选技能仅在确认后产生事件，牌面查询和界面预览不产生事件。联机房按席位裁剪视图后，将技能语音和发动提示放入可选的 `salon.skillCues`。新版网页按原始事件 ID 与 `boardCues` 合并播放。
 
 | 范围 | 实现入口与边界 |
 | --- | --- |
 | 二维牌桌 | `src/salon/ui/GameScreen.tsx`、同目录的 `Seat.tsx`、`Hand.tsx` 和 `TargetCardPicker.tsx`；账号房将个人视图传入正式牌桌 |
-| 三维与动效 | `src/salon/scene/TableScene.tsx`、`src/salon/ui/CardTransferLayer.tsx`、`src/salon/audio/` |
+| 三维与动效 | `src/salon/scene/TableScene.tsx` 绘制桌面，`src/salon/scene/vfx/StageVfxCanvas.tsx` 在座位上方提供前景画布。新三维演出作为前景画布的子层，复用同目录下 `domAnchors.ts` 的视口像素坐标与 `cameraShake.ts` 的震动采样。两层均按需重绘，页面隐藏时暂停。减少动态效果时以静态回合框与桌面反光提示当前行动者。牌区转移和声音分别见 `src/salon/ui/CardTransferLayer.tsx` 与 `src/salon/audio/` |
+| 受击与决策 | `ui/useHitImpacts.ts` 从当前席位可见的损血事件、护甲差值与新弹道生成表现时间线。`ui/boardTiming.ts` 统一火球与指向的飞行时间。体力轨、跳字、音效、镜头和前景爆点在同一命中时刻更新。角色包的一至两个非牌面选项与慈幼选端在操作区提交，真实牌面与私密牌背继续使用工作台。 |
 | 样式 | `src/salon/styles/tokens.css` 是正式牌桌基础变量，角色框使用同目录的 `seat-v2.css` |
 | 玩家与好友 | `src/net/account.ts`、`social.ts`、`src/ui/AccountEntry.tsx`、`PlayerScreen.tsx`；公开名片与私有账号类型分离 |
 | 管理端 | `admin/main.tsx`、`CatalogManager.tsx`、`CharacterPackages.tsx`、`CharacterRulesEditor.tsx`、`api.ts`、`packageApi.ts` |
@@ -89,3 +92,5 @@ Go 能力与预设
 从 v0.1.5.16 起，`salon-v4` 的可选 `prediction` 字段协商规则修订号、投影结构和房间内容目录。响应、无懈和弃牌草稿绑定本席的决策窗口，提交时携带 `decisionSelection`。规则或窗口不匹配时检查权威视图。装备预览用席位可见输入计算，最终槽位和攻击范围来自同一提交版本的权威结果。处理 POST/SSE 时分别核验命令回执和视图版本，禁止迟到回包解除另一条命令或倒退牌桌。协议入口见 `contracts/room.ts`，规则见 `backend/internal/localgame/current/prediction.go`。
 
 部署使用 Nginx、Go 与已有 PostgreSQL。配置及用户数据留在目标环境，不能用开发样例覆盖。静态页面、Wasm 和 API 应作为兼容的一份发布交付；详细升级与回滚以部署文档为准。
+
+炎爆的 `publicVolleyCharge` 由 Go 从栈顶生成。单机牌桌读取 Wasm 只读查询，账号房读取同结构的席位投影。点选首个座位后，前端先提交 `launch`，等权威目标窗口可操作再核对选项并提交该席位。纸飞机使用 `seal.source` 定位收件人。纸飞机与炎爆复用前景画布、DOM 席位锚点和命中时钟。

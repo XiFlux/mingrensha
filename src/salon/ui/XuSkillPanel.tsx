@@ -3,7 +3,7 @@ import '../styles/card-choice-panel.css';
 import {CARD_DEFS} from '../game/cards';
 import {humanId,equipList,handLimitBreakdown,inkHidden,nameOf,type Action} from '../game/reducer';
 import type {GameState,Card} from '../game/types';
-import {Blueprint,SkillPlate} from './SkillStudio';
+import {Blueprint,WorkbenchHeading} from './SkillStudio';
 import {buildingThreshold} from '../game/reducer';
 import {CardFace} from './CardFace';
 import {useEffect,useRef} from 'react';
@@ -33,10 +33,10 @@ export function XuSkillPanel({state,dispatch}:{state:GameState;dispatch:(action:
   if(e.shiftKey&&i<=0){e.preventDefault();buttons[buttons.length-1]?.focus();}else if(!e.shiftKey&&i===buttons.length-1){e.preventDefault();buttons[0]?.focus();}
  }}>
   <SheetClock/>
-  <SkillPlate character="xujiayin" title={pay&&pr.type==='buildingpay'?`筹建 · 弃置 ${pr.x} 张楼`:reward?'筹建 · 分红':'筹建'}
+  <WorkbenchHeading title={pay&&pr.type==='buildingpay'?`筹建 · 弃置 ${pr.x} 张楼`:reward?'筹建 · 分红':'筹建'}
     note={supply?'可供任意张手牌或装备，空选即跳过。':pay?'点选要支付的楼层。':`${nameOf(state,HUMAN)} · 选一项奖励`}>
     <Blueprint count={state.players[pr.source].buildings?.length??0} goal={buildingThreshold(state)} delta={pr.type==='choujian'?pr.selectedIds.length:pr.type==='buildingpay'?-pr.selectedIds.length:0}/>
-  </SkillPlate>
+  </WorkbenchHeading>
   {supply&&pr.type==='choujian'?<>
    <div className="xu-supply-zones">{(['hand','equip'] as const).map(zone=>{const cards=zone==='hand'?human.hand.filter(c=>!c.virtual):equipList(human);return cards.length ? <section key={zone}><h3>{zone==='hand'?'手牌区':'装备区'}</h3><div className="xu-choice-cards">{cards.map((c,i)=>cardButton(c,i,pr.selectedIds.includes(c.id),()=>dispatch({type:'CHOUJIAN_SELECT',cardId:c.id}),zone==='hand'?'手牌':'装备'))}</div></section> : null;})}</div>
    <footer>{!!pr.selectedIds.length&&<button type="button" className="btn btn-secondary" onClick={()=>pr.selectedIds.forEach(cardId=>dispatch({type:'CHOUJIAN_SELECT',cardId}))}>清空选择</button>}<button type="button" className="btn btn-primary" onClick={()=>dispatch({type:'CHOUJIAN_CONFIRM'})}>确认</button></footer>

@@ -42,9 +42,9 @@
 .compact-ink .huomo-cards {display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;padding:8px 6px 10px;gap:10px;scrollbar-width:thin}
 .compact-ink .huomo-card,.compact-ink .huomo-slot {flex:none}
 .compact-ink .huomo-row h3 {margin:0;font-size:16px}
-.compact-ink .huomo-row h3 small {font:12px var(--sans);color:#695433;letter-spacing:normal}
+.compact-ink .huomo-row h3 small {font:12px var(--sans);color:#d1bb96;letter-spacing:normal}
 .compact-ink .huomo-actions {display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
-.compact-ink .huomo-empty {color:#675337}
-.compact-ink .huomo-pos {color:#5a472e;font-variant-numeric:tabular-nums}
+.compact-ink .huomo-empty {color:#d1bb96}
+.compact-ink .huomo-pos {color:#dcc8a5;font-variant-numeric:tabular-nums}
 
 .reduced .seat-aim-glyph svg {animation:none}

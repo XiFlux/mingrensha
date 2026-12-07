@@ -1,0 +1,16 @@
+.stage-vfx-canvas {
+  position: fixed !important;
+  inset: 0;
+  z-index: 55;
+  pointer-events: none !important;
+}
+.stage-vfx-canvas canvas { pointer-events: none !important; }
+
+/* Leave the center of the portrait to the explosion while its HP label rises above it. */
+.stage .seat-slot[data-volley-hit] .hurt-num { top:calc(19% + var(--hit-offset,0px)); }
+
+/* Keep the stage's dimensions and the existing cross-layer stacking order during a kick. */
+.app .stage {
+  inset: var(--shake-y, 0px) calc(0px - var(--shake-x, 0px))
+         calc(0px - var(--shake-y, 0px)) var(--shake-x, 0px);
+}
