@@ -16,7 +16,7 @@ const draftTime = 30 * time.Second
 // roster and skill definitions as the portable game. Existing snapshots carry their own engine ID.
 func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time, published ...content.Document) (*Room, error) {
 	capacity := current.Capacity(mode)
-	if mode != "identity5" && mode != "team4" && mode != "landlord3" {
+	if !basepack.SupportsMode("online", mode) {
 		return nil, invalid("不支持的联机模式")
 	}
 	r := newLobby(id, code, catalogID, host, now)
@@ -57,9 +57,11 @@ func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time, 
 			chars[i].HP = *ch.InitialHP
 		}
 	}
+	// The active release can predate today's publishing validation. Pin its
+	// original rules and digest after checking that they can still be played.
 	r.SalonBaseRules = current.FreezeBaseRules(doc.BaseRules)
-	if e = current.ValidateBaseRules(r.SalonBaseRules); e != nil {
-		return nil, e
+	if _, err := basepack.RestoreSaved(r.SalonBaseRules); err != nil {
+		return nil, err
 	}
 	if mode == "identity5" {
 		if _, err := basepack.IdentityRoles(r.SalonBaseRules, mode); err != nil {
@@ -115,7 +117,13 @@ func (r *Room) startSalon(now time.Time) error {
 	if r.SalonCharacters != nil {
 		catalog, _ = json.Marshal(map[string]any{"id": r.CatalogID, "rulesDigest": r.SalonRulesDigest, "characters": r.SalonCharacters})
 	}
-	m, e := current.NewMatchWithCatalog(r.mode(), seed, chars, roles, seats, catalog, r.SalonBaseRules)
+	// Keep the original room rules and digest pinned for reconnects. The match
+	// gets a compatible copy of the old data before applying current validation.
+	base, e := basepack.RestoreSaved(r.SalonBaseRules)
+	if e != nil {
+		return e
+	}
+	m, e := current.NewMatchWithCatalog(r.mode(), seed, chars, roles, seats, catalog, base)
 	if e != nil {
 		return e
 	}

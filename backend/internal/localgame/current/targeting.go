@@ -1,6 +1,10 @@
 package current
 
-import "math"
+import (
+	"math"
+
+	"mingrensha/backend/internal/basepack"
+)
 
 /** 两名角色之间的距离：沿座位两个方向数存活角色，取较小者 */
 func distance(args ...V) V {
@@ -46,7 +50,7 @@ func equipmentRange(state, seat V) V {
 }
 
 func weaponRange(state, weapon V) V {
-	return coalesce(field(cardEffect(state, field(weapon, "kind")), "range"), func() V { return float64(1) })
+	return coalesce(field(cardEffect(state, field(weapon, "kind")), "range"), func() V { return float64(basepack.DefaultWeaponRange) })
 }
 func hasWeapon(args ...V) V {
 	var vs V = argument(args, 0)
@@ -162,7 +166,7 @@ func shaLimit(args ...V) V {
 		pid = field(vs, "turn")
 	}
 	var vp V = field(field(vs, "players"), pid)
-	return binary("+", binary("+", binary("+", float64(1), coalesce(field(vp, "bingjianBonus"), func() V { return float64(0) })), historyBonus(vp, "slashUses", 1)), choose(and(binary("===", field(vs, "mode"), "landlord3"), func() V { return binary("===", field(vp, "team"), "landlord") }), func() V { return field(modeSetting(vs, "balance"), "shaBonus") }, func() V { return float64(0) }))
+	return binary("+", binary("+", binary("+", 1.+punishmentQuota(vs, pid), coalesce(field(vp, "bingjianBonus"), func() V { return float64(0) })), historyBonus(vp, "slashUses", 1)), choose(and(binary("===", field(vs, "mode"), "landlord3"), func() V { return binary("===", field(vp, "team"), "landlord") }), func() V { return field(modeSetting(vs, "balance"), "shaBonus") }, func() V { return float64(0) }))
 }
 
 /** 弃牌阶段需要弃置的张数 */
@@ -243,10 +247,11 @@ func legalTargets(args ...V) V {
 		if truth(or(!truth(field(vp, "alive")), func() V { return binary("===", field(vp, "id"), pid) })) {
 			return false
 		}
-		if truth(fudiBlocked(vs, pid, field(vp, "id"), field(vc, "kind"))) {
+		target, kind := field(vp, "id"), field(vc, "kind")
+		if punishmentBlocks(vs, pid, target, kind) || excludesCard(vp, kind) || truth(fudiBlocked(vs, pid, target, kind)) {
 			return false
 		}
-		var hm V = hengmeiDistance(vs, pid, vc)
+		var hm V = punishmentSkipsDistance(vs, pid, target) || truth(hengmeiDistance(vs, pid, vc))
 		switch field(cardEffect(vs, field(vc, "kind")), "use") {
 		case "attack":
 			return or(or(hm, func() V { return !truth(usesDistance(vs)) }), func() V {
@@ -305,7 +310,7 @@ func aoeTargets(args ...V) V {
 		return binary("%", binary("+", binary("+", pid, float64(1)), vi), vn)
 	})), "filter", fn(func(args ...V) V {
 		var vi V = argument(args, 0)
-		return and(and(field(field(field(vs, "players"), vi), "alive"), func() V { return !excludesCard(field(field(vs, "players"), vi), vkind) }), func() V { return !truth(fudiBlocked(vs, pid, vi, vkind)) })
+		return truth(field(field(field(vs, "players"), vi), "alive")) && !punishmentBlocks(vs, pid, vi, vkind) && !excludesCard(field(field(vs, "players"), vi), vkind) && !truth(fudiBlocked(vs, pid, vi, vkind))
 	}))
 }
 
@@ -414,13 +419,15 @@ func cardUsability(args ...V) V {
 	case "heal":
 		return choose(binary("<", field(vp, "hp"), field(vp, "maxHp")), func() V { return object(pair{"ok", true}) }, func() V { return object(pair{"ok", false}, pair{"reason", "体力已满，不能使用【桃】"}) })
 	case "drink":
-		return choose(and(field(vp, "jiuUsed"), func() V { return !truth(hengmeiUnlimited(vs, pid, vc)) }), func() V {
-			return object(pair{"ok", false}, pair{"reason", concat("本回合已使用过【酒】", choose(and(field(vc, "virtual"), func() V { return (ownsMechanic(vp, "virtual-use-limit") || packModifier(vp, "virtualNoDistance") > 0) }), func() V { return "；基本类尚未解锁，虚拟酒也受次数限制" }, func() V { return "" }), "")})
+		return choose(wineUses(vp) >= 1.+punishmentQuota(vs, pid) && !truth(hengmeiUnlimited(vs, pid, vc)), func() V {
+			return object(pair{"ok", false}, pair{"reason", concat("本回合【酒】次数已用尽（上限 ", 1.+punishmentQuota(vs, pid), "）", choose(and(field(vc, "virtual"), func() V { return (ownsMechanic(vp, "virtual-use-limit") || packModifier(vp, "virtualNoDistance") > 0) }), func() V { return "；基本类尚未解锁，虚拟酒也受次数限制" }, func() V { return "" }), "")})
 		}, func() V { return object(pair{"ok", true}) })
 	case "draw":
-
-		fallthrough
+		return object(pair{"ok", true})
 	case "areaResponse":
+		if activePunishmentMechanic(vs, pid, punishmentTargeting) && len(items(aoeTargets(vs, pid, field(vc, "kind")))) == 0 {
+			return object(pair{"ok", false}, pair{"reason", "没有带罚的合法群攻目标"})
+		}
 		return object(pair{"ok", true})
 	case "duel":
 
@@ -596,6 +603,9 @@ func playCard(args ...V) V {
 	if truth(!truth(card)) {
 		return vs
 	}
+	if note != "响应" {
+		vs = countCommittedUse(vs, pid)
+	}
 	var vnext V = bump(removePlayable(vs, pid, cardId), "cards", pid)
 	if truth(binary("!==", note, "响应")) {
 		vnext = huobi(vnext, pid, coalesce(usedCard, func() V { return card }))
@@ -606,5 +616,16 @@ func playCard(args ...V) V {
 	var targets V = choose(binary("===", field(pending, "type"), "aoe"), func() V { return field(pending, "queue") }, func() V {
 		return choose(and(binary("in", "target", pending), func() V { return binary("!==", field(pending, "target"), undef) }), func() V { return array(field(pending, "target")) }, func() V { return array() })
 	})
-	return recordCardUse(vnext, pid, field(coalesce(usedCard, func() V { return card }), "kind"), targets)
+	effective := coalesce(usedCard, func() V { return card })
+	if all := argument(args, 6); !missing(all) {
+		targets = all
+	}
+	vnext = recordCardActivity(vnext, pid, field(effective, "kind"), targets)
+	if note == "响应" {
+		return vnext
+	}
+	if field(pending, "type") != "aoe" && len(items(targets)) == 0 {
+		targets = array(pid)
+	}
+	return startAllyTargets(vnext, pid, effective, targets, pending)
 }

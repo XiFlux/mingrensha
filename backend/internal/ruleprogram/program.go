@@ -99,14 +99,8 @@ type Step struct {
 	When []Condition `json:"when,omitempty"`
 }
 
-var events = strings.Fields("active game.start turn.start turn.end cards.gained cards.lost dying.enter damage.received damage.dealt phase.play phase.draw phase.discard card.used card.responded player.died attack.dodged card.spent ink.played armor.depleted ink.discarded")
-var modifierKinds = strings.Fields("handLimit drawCount slashUses skipDiscard damageTaken responseLock seeInk inkHandExempt virtualNoDistance")
-var operations = strings.Fields("call forEach return draw drawTo recover gainArmor changeMaxHP changeHP choose give discard discardSuit virtualCopy remember unlimitType inkCards loseHP set mark form grantSkill loseSkill levelSkill cue")
 var name = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_-]{0,63}$`)
-var ref = regexp.MustCompile(`^\$(owner|other|event|var|state|game)(\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$`)
-
-// Capability names describe reusable game mechanics. The catalog opts in per skill.
-var Capabilities = strings.Fields("aftermath alliance-mark armor-donation armor-ink assassination-stock chain-ambush collector-mode conversion-mission copy-lost-kind damage-choice damage-judgment delayed-flood deposit-bottom end-deck-poison exchange-ink flood-discard gift-type-truce global-draw-assault healing-to-attack health-cost-volley highest-health-response-lock ink-conversion ink-declaration ink-discard-loss loot-unharmed lord-assist mark-prey matching-pair-volley mission-assault out-of-turn-dodge place-building red-heal redistribute-deck-entries restore-chain-option search-and-play skill-path-choice slash-levy superior-attacker-damage target-ink-arrange use-buildings use-other-ink virtual-card-zone virtual-use-limit")
+var ref = regexp.MustCompile(`^\$(owner|other|event|var|state|mark|game)(\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$`)
 
 func Decode(raw json.RawMessage) (Program, error) {
 	var p Program
@@ -125,7 +119,7 @@ func Decode(raw json.RawMessage) (Program, error) {
 		return p, errors.New("技能需要有限数量的规则")
 	}
 	for _, zone := range p.UsableZones {
-		if zone != "buildings" {
+		if !slices.Contains(language.UsableZones, zone) {
 			return p, errors.New("未注册的扩展牌区")
 		}
 	}
@@ -245,7 +239,7 @@ func Decode(raw json.RawMessage) (Program, error) {
 					return p, errors.New("弃牌比较需要双方结果及花色")
 				}
 			}
-			if s.AI != nil && (s.Op != "choose" || !slices.Contains(strings.Fields("own-suit low-cost ally opponent preference"), s.AI.Strategy) || len(s.AI.Order) > 32) {
+			if s.AI != nil && (s.Op != "choose" || !slices.Contains(strings.Fields("own-suit low-cost discard-cost ally opponent preference"), s.AI.Strategy) || len(s.AI.Order) > 32) {
 				return p, errors.New("AI 的选择策略无效")
 			}
 			if s.Op == "choose" {
@@ -287,14 +281,14 @@ func validValue(v any) bool {
 		parts := strings.Split(x[1:], ".")
 		switch parts[0] {
 		case "owner", "other":
-			return len(parts) == 1 || len(parts) == 2 && slices.Contains(strings.Fields("id hp lostHp maxHp handCount armorPoints turns form alive"), parts[1])
+			return len(parts) == 1 || len(parts) == 2 && slices.Contains(strings.Fields("id hp lostHp maxHp handCount excessHand armorPoints turns form alive"), parts[1])
 		case "game":
 			return len(parts) == 2 && slices.Contains(strings.Fields("round turn turnSerial highestHp"), parts[1])
 		case "event":
 			return len(parts) == 2 && slices.Contains(strings.Fields("id actor source target targets count amount kind card cardType virtual equipped cards area turn round skill"), parts[1])
 		case "var":
 			return len(parts) >= 2
-		case "state", "skill":
+		case "state", "mark":
 			return len(parts) == 2
 		}
 		return false

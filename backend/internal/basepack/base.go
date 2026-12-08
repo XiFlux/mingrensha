@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
+	"regexp"
 	"strings"
 )
 
@@ -29,7 +31,10 @@ type card struct {
 }
 
 type cardPresentation struct {
-	Name    string `json:"name"`
+	Name    string            `json:"name"`
+	Type    string            `json:"type"`
+	Equip   *equipment        `json:"equip"`
+	Voices  map[string]string `json:"voices"`
 	Artwork *struct {
 		Path  string   `json:"path"`
 		Scene string   `json:"scene"`
@@ -42,9 +47,21 @@ type cardPresentation struct {
 	} `json:"rules"`
 }
 
+var uploadedArtwork = regexp.MustCompile(`^/api/v1/assets/[0-9a-f]{64}$`)
+var packageMedia = regexp.MustCompile(`^/api/v1/package-assets/[0-9a-f]{64}/[0-9a-f]{64}$`)
+
 func validMediaPath(value string) bool {
+	if packageMedia.MatchString(value) {
+		return true
+	}
 	value = strings.TrimPrefix(value, "/")
-	return strings.HasPrefix(value, "assets/") && path.Clean(value) == value && !strings.ContainsAny(value, "\\?#:")
+	decoded, err := url.PathUnescape(value)
+	return err == nil && strings.HasPrefix(value, "assets/") && path.Clean(decoded) == decoded &&
+		strings.Count(decoded, "/") == strings.Count(value, "/") && !strings.ContainsAny(decoded, "\\?#:\x00\r\n")
+}
+
+func validArtworkPath(value string) bool {
+	return uploadedArtwork.MatchString(value) || validMediaPath(value)
 }
 
 type profile struct {
@@ -94,10 +111,68 @@ func validateIdentityProfile(mode string, p profile) error {
 }
 
 type effect struct {
-	Use      string `json:"use"`
-	Amount   int    `json:"amount"`
-	Response string `json:"response"`
-	Slot     string `json:"slot"`
+	Use         string `json:"use"`
+	Amount      int    `json:"amount"`
+	Response    string `json:"response"`
+	NeedsTarget bool   `json:"needsTarget"`
+	equipment
+}
+
+type equipment struct {
+	Slot  string `json:"slot"`
+	Range int    `json:"range"`
+}
+
+var fixedCardEffects = map[string]string{"ansha": "assassination", "shan": "dodge", "wuxie": "counter"}
+
+func validateCardEffect(kind string, card cardPresentation, e effect, cards map[string]json.RawMessage) error {
+	for id, use := range fixedCardEffects {
+		if (kind == id) != (e.Use == use) {
+			return fmt.Errorf("牌 %s 的特殊使用窗口与结算效果不匹配", kind)
+		}
+	}
+	targeted := false
+	switch e.Use {
+	case "attack", "duel", "assassination", "discardTarget", "steal":
+		targeted = true
+	}
+	if targeted != e.NeedsTarget {
+		return fmt.Errorf("牌 %s 的效果目标规则无效", kind)
+	}
+	switch e.Use {
+	case "draw", "heal", "drink", "attack", "duel", "assassination", "areaResponse":
+		if e.Amount < 1 || e.Amount > 32 {
+			return fmt.Errorf("牌 %s 效果数量无效", kind)
+		}
+	case "dodge", "counter", "discardTarget", "steal", "equip":
+	default:
+		return fmt.Errorf("牌 %s 使用了未注册的效果 %s", kind, e.Use)
+	}
+	if e.Use == "areaResponse" && cards[e.Response] == nil {
+		return fmt.Errorf("牌 %s 的响应牌无效", kind)
+	}
+	if e.Use != "equip" {
+		if card.Equip != nil || card.Type == "装备牌" || e.Slot != "" || e.Range != 0 {
+			return fmt.Errorf("牌 %s 的装备资料与效果不符", kind)
+		}
+		return nil
+	}
+	if card.Type != "装备牌" || card.Equip == nil || *card.Equip != e.equipment {
+		return fmt.Errorf("牌 %s 的装备资料与效果不符", kind)
+	}
+	switch e.Slot {
+	case "weapon":
+		if e.Range < 1 || e.Range > 32 {
+			return fmt.Errorf("牌 %s 的武器射程无效", kind)
+		}
+	case "armor", "minus", "plus":
+		if e.Range != 0 {
+			return fmt.Errorf("牌 %s 的装备射程无效", kind)
+		}
+	default:
+		return fmt.Errorf("牌 %s 缺少有效装备槽", kind)
+	}
+	return nil
 }
 
 type outcome struct {
@@ -108,6 +183,11 @@ type outcome struct {
 	OnlySurvivorRole string   `json:"onlySurvivorRole"`
 	Title            string   `json:"title"`
 }
+
+// DefaultWeaponRange is the range of an unarmed player or an old weapon with no range.
+const DefaultWeaponRange = 1
+
+const maxBaseBytes = 4 << 20
 
 func Validate(raw json.RawMessage) error {
 	var def struct {
@@ -124,7 +204,7 @@ func Validate(raw json.RawMessage) error {
 		Profiles      map[string]profile         `json:"profiles"`
 		Victories     map[string][]outcome       `json:"victories"`
 	}
-	if len(raw) > 4<<20 {
+	if len(raw) > maxBaseBytes {
 		return errors.New("基础玩法包过大")
 	}
 	if err := json.Unmarshal(Freeze(raw), &def); err != nil {
@@ -138,30 +218,19 @@ func Validate(raw json.RawMessage) error {
 		if err := json.Unmarshal(rawCard, &card); err != nil || strings.TrimSpace(card.Name) == "" {
 			return fmt.Errorf("牌 %s 缺少有效的名称或展示资料", kind)
 		}
-		if art := card.Artwork; art != nil && (!validMediaPath(art.Path) || (art.Scene != "" && !validMediaPath(art.Scene)) || (art.Zoom != nil && (*art.Zoom <= 0 || *art.Zoom > 10))) {
+		for _, v := range card.Voices {
+			if !validMediaPath(v) {
+				return fmt.Errorf("牌 %s 的读音需使用有效素材路径", kind)
+			}
+		}
+		if art := card.Artwork; art != nil && (!validArtworkPath(art.Path) || (art.Scene != "" && !validArtworkPath(art.Scene)) || (art.Zoom != nil && (*art.Zoom <= 0 || *art.Zoom > 10))) {
 			return fmt.Errorf("牌 %s 的牌面、场景或缩放无效", kind)
 		}
 		if r := card.Rules; r != nil && (r.Timing == "" || r.Target == "" || r.Effect == "") {
 			return fmt.Errorf("牌 %s 的图鉴需填写时机、目标与效果", kind)
 		}
-		e := def.Effects[kind]
-		switch e.Use {
-		case "draw", "heal", "drink", "attack", "duel", "assassination", "areaResponse":
-			if e.Amount < 1 || e.Amount > 32 {
-				return fmt.Errorf("牌 %s 效果数量无效", kind)
-			}
-		case "dodge", "counter", "discardTarget", "steal":
-		case "equip":
-			switch e.Slot {
-			case "weapon", "armor", "minus", "plus":
-			default:
-				return fmt.Errorf("牌 %s 缺少有效装备槽", kind)
-			}
-		default:
-			return fmt.Errorf("牌 %s 使用了未注册的效果 %s", kind, e.Use)
-		}
-		if e.Use == "areaResponse" && def.Cards[e.Response] == nil {
-			return fmt.Errorf("牌 %s 的响应牌无效", kind)
+		if err := validateCardEffect(kind, card, def.Effects[kind], def.Cards); err != nil {
+			return err
 		}
 	}
 	for id, cards := range def.Decks {

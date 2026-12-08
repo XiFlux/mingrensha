@@ -52,7 +52,7 @@ function VoiceSheet({recording,onClose}:{recording:Recording;onClose:()=>void}) 
     onClick={e => { e.stopPropagation(); if (e.target === dialog.current) onClose(); }}>
     <div className="voice-sleeve">
       <header className="voice-header">
-        <div className="voice-record" aria-hidden="true"><img src={portrait.portrait} alt="" style={{ objectPosition: character.focus }} /></div>
+        <div className="voice-record" aria-hidden="true"><img src={portrait.portrait} alt="" style={portrait.frameStyle} /></div>
         <div><p>{portrait.name}</p><h2 id={titleId}>{recording.name}<small>台词</small></h2></div>
         <button className="voice-close" type="button" aria-label="关闭台词" onClick={onClose}><UiIcon name="close" size={17} /></button>
       </header>

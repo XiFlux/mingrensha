@@ -54,13 +54,6 @@ export function useGameSfx(s: GameState, connected = true, openingSound = true) 
   const dying = Boolean(s.dying) || s.phase === 'dying';
   useEffect(() => { setMusicScene(scene, dying); }, [scene, dying]);
   const resultSound = useRef<AbortController | null>(null);
-  const hitPlayback = useRef<AbortController | null>(null);
-  useEffect(() => {
-    if (!connected) return;
-    const controller = new AbortController();
-    hitPlayback.current = controller;
-    return () => { controller.abort(); };
-  }, [connected]);
   const opening = useRef(s);
   useEffect(() => {
     const first = opening.current;
@@ -115,12 +108,6 @@ export function useGameSfx(s: GameState, connected = true, openingSound = true) 
       }
     });
 
-    // 受伤
-    hitFeedback(p, s).forEach((hit, i) => {
-      const brokeThrough = (p.players[hit.pid]?.armorPoints ?? 0) > (s.players[hit.pid]?.armorPoints ?? 0);
-      playSfx(hit.sound, {seat:seatOf(hit.pid), n:hit.amount, delay:(brokeThrough ? 65 : 25) + i * 75, signal:hitPlayback.current?.signal});
-    });
-
     const lastCue = p.boardCues?.[p.boardCues.length - 1]?.id ?? 0;
     const fresh=(s.boardCues??[]).filter(c=>c.id>lastCue);
     const voiced=new Set(fresh.flatMap(c=>c.kind==='skill-voice'?[c.key]:[]));
@@ -138,7 +125,6 @@ export function useGameSfx(s: GameState, connected = true, openingSound = true) 
     s.players.forEach((pl, i) => {
       const before = p.players[i];
       if (!before) return;
-      if ((pl.armorPoints ?? 0) < (before.armorPoints ?? 0)) playSfx('armor', { seat: pl.seat, delay: 15 });
       if (pl.alive && pl.hp > before.hp) playSfx('heal', { seat: pl.seat, delay: 120 });
       if (before.alive && !pl.alive){playSfx('death', { seat: pl.seat, delay: 250 });if(!fresh.some(cue=>cue.kind==='death'&&cue.pid===pl.id))triggerVoice(pl.id,'death');}
     });

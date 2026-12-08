@@ -23,7 +23,7 @@ func rankPackageOptions(s, f, step, pr V) V {
 				}
 			}
 			return count
-		case "low-cost":
+		case "low-cost", "discard-cost":
 			for _, c := range items(realHand(p)) {
 				if field(c, "id") == id {
 					if truth(inkHidden(s, owner, c)) {

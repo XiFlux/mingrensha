@@ -1,0 +1,47 @@
+{
+  "effects": {
+    "gallery.skills": {"preset": "text"},
+    "plate": {
+      "preset": "image",
+      "asset": "assets/portraits/yuge.webp"
+    },
+    "mark.penalty1": {
+      "preset": "icon",
+      "fallback": "罚1",
+      "asset": "assets/effects/garnet.webp"
+    },
+    "mark.penalty2": {
+      "preset": "icon",
+      "fallback": "罚2",
+      "asset": "assets/effects/aquamarine.webp"
+    },
+    "mark.penalty3": {
+      "preset": "icon",
+      "fallback": "罚3",
+      "asset": "assets/effects/amethyst.webp"
+    },
+    "field.punishment": {
+      "preset": "image",
+      "asset": "assets/effects/verdict-frame.webp"
+    },
+    "field.clasp": {
+      "preset": "image",
+      "asset": "assets/effects/threefold-clasp.webp"
+    },
+    "jewel.penalty1": {"preset":"image","asset":"assets/effects/garnet-stone.webp"},
+    "jewel.penalty2": {"preset":"image","asset":"assets/effects/aquamarine-stone.webp"},
+    "jewel.penalty3": {"preset":"image","asset":"assets/effects/amethyst-stone.webp"},
+    "sight.punishment": {
+      "preset": "image",
+      "asset": "assets/effects/scales.webp"
+    },
+    "skill.mingfa": {
+      "preset": "astral-sight",
+      "asset": "assets/effects/scales.webp"
+    },
+    "skill.chengjie": {
+      "preset": "astral-writ",
+      "asset": "assets/effects/writ.webp"
+    }
+  }
+}

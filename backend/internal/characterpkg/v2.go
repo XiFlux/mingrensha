@@ -23,8 +23,8 @@ type DecodedV2 struct {
 	Assets    map[string]Media   `json:"assets"`
 }
 
-var V2EngineCapabilities = append([]string{"rules.v2"}, ruleprogram.Capabilities...)
-var V2UICapabilities = strings.Fields("wave petals transform form-change table-target voice skin effect armor ink yince seal bingjian flood aftermath place-jian image icon")
+var V2EngineCapabilities = append([]string{ruleprogram.CoreCapability}, ruleprogram.Capabilities...)
+var V2UICapabilities = strings.Fields("wave petals transform form-change table-target voice skin effect armor ink yince seal bingjian flood aftermath place-jian image icon familiar-status volley-projectile")
 
 func allowedV2(n string) bool {
 	if allowed(n) {
@@ -139,9 +139,6 @@ func decodeV2(files map[string][]byte, digest string, engine, ui []string) (*Dec
 				if n != "skills/"+s.ID+".json" {
 					return nil, fmt.Errorf("%s: 技能标识不符", n)
 				}
-				if err := ruleprogram.Validate(s.Program); err != nil {
-					return nil, issue("INVALID_RULE", n, "program", err)
-				}
 				skills[s.ID] = s
 			case strings.HasPrefix(n, "skins/"):
 				var s content.Skin
@@ -172,6 +169,13 @@ func decodeV2(files map[string][]byte, digest string, engine, ui []string) (*Dec
 		}
 		if len(skills) > 0 {
 			return nil, fmt.Errorf("manifest.json/skillOrder: 未列全技能")
+		}
+		required, err := characterEngineCapabilities(c)
+		if err != nil {
+			return nil, err
+		}
+		if err := requireDeclaredCapabilities(required, m.Requires.EngineCapabilities); err != nil {
+			return nil, err
 		}
 		if err := content.ValidateSalonCharacter(c); err != nil {
 			return nil, fmt.Errorf("character.json: %w", err)
@@ -238,6 +242,7 @@ func (d *DecodedV2) transformAssets(transform func(string, bool) (string, error)
 	}
 	skin := func(s *content.Skin) {
 		apply(&s.Portrait, false)
+		apply(&s.FullPortrait, false)
 		for k, f := range s.Forms {
 			apply(&f.Portrait, false)
 			s.Forms[k] = f

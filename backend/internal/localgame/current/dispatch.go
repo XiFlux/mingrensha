@@ -95,6 +95,8 @@ func init() {
 }
 func dispatch(name string, args []V) V {
 	switch name {
+	case "restoreDuelState":
+		return invokeExport(restoreDuelState, args)
 	case "packageActions":
 		return packageActions(argument(args, 0), argument(args, 1))
 	case "isIdentityMode":
@@ -243,6 +245,8 @@ func dispatch(name string, args []V) V {
 		return invokeExport(recordEightUse, args)
 	case "observeEight":
 		return invokeExport(observeEight, args)
+	case "publicVolleyCharge":
+		return publicVolleyCharge(argument(args, 0))
 	case "responseProgress":
 		return invokeExport(responseProgress, args)
 	case "HUMAN":

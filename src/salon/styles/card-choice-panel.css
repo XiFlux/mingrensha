@@ -1,25 +1,25 @@
-/* 共用选牌展板：金色微透纸纹，尺寸随内容收紧。 */
 .card-choice-panel.card-choice-panel {
   position:relative;isolation:isolate;width:max-content;min-width:min(340px,calc(100vw - 56px));max-width:min(900px,calc(100vw - 56px));max-height:calc(100dvh - 56px);height:auto;min-height:0;
-  padding:24px;overflow:auto;color:#342719;background:none;border:1px solid #c4a15d;box-shadow:0 18px 65px #0009,inset 0 0 0 3px #a6813b55;scrollbar-width:thin;scrollbar-color:#95743e #dfc68d;
+  padding:24px;overflow:auto;color:#f1e5cc;background:linear-gradient(116deg,#233a31f5,#172b25f2 61%,#30281ff5);
+  border:1px solid #ad905f;box-shadow:0 18px 65px #080e0dbc,inset 0 0 0 3px #141d18,inset 0 0 0 4px #b49a6340;
+  backdrop-filter:blur(12px);scrollbar-width:thin;scrollbar-color:#9c8860 #1e2b25;
 }
-.card-choice-panel::before{content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;background:linear-gradient(125deg,#ebc76a66,#b4812540),url('/assets/ui/codex/ivory-paper-v1.webp') center/640px;opacity:.91;}
-.card-choice-panel.card-choice-panel h2{color:#483318;font:600 23px/1.4 var(--serif);margin:0 0 16px;}
-.card-choice-panel.card-choice-panel h3{color:#5b421f;font:600 16px/1.4 var(--serif);margin:0 0 14px;}
-.card-choice-panel.card-choice-panel p{color:#655033;}
-.card-choice-panel.card-choice-panel footer{justify-content:flex-end;border-color:#85632955;margin:18px 0 0;padding:16px 0 0;gap:12px;}
-.card-choice-panel.card-choice-panel button:focus-visible{outline:2px dashed #225440;outline-offset:4px;}
-.card-choice-panel.card-choice-panel button[aria-pressed=true]{outline-color:#225440;}
+.card-choice-panel.card-choice-panel h2{color:#f7e4bb;font:600 23px/1.4 var(--serif);margin:0 0 16px;}
+.card-choice-panel.card-choice-panel h3{color:#e0cca6;font:600 16px/1.4 var(--serif);margin:0 0 14px;}
+.card-choice-panel.card-choice-panel p{color:#d5cbb6;}
+.card-choice-panel.card-choice-panel footer{justify-content:flex-end;border-color:#ac92624d;margin:18px 0 0;padding:16px 0 0;gap:12px;}
+.card-choice-panel.card-choice-panel button:focus-visible{outline:2px dashed #f7ca80;outline-offset:4px;}
+.card-choice-panel.card-choice-panel button[aria-pressed=true]{outline-color:#f7ca80;}
 .card-choice-panel .song-order-list{flex-wrap:wrap;overflow:visible;gap:18px;}
-.card-choice-panel .song-recipient{color:#5b421f;font-weight:600;}
+.card-choice-panel .song-recipient{color:#e0cca6;font-weight:600;}
 .card-choice-panel .song-area+.song-area,.card-choice-panel .xu-supply-zones>section+section{margin-top:20px;}
 .card-choice-panel .song-card-list,.card-choice-panel .xu-choice-cards,.card-choice-panel .huang-materials{padding:5px;gap:14px;}
-.card-choice-panel .huang-declaration{background:#7d5b2410;color:#49391e;}
-.card-choice-panel .huang-declaration label{color:#49391e;}
+.card-choice-panel .huang-declaration{background:#7d5b2410;color:#e3d6bd;}
+.card-choice-panel .huang-declaration label{color:#e3d6bd;}
 .card-choice-panel .huomo-head{margin-bottom:14px;}
 .card-choice-panel .huomo-row{background:none;border:0;padding:0;}
 .card-choice-panel .huomo-row+.huomo-row{margin-top:20px;}
-.card-choice-panel .huomo-pos{color:#5b421f;}
+.card-choice-panel .huomo-pos{color:#e0cca6;}
 .card-choice-panel .huomo-cards{flex-wrap:wrap;overflow:visible;}
 .card-choice-panel .flood-cards button{position:relative;width:96px;height:134px;min-height:134px;padding:0;border:0;background:none;}
 .card-choice-panel .flood-cards{display:flex;flex-wrap:wrap;gap:14px;padding:6px;}

@@ -1,7 +1,7 @@
 {
   "id": "zhang",
   "name": "张学良",
-  "faction": "群",
+  "faction": "国民党",
   "female": false,
   "portrait": "assets/portraits/zhang.jpg",
   "focus": "50% 18%",

@@ -111,6 +111,14 @@ func cardEffect(state, kind V) V {
 func effectAmount(state, pending V, defaultKind V) V {
 	return field(cardEffect(state, coalesce(field(pending, "cardKind"), func() V { return defaultKind })), "amount")
 }
+
+func cardDealsDamage(state, kind V) bool {
+	switch field(cardEffect(state, kind), "use") {
+	case "attack", "duel", "assassination", "areaResponse":
+		return true
+	}
+	return false
+}
 func pendingEffect(state, pending V) V {
 	return cardEffect(state, coalesce(field(pending, "cardKind"), func() V { return field(pending, "type") }))
 }

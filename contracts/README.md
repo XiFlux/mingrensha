@@ -118,3 +118,20 @@ v0.1.5.2：room.ts新增skills-v2引擎、个人技能decision、公开事件序
 
 
 v0.1.5.3：个人decision新增可选的selectableCardIds，仅当前响应者可见，空数组表示没有合法牌；save的target表示实际濒死角色。角色快照可携带公开brief/faction供角色卡显示，旧快照缺省不补写。
+
+`salon-v4` 的 `salon.publicVolleyCharge` 是可选公开投影。蓄力时给出发动席位 `pid`、剩余火球 `count`、每枚伤害 `damage`、随机标志 `random` 和阶段 `offer` 或 `aim`，结束时为 `null`。可选目标只出现在决策者的 `skillPrompt.options` 中。挽尊的 `seal` 事件用 `pid` 表示贡献者，可选 `source` 表示收件人。
+
+## 正式配置工作台
+
+以下接口使用管理员会话。写操作携带 CSRF 令牌，按草稿修订号提交。冲突返回 409，前端保留表单。正式玩法以 `baseRules` 和 `salonCharacters` 为准；旧的 `/admin/catalog/cards|characters|decks` 继续编辑兼容配置。
+
+| 接口（均在 `/api/v1` 下） | 请求与返回 |
+| --- | --- |
+| `GET /admin/catalog/draft`、`GET /admin/character-packages/capabilities` | 前者返回草稿与修订号；历史内置角色回退以 `legacySalon` 标出。后者返回 `formalModes`，实际可选模式还须出现在草稿的玩法配置中。 |
+| `PUT /admin/formal/cards/{id}` | 传 `revision / reason / item`。游戏牌字段与可执行效果成对写入，返回新草稿。从已支持的摸牌锦囊模板新建时，在 item 中传 copyFrom，路径中的 id 为新牌标识。 |
+| `PUT /admin/formal/modes/{id}` | 保存牌堆配方、起手与身份配比；创建模式专用牌堆时一次提交复制与绑定。 |
+| `POST /admin/workbench/preview` | 只传 `revision` 做发布预检；另传 `trial` 时从该草稿开独立测试桌。支持 `mode / platform / seed / characters`，可附 `play.hands / health / targets`。返回发牌结果、实际响应席位、体力和日志，席位从 0 起算。 |
+| `GET /admin/catalog/migration?source=…`、`POST /admin/catalog/migration` | 预览所选发布版或当前草稿里的旧配置。提交 `revision / source / reason / keys` 只写入勾选项。 |
+| `GET /admin/catalog/release-diff?base=…` | 分别返回规则、表现、下载资源及受影响模式的差异。 |
+
+角色与独立皮肤原包的读取、派生、导出与上游合并见[正式角色包管理与恢复](../docs/正式角色包管理与恢复.md)。发布和回滚沿用现有接口。草稿试打使用相同目录和 Go 规则；线上账号房以及离线存档仍使用开局锁定的版本。

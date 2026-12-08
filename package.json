@@ -1,8 +1,8 @@
 {
   "name": "mingrensha",
   "private": true,
-  "version": "0.1.5-18",
-  "releaseVersion": "0.1.5.18",
+  "version": "0.1.5-19",
+  "releaseVersion": "0.1.5.19",
   "type": "module",
   "description": "名人杀 · 海上暗局：民国上海题材的身份与组队卡牌游戏",
   "scripts": {

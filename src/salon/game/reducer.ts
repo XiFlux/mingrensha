@@ -1,8 +1,10 @@
 import type * as API from './reducer.contract';
+import type { GameState, VolleyCharge } from './types';
 import { nativeRule, nativeValue } from '../native';
 export { wangweiBlocked } from './huang';
 export type { Action } from './reducer.contract';
 export const HUMAN = nativeValue<typeof API.HUMAN>("HUMAN");
+export const publicVolleyCharge = nativeRule<(state:GameState)=>VolleyCharge|null>('publicVolleyCharge');
 export const humanId = nativeRule<typeof API.humanId>("humanId");
 export const MAX_MULLIGANS = nativeValue<typeof API.MAX_MULLIGANS>("MAX_MULLIGANS");
 export const nameOf = nativeRule<typeof API.nameOf>("nameOf");

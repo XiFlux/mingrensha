@@ -1,0 +1,111 @@
+{
+  "id": "ruojing",
+  "name": "若境",
+  "tag": "触发技",
+  "text": "出牌阶段结束时，你可以弃置至少一张手牌，将手牌数降至体力值，进入「若境」。下次受到伤害时，防止此次伤害并解除「若境」。若保留至准备阶段，回复1点体力并摸两张牌，然后解除「若境」。",
+  "program": {
+    "capabilities": [
+      "single-damage-guard"
+    ],
+    "triggers": [
+      {
+        "event": "phase.playEnd",
+        "when": [
+          {
+            "left": "$mark.guard",
+            "compare": "eq",
+            "right": 0
+          },
+          {
+            "left": "$owner.handCount",
+            "compare": "gt",
+            "right": "$owner.hp"
+          },
+          {
+            "left": "$owner.hp",
+            "compare": "gt",
+            "right": 0
+          }
+        ],
+        "effects": [
+          {
+            "op": "choose",
+            "kind": "cards",
+            "min": "$owner.excessHand",
+            "max": "$owner.excessHand",
+            "save": "cards",
+            "optional": true,
+            "title": "若境 · 弃至体力值",
+            "ai": {
+              "strategy": "discard-cost"
+            }
+          },
+          {
+            "op": "discard",
+            "value": "$var.cards",
+            "save": "discarded"
+          },
+          {
+            "op": "mark",
+            "key": "guard",
+            "when": [
+              {
+                "left": "$var.discarded",
+                "compare": "gt",
+                "right": 0
+              },
+              {
+                "left": "$owner.handCount",
+                "compare": "eq",
+                "right": "$owner.hp"
+              }
+            ]
+          },
+          {
+            "op": "cue",
+            "when": [
+              {
+                "left": "$var.discarded",
+                "compare": "gt",
+                "right": 0
+              },
+              {
+                "left": "$owner.handCount",
+                "compare": "eq",
+                "right": "$owner.hp"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "event": "phase.prepare",
+        "when": [
+          {
+            "left": "$mark.guard",
+            "compare": "gt",
+            "right": 0
+          }
+        ],
+        "effects": [
+          {
+            "op": "recover",
+            "amount": 1
+          },
+          {
+            "op": "draw",
+            "amount": 2
+          },
+          {
+            "op": "mark",
+            "key": "guard",
+            "amount": -1
+          },
+          {
+            "op": "cue"
+          }
+        ]
+      }
+    ]
+  }
+}

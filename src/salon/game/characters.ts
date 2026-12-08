@@ -11,13 +11,19 @@ export const SEAT_LABEL = nativeValue<typeof API.SEAT_LABEL>("SEAT_LABEL");
 const legacyCharacter = nativeRule<typeof API.charOf>("charOf");
 export function charOf(id:string) {
   const c=packageCharacter(id);
-  return c?{...c,...portraitFor(c)}:legacyCharacter(id);
+  if(c)return {...c,...portraitFor(c)};
+  const legacy=legacyCharacter(id);
+  const frameStyle={objectPosition:legacy.focus};
+  return {...legacy,frameStyle,galleryStyle:frameStyle};
 }
 export type { Form } from './characters.contract';
 const legacyDisplay = nativeRule<typeof API.displayOf>("displayOf");
 export function displayOf(id:string,form:API.Form=false) {
   const c=packageCharacter(id);
-  return c?portraitFor(c,form===true?'awakened':form||'default'):{...legacyDisplay(id,form),fallbacks:[] as string[],focus:legacyCharacter(id).focus};
+  if(c)return portraitFor(c,form===true?'awakened':form||'default');
+  const focus=legacyCharacter(id).focus;
+  const frameStyle={objectPosition:focus};
+  return {...legacyDisplay(id,form),fullPortrait:undefined,fallbacks:[] as string[],focus,frameStyle,galleryStyle:frameStyle};
 }
 export const formOf = nativeRule<typeof API.formOf>("formOf");
 export const startingHealth = nativeRule<typeof API.startingHealth>("startingHealth");

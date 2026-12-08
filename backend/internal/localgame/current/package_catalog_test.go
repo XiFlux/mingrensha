@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"mingrensha/backend/internal/basepack"
 	"mingrensha/backend/internal/content"
 )
 
@@ -50,5 +51,44 @@ func TestSalonDigestIgnoresMediaAndRetainsRules(t *testing.T) {
 	chars[0].MaxHP++
 	if digest() == initial {
 		t.Fatal("changing a character's health kept the old digest")
+	}
+}
+
+func TestFrozenRoomCatalogKeepsHistoricalDigest(t *testing.T) {
+	base := clone(standardBase)
+	weapon := field(field(base, "effects"), "browning")
+	setField(weapon, "range", 3.)
+	raw, err := encodeValue(base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roster := []content.Character{officialSheet(t, "du")}
+	release, err := json.Marshal(map[string]any{"characters": roster, "baseRules": raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := NewCatalog(release); err == nil {
+		t.Fatal("normal catalog installation accepted stale equipment metadata")
+	}
+	result, err := ResolveFrozenRoomCatalog(release, json.RawMessage(`"identity5"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var resolved struct {
+		Characters  []content.Character
+		RulesDigest string
+	}
+	if err := json.Unmarshal(result, &resolved); err != nil || len(resolved.Characters) != 1 {
+		t.Fatal("invalid resolved catalog", err)
+	}
+	if resolved.RulesDigest != SalonRulesDigest(resolved.Characters, raw) {
+		t.Fatal("reconnecting clients must verify the original rules digest")
+	}
+	normalized, err := basepack.RestoreSaved(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolved.RulesDigest == SalonRulesDigest(resolved.Characters, normalized) {
+		t.Fatal("fixture did not distinguish original rules from normalized presentation")
 	}
 }

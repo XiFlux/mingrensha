@@ -8,6 +8,9 @@ func resolve(args ...V) V {
 	if truth(field(vs, "turnEnd")) {
 		return checkBuildingEnd(vs)
 	}
+	if next := cancelInterruptedDuel(vs); next != vs {
+		return next
+	}
 	if truth(field(vs, "wuxie")) {
 		return stepWuxie(vs)
 	}
@@ -59,7 +62,8 @@ func resolve(args ...V) V {
 				return object(spread{vp}, pair{"hp", method(vMath, "min", field(vp, "maxHp"), binary("+", field(vp, "hp"), field(pendingEffect(vnext, pd), "amount")))})
 			}))
 			var vp V = field(field(vnext, "players"), target)
-			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【桃】回复 ", field(pendingEffect(vnext, pd), "amount"), " 点体力，体力 ", field(vp, "hp"), "/", field(vp, "maxHp"), "。"), "heal")
+			label := cardLabel(object(pair{"kind", packField(pd, "cardKind", "tao")}), vnext)
+			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的", label, "回复 ", field(pendingEffect(vnext, pd), "amount"), " 点体力，体力 ", field(vp, "hp"), "/", field(vp, "maxHp"), "。"), "heal")
 		}
 	case "jiu":
 		{
@@ -75,7 +79,8 @@ func resolve(args ...V) V {
 		{
 			var target V = coalesce(field(pd, "target"), func() V { return field(pd, "source") })
 			vnext = draw(vnext, target, field(pendingEffect(vnext, pd), "amount"))
-			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【无中生有】摸", field(pendingEffect(vnext, pd), "amount"), "张牌。"))
+			cardName := field(field(cardDefinitions(vnext), trickOf(pd)), "name")
+			return pushLog(vnext, concat("", nameOf(vnext, target), " 因 ", nameOf(vnext, field(pd, "source")), " 的【", cardName, "】摸", field(pendingEffect(vnext, pd), "amount"), "张牌。"))
 		}
 	case "ansha":
 		{
@@ -89,11 +94,11 @@ func resolve(args ...V) V {
 			var jn V = coalesce(field(field(target, "jian"), "length"), func() V { return float64(0) })
 			if truth(and(binary(">", jn, float64(0)), func() V { return field(field(field(vnext, "players"), field(pd, "source")), "alive") })) {
 				if truth(field(field(field(vnext, "players"), field(pd, "source")), "isHuman")) {
-					return object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "jianbonus"}, pair{"source", field(pd, "source")}, pair{"target", field(pd, "target")})})
+					return object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "jianbonus"}, pair{"source", field(pd, "source")}, pair{"target", field(pd, "target")}, pair{"cardPending", pd})})
 				}
-				return anshaHit(removeJian(vnext, field(pd, "target"), field(pd, "source")), field(pd, "source"), field(pd, "target"), float64(2))
+				return anshaHit(removeJian(vnext, field(pd, "target"), field(pd, "source")), pd, 1.)
 			}
-			return anshaHit(vnext, field(pd, "source"), field(pd, "target"), effectAmount(vnext, pd, "ansha"))
+			return anshaHit(vnext, pd, 0.)
 		}
 	case "rescue":
 		{
@@ -121,7 +126,7 @@ func resolve(args ...V) V {
 			if owner := wangweiBlocker(vnext, field(pd, "target"), field(pd, "source"), field(pd, "target")); owner != nil {
 				vnext = skillActivationCue(vnext, owner, "wangwei")
 				vnext = pushLog(vnext, concat("【妄为】生效：", nameOf(vnext, field(pd, "target")), " 不能响应 ", nameOf(vnext, field(pd, "source")), " 的【杀】。"), "system")
-				return damage(vnext, field(pd, "target"), field(pd, "dmg"), field(pd, "source"), true)
+				return cardDamage(vnext, pd, field(pd, "target"), field(pd, "dmg"), field(pd, "source"))
 			}
 			var wa V = weianLevel(vnext, field(pd, "target"), field(pd, "source"))
 			if truth(field(target, "isHuman")) {
@@ -142,7 +147,7 @@ func resolve(args ...V) V {
 				vnext = pushLog(vnext, "【护心镜】判定为黑色，未能生效。")
 			}
 			var shan V = choose(fudiBlocked(vnext, field(pd, "target"), field(pd, "source"), "shan"), func() V { return undef }, func() V {
-				return method(knownHand(vnext, field(pd, "target")), "find", fn(func(args ...V) V {
+				return method(botResponseHand(vnext, field(pd, "target")), "find", fn(func(args ...V) V {
 					var vc V = argument(args, 0)
 					return binary("===", field(vc, "kind"), "shan")
 				}))
@@ -156,7 +161,7 @@ func resolve(args ...V) V {
 				return playCard(vnext, field(pd, "target"), field(shan, "id"), object(pair{"type", "shan"}, pair{"source", field(pd, "source")}, pair{"target", field(pd, "target")}), "响应")
 			}
 			vnext = pushLog(vnext, concat("", nameOf(vnext, field(pd, "target")), " 没有打出【闪】。"))
-			return damage(vnext, field(pd, "target"), field(pd, "dmg"), field(pd, "source"), true)
+			return cardDamage(vnext, pd, field(pd, "target"), field(pd, "dmg"), field(pd, "source"))
 		}
 	case "aoe":
 		return stepAoe(vnext, pd)
@@ -220,6 +225,9 @@ func resume(args ...V) V {
 		return choose(field(field(field(vt, "players"), field(vt, "turn")), "alive"), func() V { return finishPrepare(object(spread{vt}, pair{"phase", "play"})) }, func() V { return vt })
 	}
 	if truth(field(vs, "wuxie")) {
+		if pd := field(vs, "pending"); field(pd, "type") == "duel" && !duelCanContinue(vs, pd) {
+			return finishDuel(vs)
+		}
 		return object(spread{vs}, pair{"phase", "resolving"}, pair{"skillPrompt", nil}, pair{"selectedCardId", nil})
 	}
 	if truth(or(or(or(or(binary("===", field(field(vs, "pending"), "type"), "juntong"), func() V { return binary("===", field(field(vs, "pending"), "type"), "bangzhu") }), func() V { return binary("===", field(field(vs, "pending"), "type"), "katsuragi") }), func() V { return binary("===", field(field(vs, "pending"), "type"), "turnStep") }), func() V { return binary("===", field(field(vs, "pending"), "type"), "buildingRewards") })) {
@@ -231,8 +239,22 @@ func resume(args ...V) V {
 	if truth(binary("===", field(field(vs, "pending"), "type"), "aoe")) {
 		return stepAoe(vs, field(vs, "pending"))
 	}
+	if pd := field(vs, "pending"); field(pd, "type") == "duel" {
+		if !duelCanContinue(vs, pd) {
+			return finishDuel(vs)
+		}
+		return object(spread{vs}, pair{"phase", "resolving"})
+	}
 	return object(spread{vs}, pair{"pending", nil})
 }
+
+// Damage, dying and rescue may already have resumed (or replaced) the AOE.
+// Keep walking this loop only if it still owns the exact remaining queue.
+func damageAoeTarget(s, pd, rest, target V) (next V, keepGoing bool) {
+	next = cardDamage(object(spread{s}, pair{"pending", rest}), pd, target, effectAmount(s, pd, field(pd, "kind")), field(pd, "source"))
+	return next, field(next, "phase") == "play" && field(next, "pending") == rest
+}
+
 func stepAoe(args ...V) V {
 	var vs V = argument(args, 0)
 	var pd V = argument(args, 1)
@@ -241,6 +263,11 @@ func stepAoe(args ...V) V {
 	var need V = field(cardEffect(vs, field(pd, "kind")), "response")
 	var cardName V = field(field(cardDefinitions(vs), field(pd, "kind")), "name")
 	for truth(field(queue, "length")) {
+		// Settle a lethal response before asking the next seat, while preserving
+		// the remaining targets of the already committed group effect.
+		if len(items(field(vnext, "handCapDeaths"))) != 0 || len(items(field(vnext, "packQueue"))) != 0 {
+			return object(spread{vnext}, pair{"pending", object(spread{pd}, pair{"queue", queue})}, pair{"phase", "resolving"})
+		}
 		var vt V = field(queue, float64(0))
 		queue = method(queue, "slice", float64(1))
 		var rest V = object(spread{pd}, pair{"queue", queue})
@@ -257,18 +284,16 @@ func stepAoe(args ...V) V {
 		if owner := wangweiBlocker(vnext, vt, field(pd, "source"), vt); owner != nil {
 			vnext = skillActivationCue(vnext, owner, "wangwei")
 			vnext = pushLog(vnext, concat("【妄为】生效：", nameOf(vnext, vt), " 不能响应 ", nameOf(vnext, field(pd, "source")), " 的【", cardName, "】。"), "system")
-			var dying V = and(binary("!==", field(vnext, "mode"), "demo6"), func() V {
-				return binary("<=", binary("-", field(tp, "hp"), method(vMath, "max", float64(0), binary("-", float64(1), coalesce(field(tp, "armorPoints"), func() V { return float64(0) })))), float64(0))
-			})
-			vnext = damage(object(spread{vnext}, pair{"pending", rest}), vt, effectAmount(vnext, pd, field(pd, "kind")), field(pd, "source"))
-			if truth(or(dying, func() V { return binary("!==", field(vnext, "phase"), "play") })) {
+			var keepGoing bool
+			vnext, keepGoing = damageAoeTarget(vnext, pd, rest, vt)
+			if !keepGoing {
 				return vnext
 			}
 			continue
 		}
 		if truth(field(tp, "isHuman")) {
 			var mirror V = and(binary("===", need, "shan"), func() V { return binary("===", field(field(field(tp, "equips"), "armor"), "kind"), "mirror") })
-			var ask V = askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：", choose(mirror, func() V { return "可发动【护心镜】判定，或" }, func() V { return "" }), "打出一张【", field(field(cardDefinitions(vs), need), "name"), "】，否则受到 1 点伤害"), vt)
+			var ask V = askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：", choose(mirror, func() V { return "可发动【护心镜】判定，或" }, func() V { return "" }), "打出一张【", field(field(cardDefinitions(vs), need), "name"), "】，否则结算伤害（基础 ", effectAmount(vnext, pd, field(pd, "kind")), " 点）"), vt)
 			return choose(mirror, func() V {
 				return object(spread{ask}, pair{"ask", object(spread{field(ask, "ask")}, pair{"mirror", true})})
 			}, func() V { return ask })
@@ -281,11 +306,8 @@ func stepAoe(args ...V) V {
 				continue
 			}
 		}
-		if truth(field(tp, "isHuman")) {
-			return askHuman(vnext, rest, need, concat("", nameOf(vnext, field(pd, "source")), " 使用【", cardName, "】：打出一张【", field(field(cardDefinitions(vs), need), "name"), "】，否则受到 1 点伤害"), vt)
-		}
 		var card V = choose(fudiBlocked(vnext, vt, field(pd, "source"), need), func() V { return undef }, func() V {
-			return method(knownHand(vnext, vt), "find", fn(func(args ...V) V {
+			return method(botResponseHand(vnext, vt), "find", fn(func(args ...V) V {
 				var vc V = argument(args, 0)
 				return binary("===", field(vc, "kind"), need)
 			}))
@@ -300,61 +322,121 @@ func stepAoe(args ...V) V {
 			continue
 		}
 		vnext = pushLog(vnext, concat("", nameOf(vnext, vt), " 没有打出【", field(field(cardDefinitions(vs), need), "name"), "】。"))
-		var entersDying V = and(binary("!==", field(vnext, "mode"), "demo6"), func() V {
-			return binary("<=", binary("-", field(tp, "hp"), method(vMath, "max", float64(0), binary("-", float64(1), coalesce(field(tp, "armorPoints"), func() V { return float64(0) })))), float64(0))
-		})
-		vnext = damage(object(spread{vnext}, pair{"pending", rest}), vt, effectAmount(vnext, pd, field(pd, "kind")), field(pd, "source"))
-		if truth(or(entersDying, func() V { return binary("!==", field(vnext, "phase"), "play") })) {
+		var keepGoing bool
+		vnext, keepGoing = damageAoeTarget(vnext, pd, rest, vt)
+		if !keepGoing {
 			return vnext
 		}
 	}
 	return object(spread{vnext}, pair{"pending", nil}, pair{"phase", "play"})
 }
+func duelOpponent(pd, cur V) V {
+	if cur == field(pd, "source") {
+		return field(pd, "target")
+	}
+	return field(pd, "source")
+}
+
+func duelCanContinue(s, pd V) bool {
+	players := field(s, "players")
+	for _, pid := range []V{field(pd, "source"), field(pd, "target")} {
+		if !truth(field(field(players, pid), "alive")) || handCapDeathPending(s, pid) {
+			return false
+		}
+	}
+	return true
+}
+
+func finishDuel(s V) V {
+	if field(field(s, "skillPrompt"), "type") == "wuxie" {
+		s = object(spread{s}, pair{"skillPrompt", nil})
+	}
+	return object(spread{s}, pair{"phase", "play"}, pair{"pending", nil}, pair{"ask", nil}, pair{"wuxie", nil},
+		pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
+}
+
+// Old saves may still have a duel response or counter window for a dead seat.
+func cancelInterruptedDuel(s V) V {
+	pd := field(s, "pending")
+	if field(pd, "type") != "duel" {
+		return s
+	}
+	switch field(s, "phase") {
+	case "skill":
+		if field(field(s, "skillPrompt"), "type") != "wuxie" {
+			return s
+		}
+	case "respond", "resolving":
+	default:
+		return s
+	}
+	if !duelCanContinue(s, pd) {
+		return finishDuel(s)
+	}
+	return s
+}
+
+func restoreDuelState(args ...V) V {
+	s := argument(args, 0)
+	if next := cancelInterruptedDuel(s); next != s {
+		return settlePackages(reduceAllAfter(next))
+	}
+	return s
+}
+
+func damageDuelTarget(s, pd, target V) V {
+	if !duelCanContinue(s, pd) {
+		return finishDuel(s)
+	}
+	return cardDamage(object(spread{s}, pair{"pending", nil}), pd, target, effectAmount(s, pd, "juedou"), duelOpponent(pd, target))
+}
+
 func stepDuel(args ...V) V {
 	var vs V = argument(args, 0)
 	var pd V = argument(args, 1)
 	var vnext V = object(spread{vs}, pair{"phase", "play"})
 	var cur V = field(pd, "cur")
-	var other V = fn(func(args ...V) V {
-		var vx V = argument(args, 0)
-		return choose(binary("===", vx, field(pd, "source")), func() V { return field(pd, "target") }, func() V { return field(pd, "source") })
-	})
 	{
 		var vguard V = float64(0)
 		for ; truth(binary("<", vguard, float64(60))); _ = func() V { var tmp41 V = vguard; vguard = number(tmp41) + 1; return tmp41 }() {
 			var vp V = field(field(vnext, "players"), cur)
-			if truth(or(!truth(field(vp, "alive")), func() V { return !truth(field(field(field(vnext, "players"), call(other, cur)), "alive")) })) {
-				break
+			if !duelCanContinue(vnext, pd) {
+				return finishDuel(vnext)
+			}
+			if len(items(field(vnext, "packQueue"))) > 0 {
+				// Process effects of the committed response before asking the other seat.
+				pending := object(spread{pd}, pair{"cur", cur}, pair{"wx", true})
+				return object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", pending}, pair{"ask", nil})
 			}
 			if owner := wangweiBlocker(vnext, cur, field(pd, "source"), field(pd, "target")); owner != nil {
 				vnext = skillActivationCue(vnext, owner, "wangwei")
 				vnext = pushLog(vnext, concat("【妄为】生效：", nameOf(vnext, cur), " 不能响应此【决斗】。"), "system")
-				return damage(object(spread{vnext}, pair{"pending", nil}), cur, effectAmount(vnext, pd, "juedou"), call(other, cur))
+				return damageDuelTarget(vnext, pd, cur)
 			}
 			if truth(field(vp, "isHuman")) {
-				return askHuman(vnext, object(spread{pd}, pair{"cur", cur}), "sha", concat("", nameOf(vnext, call(other, cur)), " 与你【决斗】：打出一张【杀】，否则受到 1 点伤害"))
+				return askHuman(vnext, object(spread{pd}, pair{"cur", cur}), "sha", concat("", nameOf(vnext, duelOpponent(pd, cur)), " 与你【决斗】：打出一张【杀】，否则结算伤害（基础 ", effectAmount(vnext, pd, "juedou"), " 点）"))
 			}
-			var card V = choose(fudiBlocked(vnext, cur, call(other, cur), "sha"), func() V { return undef }, func() V {
-				return method(knownHand(vnext, cur), "find", fn(func(args ...V) V {
+			var card V = choose(fudiBlocked(vnext, cur, duelOpponent(pd, cur), "sha"), func() V { return undef }, func() V {
+				return method(botResponseHand(vnext, cur), "find", fn(func(args ...V) V {
 					var vc V = argument(args, 0)
 					return binary("===", field(vc, "kind"), "sha")
 				}))
 			})
-			if truth(and(!truth(card), func() V { return !truth(fudiBlocked(vnext, cur, call(other, cur), "sha")) })) {
+			if truth(and(!truth(card), func() V { return !truth(fudiBlocked(vnext, cur, duelOpponent(pd, cur), "sha")) })) {
 				var g V = aiInkGamble(vnext, cur, "sha")
 				vnext = field(g, "state")
 				card = field(g, "card")
 			}
 			if truth(card) {
 				vnext = respondCard(vnext, cur, field(card, "id"), "决斗")
-				cur = call(other, cur)
+				cur = duelOpponent(pd, cur)
 				continue
 			}
 			vnext = pushLog(vnext, concat("", nameOf(vnext, cur), " 没有打出【杀】，决斗落败。"))
-			return damage(object(spread{vnext}, pair{"pending", nil}), cur, effectAmount(vnext, pd, "juedou"), call(other, cur))
+			return damageDuelTarget(vnext, pd, cur)
 		}
 	}
-	return object(spread{vnext}, pair{"pending", nil})
+	return finishDuel(vnext)
 }
 
 var vANSHA_EQUIP_AREAS V

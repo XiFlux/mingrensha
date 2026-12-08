@@ -32,6 +32,3 @@ export function usesMechanic(p:Player,ability:string){
   const skill=p.packSheet.capabilities?.[ability];
   return !!skill && p.packEnabled?.[skill]!==false;
 }
-export function instrumentFor(p:Player) {
-  return ["delayed-flood","legacy-qianru","deposit-bottom","place-building","search-and-play","legacy-awakening","mark-prey","copy-lost-kind","gift-type-truce","highest-health-response-lock","armor-donation","end-deck-poison","target-ink-arrange","conversion-mission","chain-ambush"].find(cap=>usesMechanic(p,cap));
-}

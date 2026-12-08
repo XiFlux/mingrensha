@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHARACTERS } from '../game/characters';
 import { skillsOf } from '../game/skills';
 import { Portrait } from './Seat';
+import { SkillSeal } from './PortraitEffects';
 import { CodexHealth } from './CodexHealth';
 
 
@@ -47,7 +48,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
           </div>
           <div className="codex-grid" aria-label="名人立绘列表">
             {listed.map(c => <button type="button" key={c.id} className={`codex-card ${selected === c.id ? 'selected' : ''}`} aria-pressed={selected === c.id} aria-label={`查看${c.name}`} onClick={() => setSelected(c.id)}>
-              <Portrait charId={c.id} />
+              <Portrait charId={c.id} gallery />
               <img className="codex-frame" src="assets/ui/deco-portrait-frame.png" alt="" aria-hidden />
               <span className="codex-card-caption"><strong>{c.name}</strong><small>{c.faction}</small></span>
               {selected === c.id && <span className="codex-selected-mark" aria-hidden><UiIcon name="check" size={16} /></span>}
@@ -61,7 +62,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
           <div className="codex-dossier-inner">
             <div className="codex-hero">
               <button type="button" className="codex-hero-portrait print-trigger" aria-label={`查看${ch.name}完整立绘`} title="查看完整立绘" onClick={() => setShowPortrait(true)}>
-                <Portrait charId={ch.id} /><span className="gallery-expand"><UiIcon name="expand" size={15} /></span>
+                <Portrait charId={ch.id} gallery /><span className="gallery-expand"><UiIcon name="expand" size={15} /></span>
               </button>
               <div className="codex-identity">
                 <h2>{ch.name}</h2><p className="codex-affiliation">{ch.faction}<span> / </span>{ch.female ? '女' : '男'}</p>
@@ -77,7 +78,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
               <section className="codex-section"><h3>技能</h3>
                 {skills.length ? <div className="codex-skills">
                   {skills.filter(s => !s.derived).map(s => <div key={s.id} className="codex-skill">
-                    <h4>{s.name}{!inMatch && <SkillVoiceButton characterId={ch.id} skill={s.id}/>}<small>{s.tag}</small></h4><p>{s.text}</p>
+                    <h4><SkillSeal character={ch.id} skill={s.id} gallery/>{s.name}{!inMatch && <SkillVoiceButton characterId={ch.id} skill={s.id}/>}<small>{s.tag}</small></h4><p>{s.text}</p>
                   </div>)}
                   {skills.some(s => s.derived) && <details className="codex-derived">
                     <summary>衍生技能 <span>{skills.filter(s => s.derived).map(s => s.name).join(' / ')}</span><small className="codex-derived-toggle" aria-hidden /></summary>
@@ -88,7 +89,7 @@ export function CodexScreen({ onBack, onTry, canTry, initialId = 'jiang', inMatc
                 </div> : <p className="codex-empty-skills" aria-label="技能列表为空">本版本暂无技能</p>}
               </section>
               {!inMatch && ch.voices?.some(v=>v.skill==='death') && <section className="codex-skill"><h4>阵亡<SkillVoiceButton characterId={ch.id} skill="death"/></h4></section>}
-              <section className="codex-section codex-biography"><h3>人物简介</h3>{ch.biography ? <p>{ch.biography}</p> : <p aria-label="人物简介为空">人物资料待补充</p>}</section>
+              {ch.biography && <section className="codex-section codex-biography"><h3>人物简介</h3><p>{ch.biography}</p></section>}
             </div>
             <footer className="codex-dossier-foot"><span>{index.toString().padStart(2, '0')} / {CHARACTERS.length.toString().padStart(2, '0')}</span></footer>
           </div>

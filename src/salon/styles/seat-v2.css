@@ -1391,6 +1391,7 @@
   box-sizing:border-box; padding:.48em 1.04em; color:#fff0c6;
   font:900 clamp(16px,1.55vw,24px)/1.2 var(--serif); text-align:center;
   filter:drop-shadow(0 2px 3px #160c07bb);
+  will-change:transform,opacity; backface-visibility:hidden;
 }
 .skill-flash-frame { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
 .skill-frame-metal { fill:#dbb775; stroke:#463423; stroke-width:1.2; }

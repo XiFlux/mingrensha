@@ -67,9 +67,11 @@ export interface GameConfig {
 
 
 export interface Player {
-  packSheet?:{skills?:import('./skills.contract').SkillDef[];capabilities?:Record<string,string>};
+  packSheet?:{skills?:(import('./skills.contract').SkillDef & {program?:{triggers?:unknown[]}})[];capabilities?:Record<string,string>};
   packEnabled?:Record<string,boolean>;
   packMarks?:Record<string,number>;
+  packState?:Record<string,Record<string,{value:unknown;scope:string;stamp:number|boolean}>>;
+  packFreeTypes?:{turn:number;types:string[]};
   packForm?:string|boolean;
   packLevels?:Record<string,number>;
   id: number;
@@ -275,9 +277,14 @@ export type Pending =
   /** 暗杀：造成伤害或弃置座驾、防具；chujian 为王亚樵【除奸】视为使用的暗杀 */
   | { type: 'ansha'; source: number; target: number; chujian?: boolean; wx?: boolean };
 
+export interface PackagePromptOption {
+  id:string; label:string;
+  card?:Card; hidden?:boolean; category?:InkDeclaredType; zone?:'手牌'|'装备区';
+}
 export interface PackagePrompt {
   type:'package'; source:number; skill:string; title:string; kind:'option'|'target'|'suit'|'cards';
-  options?:{id:string;label:string}[]; min:number; max:number; optional:boolean; windowId:string;
+  options?:PackagePromptOption[]; min:number; max:number; optional:boolean; windowId:string;
+  distinctCategory?:boolean;
 }
 export type SkillPrompt =
   | PackagePrompt
@@ -369,25 +376,31 @@ export type TakeArea = 'hand' | keyof Equips;
 export interface TakeRequest { id: number; revision: number; source: number; target: number; mode: 'chai' | 'shun'; context?: TakeContext; handIds: string[]; equipment: Partial<Record<keyof Equips, string>> }
 export type SkillVoiceKey = `${string}/${string}`;
 export type BoardEffect =
-  | { kind: 'skill-activation'; pid: number; skill: string; level?:number }
+  | { kind: 'skill-activation'; pid: number; skill: string; level?:number; guardBroken?:boolean }
   | {kind:'death';pid:number}
   | { kind: 'skill-voice'; pid: number; key: SkillVoiceKey }
   | {kind: 'bingjian'; pid: number}
   | {kind: 'trick'; pid: number; mode: 'chai' | 'shun'; requestId: number}
   | {kind: 'armor'; pid: number; amount: number}
   | {kind: 'ink'; pid: number}
-  | {kind: 'seal'; pid: number}
+  | {kind: 'seal'; pid: number; source?:number}
   | {kind: 'place-jian'; source: number; pid: number; amount: number}
   | {kind: 'yince'; pid:number; suit:Suit; own:number; opposing:number; contest?: {
       cai:number; opponent:number; ownCards:Pick<Card,'kind'|'rank'>[]; opponentCards:Pick<Card,'kind'|'rank'>[];
     }}
   | {kind: 'flood'; pid: number; amount: number}
+  | {kind: 'volley-projectile'; pid: number; target: number; amount: number}
   | {kind: 'aftermath'; pid: number; normal: number; actual: number};
 export type BoardCue = BoardEffect & {id: number};
 
 export interface CardMove { id: number; requestId?: number; reason: 'draw' | 'flood' | 'gain' | 'discard' | 'equip' | 'building' | 'use'; from: { pid?: number; area: 'deck' | TakeArea | 'building' }; to: { pid?: number; area: 'hand' | 'discard' | 'table' | 'building' | keyof Equips }; card: Card }
 
+export interface VolleyCharge {
+  pid:number; count:number; damage:number; random:boolean; stage:'offer'|'aim';
+}
+
 export interface GameState {
+  publicVolleyCharge?:VolleyCharge|null;
   packRulesDigest?:string;
   packageActionsForViewer?:{id:string;name:string;text:string}[];
   /** Seat projection only. New authority replaces it on every room version. */

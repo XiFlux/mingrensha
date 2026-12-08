@@ -3,6 +3,7 @@ export type PackageCapabilities = {
   formatVersion: number; engineCapabilities: string[]; uiCapabilities: string[];
   skillCapabilities?: SkillCapability[];
   ruleLanguage?:Record<string,string[]>;
+  formalModes: {local:string[];online:string[]};
   supportedAudioTypes?:string[];
   limits: { compressedBytes: number; expandedBytes: number; files: number; jsonBytes: number };
   supportedImageTypes: string[];

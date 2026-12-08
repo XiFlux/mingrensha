@@ -1,0 +1,8 @@
+{
+  "id": "default",
+  "name": "原画",
+  "portrait": "assets/portraits/yuge.webp",
+  "fullPortrait": "assets/portraits/yuge-full.webp",
+  "focus": "52% 24%",
+  "portraitInset": [2, 22, 33, 27]
+}

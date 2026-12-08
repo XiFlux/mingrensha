@@ -8,6 +8,8 @@ import { connectMusic, duckMusic, setMusicVolume } from './music';
 import { connectCardVoices, enqueueVoice, setCardVoiceVolume, type VoiceKey } from './cardVoice';
 
 export type SfxName =
+  | 'paper-plane' | 'fireball-charge' | 'fireball-launch' | 'fireball-impact' | 'fireball-lock'
+  | 'pet-chirp' | 'pet-evolve'
   | 'ui' | 'select' | 'target' | 'deselect'
   | 'slap' | 'draw' | 'discard' | 'flip'
   | 'shot' | 'dodge' | 'heal' | 'glass' | 'riffle' | 'drum' | 'volley' | 'burst' | 'tear' | 'swipe' | 'silenced'
@@ -43,6 +45,7 @@ export function setSfxPrefs(p: Partial<Prefs>) {
   try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch { /* 忽略 */ }
   if (prefs.on && gestureSeen && (!ctx || connectPlayback)) unlockAudio();
   if (master && ctx) master.gain.setTargetAtTime(prefs.on ? prefs.vol : 0, ctx.currentTime, 0.02);
+  if (!prefs.on || prefs.vol <= 0) stopFireBrewLoop();
   setMusicVolume(prefs.on ? prefs.musicVol : 0);
   setCardVoiceVolume(prefs.on ? prefs.voiceVol : 0,prefs.on?prefs.skillVol:0);
   listeners.forEach((f) => f());
@@ -54,6 +57,8 @@ let master: GainNode | null = null;
 let dry: GainNode | null = null;
 let wet: GainNode | null = null;
 let noiseBuf: AudioBuffer | null = null;
+let fireBuf: AudioBuffer | null = null;
+let crackleBuf: AudioBuffer | null = null;
 let connectPlayback: (() => void) | undefined;
 let resuming: Promise<void> | undefined;
 
@@ -124,7 +129,38 @@ function prepareAudio(): AudioContext | null {
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
   const nd = nb.getChannelData(0);
   for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  ctx = c; master = m; dry = d; wet = w; noiseBuf = nb;
+  // Warm brown/pink turbulent fire buffer (3s seamless loop) for roaring flame rumble & blasts.
+  const fLen = c.sampleRate * 3;
+  const fb = c.createBuffer(1, fLen, c.sampleRate);
+  const fd = fb.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0, brown = 0;
+  for (let i = 0; i < fLen; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + w * 0.029;
+    b1 = 0.985 * b1 + w * 0.032;
+    b2 = 0.950 * b2 + w * 0.048;
+    brown = Math.max(-1, Math.min(1, (brown + w * 0.06) * 0.992));
+    fd[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2) * 1.9 + brown * 0.72));
+  }
+  // Crossfade loop ends so the roaring fire never clicks on repeat.
+  const xfade = Math.min(2048, Math.floor(fLen * 0.05));
+  for (let i = 0; i < xfade; i++) {
+    const k = i / xfade;
+    fd[i] = fd[i] * k + fd[fLen - xfade + i] * (1 - k);
+  }
+  // Stochastic crisp ember crackles/pops buffer (3s loop).
+  const cb = c.createBuffer(1, fLen, c.sampleRate);
+  const cd = cb.getChannelData(0);
+  for (let i = 0; i < fLen; i++) {
+    if (Math.random() < 0.0022) {
+      const amp = (0.35 + Math.random() * 0.65) * (Math.random() < 0.5 ? 1 : -1);
+      const decayLen = 14 + Math.floor(Math.random() * 48);
+      for (let j = 0; j < decayLen && i + j < fLen; j++) {
+        cd[i + j] += amp * Math.exp(-j / (decayLen * 0.28)) * (Math.random() * 0.6 + 0.4);
+      }
+    }
+  }
+  ctx = c; master = m; dry = d; wet = w; noiseBuf = nb; fireBuf = fb; crackleBuf = cb;
   // Some desktops allow autoplay. Warming the graph alone must stay silent.
   connectPlayback = () => {
     connectMusic(c, comp, prefs.on ? prefs.musicVol : 0);
@@ -185,12 +221,13 @@ function env(g: GainNode, t: number, peak: number, attack: number, decay: number
   g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
 
-interface NoiseOpt { type?: BiquadFilterType; f: number; f2?: number; q?: number; peak: number; a?: number; d: number; sweep?: number }
+interface NoiseOpt { type?: BiquadFilterType; f: number; f2?: number; q?: number; peak: number; a?: number; d: number; sweep?: number; buf?: 'white' | 'fire' | 'crackle' }
 function noise(out: Out, at: number, o: NoiseOpt) {
   const c = ctx!;
   const t = out.t + at;
   const src = c.createBufferSource();
-  src.buffer = noiseBuf;
+  src.buffer = o.buf === 'fire' ? (fireBuf ?? noiseBuf) : o.buf === 'crackle' ? (crackleBuf ?? noiseBuf) : noiseBuf;
+  src.loop = true;
   src.playbackRate.value = 0.9 + Math.random() * 0.2;
   const flt = c.createBiquadFilter();
   flt.type = o.type ?? 'bandpass';
@@ -204,6 +241,126 @@ function noise(out: Out, at: number, o: NoiseOpt) {
   const off = Math.random() * 1.5;
   src.start(t, off);
   src.stop(t + a + o.d + 0.05);
+}
+
+// ───────── 玛金火球持续酝酿熊熊燃烧循环音 ─────────
+interface FireBrewLoop {
+  stop: () => void;
+  update: (opt: { pan: number; chaos: boolean; locked: boolean }) => void;
+}
+let fireLoop: FireBrewLoop | null = null;
+let fireLoopDesired: { pan: number; chaos: boolean; locked: boolean } | null = null;
+
+function stopFireBrewLoop() {
+  if (!fireLoop) return;
+  const cur = fireLoop;
+  fireLoop = null;
+  cur.stop();
+}
+
+function startFireBrewLoopInternal(opt: { pan: number; chaos: boolean; locked: boolean }) {
+  if (!prefs.on || prefs.vol <= 0 || document.hidden) return;
+  const c = ensure();
+  if (!c || !dry || !wet || !fireBuf || !crackleBuf || (c.state !== 'running' && !resuming)) return;
+  stopFireBrewLoop();
+  const now = c.currentTime + 0.005;
+  const out = c.createGain();
+  out.gain.setValueAtTime(0.0001, now);
+  out.gain.exponentialRampToValueAtTime(opt.chaos ? 0.52 : 0.42, now + 0.18);
+  const panner = c.createStereoPanner();
+  panner.pan.setValueAtTime(Math.max(-1, Math.min(1, opt.pan)), now);
+  const wetSend = c.createGain();
+  wetSend.gain.value = 0.24;
+  out.connect(panner);
+  panner.connect(dry);
+  panner.connect(wetSend).connect(wet);
+
+  // Layer 1: deep roaring hearth bed with slow billowing LFO
+  const bed = c.createBufferSource();
+  bed.buffer = fireBuf; bed.loop = true;
+  const bedFlt = c.createBiquadFilter();
+  bedFlt.type = 'lowpass'; bedFlt.frequency.setValueAtTime(opt.chaos ? 460 : 360, now); bedFlt.Q.value = 1.3;
+  const bedLfo = c.createOscillator();
+  bedLfo.frequency.setValueAtTime(opt.chaos ? 2.8 : 1.75, now);
+  const bedLfoG = c.createGain(); bedLfoG.gain.value = 125;
+  bedLfo.connect(bedLfoG).connect(bedFlt.frequency);
+  const bedG = c.createGain(); bedG.gain.value = 0.85;
+  bed.connect(bedFlt).connect(bedG).connect(out);
+
+  // Layer 2: roaring mid-band flame tongues
+  const roar = c.createBufferSource();
+  roar.buffer = fireBuf; roar.loop = true; roar.playbackRate.value = 1.18;
+  const roarFlt = c.createBiquadFilter();
+  roarFlt.type = 'bandpass'; roarFlt.frequency.setValueAtTime(opt.chaos ? 1120 : 820, now); roarFlt.Q.value = 0.95;
+  const roarLfo = c.createOscillator();
+  roarLfo.frequency.setValueAtTime(opt.chaos ? 4.4 : 2.9, now);
+  const roarLfoG = c.createGain(); roarLfoG.gain.value = 260;
+  roarLfo.connect(roarLfoG).connect(roarFlt.frequency);
+  const roarG = c.createGain(); roarG.gain.value = 0.65;
+  roar.connect(roarFlt).connect(roarG).connect(out);
+
+  // Layer 3: lively high-frequency ember crackles
+  const crack = c.createBufferSource();
+  crack.buffer = crackleBuf; crack.loop = true;
+  const crackFlt = c.createBiquadFilter();
+  crackFlt.type = 'highpass'; crackFlt.frequency.value = 2100;
+  const crackG = c.createGain(); crackG.gain.value = 0.58;
+  crack.connect(crackFlt).connect(crackG).connect(out);
+
+  bed.start(now, Math.random() * 1.4);
+  roar.start(now, 1.3 + Math.random() * 1.2);
+  crack.start(now, Math.random() * 1.5);
+  bedLfo.start(now); roarLfo.start(now);
+
+  let stopped = false;
+  fireLoop = {
+    update(next) {
+      if (stopped || !ctx) return;
+      const t = ctx.currentTime;
+      const boost = next.locked ? 1.24 : 1;
+      out.gain.setTargetAtTime((next.chaos ? 0.52 : 0.42) * boost, t, 0.06);
+      panner.pan.setTargetAtTime(Math.max(-1, Math.min(1, next.pan)), t, 0.08);
+      bedFlt.frequency.setTargetAtTime((next.chaos ? 460 : 360) * (next.locked ? 1.18 : 1), t, 0.08);
+      roarFlt.frequency.setTargetAtTime((next.chaos ? 1120 : 820) * (next.locked ? 1.25 : 1), t, 0.08);
+      bedLfo.frequency.setTargetAtTime(next.chaos ? 2.8 : next.locked ? 2.4 : 1.75, t, 0.08);
+      roarLfo.frequency.setTargetAtTime(next.chaos ? 4.4 : next.locked ? 3.8 : 2.9, t, 0.08);
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      const t = c.currentTime;
+      out.gain.cancelScheduledValues(t);
+      out.gain.setTargetAtTime(0.0001, t, 0.035);
+      const stopAt = t + 0.16;
+      try { bed.stop(stopAt); roar.stop(stopAt); crack.stop(stopAt); bedLfo.stop(stopAt); roarLfo.stop(stopAt); } catch { /* ignore */ }
+      window.setTimeout(() => {
+        try { out.disconnect(); panner.disconnect(); wetSend.disconnect(); } catch { /* ignore */ }
+      }, 220);
+    },
+  };
+}
+
+export function setFireBrewing(active: boolean, opt: { seat?: SeatPos; chaos?: boolean; locked?: boolean } = {}) {
+  if (!active) {
+    fireLoopDesired = null;
+    stopFireBrewLoop();
+    return;
+  }
+  const desired = {
+    pan: opt.seat ? PAN[opt.seat] : 0,
+    chaos: !!opt.chaos,
+    locked: !!opt.locked,
+  };
+  fireLoopDesired = desired;
+  if (fireLoop) fireLoop.update(desired);
+  else startFireBrewLoopInternal(desired);
+}
+
+export function setFireBrewLocked(locked: boolean) {
+  if (!fireLoopDesired) return;
+  if (fireLoopDesired.locked === locked) return;
+  fireLoopDesired = { ...fireLoopDesired, locked };
+  fireLoop?.update(fireLoopDesired);
 }
 
 interface ToneOpt { f: number; f2?: number; type?: OscillatorType; peak: number; a?: number; d: number; sweep?: number }
@@ -232,6 +389,52 @@ const jitter = (n: number) => 1 + (Math.random() * 2 - 1) * n;
 // ───────── 具体音色 ─────────
 
 const voices: Record<SfxName, (o: Out, n: number) => void> = {
+  'paper-plane': o => {
+    noise(o,0,{f:5400,f2:2300,peak:.29,d:.042});
+    noise(o,.065,{f:3800,f2:1700,peak:.22,d:.055});
+    noise(o,.17,{f:1700,f2:610,peak:.14,a:.10,d:.43});
+  },
+  'fireball-charge': o => {
+    // Blazing ignition flare leading into the continuous roaring fire loop
+    tone(o,0,{f:68,f2:156,peak:.30,a:.08,d:.38});
+    noise(o,0,{type:'lowpass',buf:'fire',f:280,f2:2100,q:1.1,peak:.68,a:.06,d:.42});
+    noise(o,.03,{type:'bandpass',buf:'fire',f:620,f2:1900,q:1.0,peak:.45,a:.09,d:.36});
+    noise(o,.05,{type:'highpass',buf:'crackle',f:2200,peak:.42,a:.02,d:.34});
+  },
+  'fireball-launch': o => {
+    // Heavy flaming catapult whoosh + roaring tail
+    tone(o,0,{type:'triangle',f:260,f2:76,peak:.32,a:.012,d:.26});
+    noise(o,0,{type:'bandpass',buf:'fire',f:340,f2:2900,q:.95,peak:.82,a:.025,d:.28});
+    noise(o,.02,{type:'lowpass',buf:'fire',f:2400,f2:420,q:.7,peak:.58,a:.015,d:.32});
+    noise(o,.03,{type:'highpass',buf:'crackle',f:2500,peak:.38,a:.01,d:.26});
+  },
+  'fireball-impact': (o, n) => {
+    // Visceral pyroblast combustion burst: sub-bass shock + flashover fire roar + crackling embers
+    const heavy = n >= 2 ? 1.18 : 1;
+    tone(o,0,{f:132,f2:32,peak:Math.min(1,.78*heavy),a:.002,d:.42});
+    tone(o,.004,{type:'triangle',f:235,f2:58,peak:Math.min(1,.44*heavy),a:.002,d:.24});
+    noise(o,0,{type:'highpass',f:3000,peak:.58,a:.001,d:.035});
+    noise(o,0,{type:'lowpass',buf:'fire',f:4400,f2:210,q:.8,peak:Math.min(1,.96*heavy),a:.004,d:.58});
+    noise(o,.012,{type:'bandpass',buf:'fire',f:1050,f2:320,q:.85,peak:Math.min(1,.82*heavy),a:.018,d:.52});
+    noise(o,.035,{type:'highpass',buf:'crackle',f:2000,peak:.72,a:.01,d:.56});
+    noise(o,.09,{type:'bandpass',f:2600,f2:760,q:.9,peak:.34,a:.03,d:.38});
+  },
+  'fireball-lock': o => {
+    // Crisp magnetic crosshair lock-on chime + ember spark
+    bellish(o,0,1480,.14,.14,[1,1.98,3.2]);
+    noise(o,0,{type:'bandpass',buf:'crackle',f:3400,q:2,peak:.22,a:.001,d:.04});
+  },
+  'pet-chirp': o => {
+    // Cute playful spirit-cat purr/chirp chime on pet click
+    tone(o,0,{type:'sine',f:660,f2:980,peak:.14,a:.012,d:.09,sweep:.075});
+    tone(o,.075,{type:'sine',f:920,f2:780,peak:.11,a:.01,d:.11,sweep:.08});
+    bellish(o,.04,1320,.08,.22,[1,2.01]);
+  },
+  'pet-evolve': o => {
+    // Radiant cyan-bell spirit cat awakening/upgrade flourish
+    [587.3, 880, 1174.7, 1568].forEach((f, i) => bellish(o, i * 0.065, f, 0.14, 0.65, [1, 2, 3.01]));
+    noise(o,0,{type:'bandpass',f:1400,f2:4200,q:1.4,peak:.22,a:.08,d:.36});
+  },
   'cai-ruler': o => {
     noise(o,0,{type:'bandpass',f:2600,f2:1350,q:1.2,peak:.16,a:.025,d:.12});
     bellish(o,.12,660,.12,.31,[1,2.37,4.1]);
@@ -407,7 +610,7 @@ const voices: Record<SfxName, (o: Out, n: number) => void> = {
     tone(o, .002, {f:heavy ? 273 : 305, f2:heavy ? 142 : 184, peak:heavy ? .45 : .31, a:.003, d:heavy ? .14 : .09});
   },
   'hp-loss': (o) => tone(o, 0, {f:136, f2:91, peak:.38, a:.007, d:.13}),
-  armor: (o) => bellish(o, 0, 706, .16, .20, [1, 1.61, 2.87]),
+  armor: (o) => bellish(o, 0, 840, .23, .20, [1, 1.69, 2.87]),
   // 阵亡：低沉的锣
   death: (o) => {
     bellish(o, 0, 98, 0.55, 2.4, [1, 1.52, 2.03, 2.74, 3.3]);
@@ -482,11 +685,11 @@ export function playVoice(key: VoiceKey, seat?: SeatPos) {
   enqueueVoice(key, seat ? PAN[seat] * 0.45 : 0);
 }
 
-const SEND: Partial<Record<SfxName, number>> = { 'bridge-break': 0.09, 'sleeve-slip': 0.04, ui: 0.05, select: 0.05, deselect: 0.05, target: 0.15, shot: 0.25, slap: .10, draw: .07, dodge: .14, hurt: .075, 'hp-loss': .07, volley: 0.45, burst: 0.55, death: 0.7, bell: 0.45, win: 0.08, lose: 0.12, heal: 0.4, glass: 0.4, drum: 0.5 };
-const GAIN: Partial<Record<SfxName, number>> = { 'bridge-break': 0.83, 'sleeve-slip': 0.92, shot: 0.45, volley: 0.62, burst: 0.7, ui: 0.8, 'hp-loss': .43, hurt: .90, huidi: .44, fenggong: .48 };
+const SEND: Partial<Record<SfxName, number>> = { 'fireball-impact': 0.34, 'fireball-launch': 0.24, 'fireball-charge': 0.22, 'fireball-lock': 0.12, 'pet-evolve': 0.32, 'pet-chirp': 0.16, 'bridge-break': 0.09, 'sleeve-slip': 0.04, ui: 0.05, select: 0.05, deselect: 0.05, target: 0.15, shot: 0.25, slap: .10, draw: .07, dodge: .14, hurt: .075, 'hp-loss': .07, volley: 0.45, burst: 0.55, death: 0.7, bell: 0.45, win: 0.08, lose: 0.12, heal: 0.4, glass: 0.4, drum: 0.5 };
+const GAIN: Partial<Record<SfxName, number>> = { 'fireball-impact': 1.05, 'fireball-launch': 0.94, 'fireball-charge': 0.88, 'bridge-break': 0.83, 'sleeve-slip': 0.92, shot: 0.45, volley: 0.62, burst: 0.7, ui: 0.8, 'hp-loss': .43, hurt: .90, huidi: .44, fenggong: .48 };
 
 /** 优先级：本人决策提醒 > 濒死/伤亡/伤害 > 卡牌动作 > 普通点击。高优先级声音响起后的短时间内，低优先级的点击类声音让路 */
-const PRIORITY: Partial<Record<SfxName, number>> = { 'flood-wash': 3, 'shield-forge': 3, 'cai-mercy': 4, alert: 4, bell: 4, death: 3, hurt: 3, win: 3, lose: 3, huidi: 3, fenggong: 3, ui: 0, select: 0, deselect: 0, target: 0, chip: 0, lift: 1, land: 1 };
+const PRIORITY: Partial<Record<SfxName, number>> = { 'fireball-impact': 3, 'fireball-launch': 3, 'fireball-lock': 1, 'pet-evolve': 3, 'pet-chirp': 1, 'flood-wash': 3, 'shield-forge': 3, 'cai-mercy': 4, alert: 4, bell: 4, death: 3, hurt: 3, win: 3, lose: 3, huidi: 3, fenggong: 3, ui: 0, select: 0, deselect: 0, target: 0, chip: 0, lift: 1, land: 1 };
 let loudUntil = 0;
 
 let lastAt: Partial<Record<SfxName, number>> = {};
@@ -512,6 +715,14 @@ export function playSfx(name: SfxName, opt: { seat?: SeatPos; n?: number; delay?
       file = takes[nextHitTake[tier]++ % takes.length];
     }
     const recording = file && buffers.get(file);
+    // Keep the physical attack under both decoded samples and their synth fallback.
+    if (name === 'hurt' && (opt.n ?? 1) >= 2) {
+      tone(o, 0, {f:136, f2:49, peak:.48, a:.002, d:.17});
+      noise(o, 0, {type:'highpass', f:3100, peak:.32, a:.001, d:.021});
+    } else if (name === 'armor') {
+      noise(o, 0, {type:'bandpass', f:4200, f2:1950, peak:.34, a:.001, d:.025});
+      tone(o, .004, {f:1850, f2:1470, peak:.09, a:.001, d:.085});
+    }
     if (!recording) {
       voices[name](o, opt.n ?? 1);
       return;
@@ -563,7 +774,16 @@ export function installUiSounds() {
   const warm = () => { if (prefs.on) prepareAudio(); };
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(warm, { timeout: 400 });
   else window.setTimeout(warm, 0);
-  const unlock = () => unlockAudio();
+  const unlock = () => {
+    unlockAudio();
+    if (fireLoopDesired && !fireLoop && prefs.on && prefs.vol > 0 && !document.hidden) {
+      startFireBrewLoopInternal(fireLoopDesired);
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopFireBrewLoop();
+    else if (fireLoopDesired && !fireLoop) startFireBrewLoopInternal(fireLoopDesired);
+  });
   window.addEventListener('pointerdown', unlock, { capture: true });
   window.addEventListener('keydown', unlock, { capture: true });
   document.addEventListener('click', (e) => {

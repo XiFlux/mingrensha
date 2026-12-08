@@ -9,12 +9,43 @@
 .package-skin{display:inline-flex;gap:.35em;align-items:center;color:inherit;font:500 .83rem/1.4 var(--sans,sans-serif);white-space:nowrap}
 .package-skin select{max-width:10em;font:inherit;border:1px solid #9c8059;border-radius:2px;background:#f8efdb;color:#332718;padding:.2em .35em}
 .codex-identity .package-skin{margin:.5rem 0}.cand-detail-head{display:flex;align-items:center;justify-content:space-between;gap:.4rem}
-.pkg-decision{position:fixed;top:49%;left:50%;transform:translate(-50%,-50%);z-index:80}
+.pkg-decision{background:linear-gradient(120deg,#22382ff7,#262820f7);color:#f2e5c9;position:fixed;top:49%;left:50%;transform:translate(-50%,-50%);z-index:80}
 .pkg-decision-options,.pkg-decision footer{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}
-.pkg-decision-options button{flex:1 1 7rem;padding:.6rem;min-height:2.4rem;border:1px solid #988264;background:#fcf4df;color:#322b1e;font:inherit;cursor:pointer}
-.pkg-decision-options button[aria-pressed=true]{outline:2px solid #95622a;background:#dbc391}.pkg-decision-options button:disabled{opacity:.5}
-.pkg-decision footer{justify-content:flex-end}.pkg-decision .pkg-count{font:500 .8rem/1.5 var(--sans,sans-serif);color:#695b42}
+.pkg-decision-options button{flex:1 1 7rem;padding:.6rem;min-height:2.4rem;border:1px solid #988264;background:#2b3d32;color:#f0e3c7;font:inherit;cursor:pointer}
+.pkg-decision-options button[aria-pressed=true]{outline:2px solid #95622a;background:#56492d}.pkg-decision-options button:disabled{opacity:.5}
+.pkg-decision footer{justify-content:flex-end}.pkg-decision .pkg-count{font:500 .8rem/1.5 var(--sans,sans-serif);color:#d7c7a6}
 
+.pkg-decision.pkg-decision-cards.card-choice-panel{
+  --choice-card-width:clamp(68px,12vw,102px);
+  position:fixed;display:flex;flex-direction:column;overflow:hidden;
+}
+.pkg-decision-cards.card-choice-panel::before{opacity:1}
+.pkg-decision-cards header,.pkg-decision-cards footer{flex:none}
+.pkg-decision h3:focus{outline:none}
+.pkg-decision.pkg-decision-cards.card-choice-panel h3{margin:0;font-size:clamp(1.05rem,2vw,1.25rem);color:#f2dfba}
+.pkg-choice-hint{margin:.3rem 0 0;font:500 .8rem/1.5 var(--sans,sans-serif)}
+.pkg-decision-card-options{
+  display:flex;flex-wrap:wrap;gap:14px 12px;min-height:0;margin-top:10px;padding:8px 6px;
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9c8860 #1e2b25;
+}
+.pkg-choice-card{
+  display:flex;flex:0 0 var(--choice-card-width);flex-direction:column;align-items:stretch;gap:6px;
+  width:var(--choice-card-width);padding:0;border:0;background:none;color:#dfcfb1;font:500 .75rem/1.35 var(--sans,sans-serif);cursor:pointer;
+}
+.pkg-choice-face{position:relative;display:block;width:100%;aspect-ratio:5/7;border-radius:6px}
+.pkg-choice-card:enabled:hover .pkg-choice-face,.pkg-choice-card[aria-pressed=true] .pkg-choice-face{outline:2px solid #ebc377;outline-offset:2px}
+.pkg-choice-card:disabled{cursor:default}
+.pkg-choice-card:disabled:not([aria-pressed=true]) .pkg-choice-face{opacity:.45;filter:grayscale(.82)}
+.pkg-choice-caption{text-align:center}
+.pkg-choice-order{
+  position:absolute;right:-4px;top:-4px;z-index:4;display:grid;place-items:center;width:23px;height:23px;
+  border:1px solid #d8b979;border-radius:50%;background:#234f3e;color:#fff3d6;font:700 .84rem var(--sans,sans-serif);box-shadow:0 2px 5px #271b1499;
+}
+.pkg-decision-cards.card-choice-panel footer{align-items:center;border-top:1px solid #85632955;margin-top:12px;padding-top:12px}
+.pkg-decision-cards .pkg-count{margin-inline-end:auto}
+.pkg-decision-cards .btn{min-width:5rem}
+.reduced .pkg-choice-face .card-face{transition:none}
+@media(prefers-reduced-motion:reduce){.pkg-choice-face .card-face{transition:none}}
 
 .pkg-effect{pointer-events:none;position:fixed;z-index:60;transform:translate(-50%,-50%);text-align:center;color:#fce9af;text-shadow:0 2px 3px #210d00}
 .pkg-effect b{display:block;min-width:1.7em;padding:.2em .5em;background:#36281a;border:1px solid #c5a365;font-family:var(--serif,serif)}
@@ -22,3 +53,27 @@
 .pkg-effect:not(.fx-icon){animation:package-fly var(--fx-time) ease-out both}.fx-wave b{border-radius:50%;background:#25494d}.fx-petals b{background:#654750}.fx-transform b,.fx-form-change b{background:#514324}
 @keyframes package-fly{0%{opacity:0;transform:translate(-50%,-50%) scale(.7)}25%{opacity:1;transform:translate(-50%,-50%) scale(1.09)}80%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--fx-dx)),calc(-50% + var(--fx-dy))) scale(.9)}}
 @media(prefers-reduced-motion:reduce){.pkg-effect:not(.fx-icon){animation:none}}
+
+.actions .inline-decision { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 8px;
+  max-width:100%; box-sizing:border-box; padding:5px 8px 5px 14px; border:1px solid #aa8a54;
+  border-radius:4px; background:linear-gradient(105deg,#283b30,#1b2924 70%,#332c22);
+  box-shadow:inset 0 1px #d6b97d27,0 4px 10px #0d100d70; color:#f2dfba; }
+.actions .inline-decision strong { font:600 14px/1.35 var(--serif); white-space:normal; text-align:center; }
+.actions .inline-decision .btn { min-width:0; min-height:32px; height:auto; padding:5px 10px;
+  letter-spacing:normal; font:600 14px/1.35 var(--sans); }
+.app .stage .dock .actions .inline-decision .btn.btn-primary { --edge:#a58b59; --cap:#ddc69b; color:#fff0cf; border:1px solid #9d8656;
+  background:linear-gradient(#4d513d,#394032); box-shadow:inset 0 1px #f3db9c30; }
+.actions .inline-decision .btn:active { transform:translateY(1px); }
+.actions .btn-row:has(.inline-decision) { max-width:100%; min-height:0; }
+@media(max-width:700px) {
+  .stage .dock:has(.inline-decision) .actions { width:calc(100vw - 16px); max-width:none; align-self:center; }
+  .actions .inline-decision { gap:4px; padding:3px 5px; }
+  .actions .inline-decision :is(strong,.btn) { font-size:12px; }
+}
+
+@media (orientation:portrait) and (max-width:700px) {
+  .app .stage .dock:has(.inline-decision) { left:6px; right:6px; bottom:6px; }
+  .app .stage .dock:has(.inline-decision) .actions { position:absolute; bottom:max(calc(var(--self-h) + 12px),calc(100% + 12px)); width:100%; }
+  .app .stage .dock:has(.inline-decision)>.hand { --card-w:clamp(50px,15vw,76px);
+    align-self:flex-end; margin-left:0; margin-right:66px; width:calc(100% - var(--self-w) - var(--health-w) - 82px); }
+}

@@ -1,50 +1,3 @@
-/* Painted skill desks share the game's gilt edges. Each tool exposes its own live state. */
-.skill-plate { --cloth:#263531; --edge:#ad9164; position:relative; isolation:isolate; display:grid;
-  grid-template-columns:minmax(126px,43%) minmax(0,1fr); align-items:stretch; overflow:hidden; min-height:116px;
-  margin:0 0 18px; border:1px solid var(--edge); background:var(--cloth); color:#f8edda; text-align:left; }
-.skill-plate::after { content:'';position:absolute;inset:4px;border:1px solid #dfc3933b;pointer-events:none; }
-.skill-plate[data-character=songml],.skill-plate[data-character=lanping],.skill-plate[data-character=huang] { --cloth:#462c29;--edge:#b99066; }
-.skill-plate[data-character=xujiayin],.skill-plate[data-character=tokugawa_gashuin]{ --cloth:#1b3841;--edge:#8baca7; }
-.skill-plate[data-character=junpei],.skill-plate[data-character=shinji],.skill-plate[data-character=luxun]{ --cloth:#242d30;--edge:#8a9a92; }
-.skill-plate[data-character=katsuragi_ren],.skill-plate[data-character=zhangxl],.skill-plate[data-character=wangjw]{ --cloth:#3e3129; }
-.skill-plate .plate-art {position:absolute;inset:0 auto 0 0;width:51%;height:100%;object-fit:cover;object-position:center;mask-image:linear-gradient(90deg,#000 0 77%,transparent);}
-.plate-copy { grid-column:2; position:relative; z-index:1; display:flex;align-items:flex-start;flex-direction:column;
-  justify-content:center;gap:5px;min-width:0;padding:13px 20px 13px 6px; }
-.skill-plate.skill-plate .plate-copy h2 {color:#fff0d4;font:600 clamp(21px,1.8vw,31px)/1.14 var(--serif);letter-spacing:.08em;margin:0;text-shadow:0 1px 3px #0004;}
-.plate-copy .plate-owner {font:500 11px/1.25 var(--sans);letter-spacing:.13em;color:#e0c399;}
-.plate-note {color:#e7ddc8;font:500 13px/1.5 var(--sans);overflow-wrap:anywhere;}
-.compact-plate { min-height:80px;margin:0;grid-template-columns:minmax(64px,30%) minmax(0,1fr); }
-.compact-plate .plate-art{width:37%;}
-.compact-plate .plate-copy{padding:8px 13px 8px 5px;gap:3px;}
-.compact-plate.skill-plate .plate-copy h2{font-size:19px;}
-.compact-plate .plate-note{font-size:12px;}
-.dossier-body>.skill-plate {margin:0 0 13px;min-height:89px;}
-.dock .skill-plate {width:min(490px,100%);min-height:64px;align-self:center;box-shadow:0 4px 12px #0a08063d;}
-.dock .skill-plate.compact-plate {grid-template-columns:27% minmax(0,1fr);}
-.dock .skill-plate.compact-plate .plate-art{width:34%;}
-.dock .skill-plate.compact-plate .plate-copy {padding-block:6px;}
-.dock .skill-plate.compact-plate .plate-note {font-size:13px;}
-.invitation-slots,.ticket-pair,.intel-route,.skill-stamps,.armor-readout,.mission-marks,.ink-phials,.judgment-pair {display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
-.invitation-slots {margin:2px 0;}
-.invitation-slots span {padding:3px 9px 3px 15px; position:relative; min-width:56px; text-align:center;
-  border:1px dashed #b08c68; color:#d2bca0; font:500 12px/1.35 var(--serif); }
-.invitation-slots .addressed {background:linear-gradient(115deg,#e4cca0,#f3ebd3);color:#493024;border:1px solid #c6a16f;}
-.invitation-slots .addressed::before {content:'';position:absolute;left:4px;top:50%;transform:translateY(-50%);width:7px;height:7px;border-radius:50%;background:#a35340;box-shadow:inset 0 0 0 1px #704133;}
-.paper-signature,.intel-route,.ink-phials,.mission-marks,.armor-readout,.ticket-pair b {font:500 12px/1.5 var(--sans);color:#e5c897;}
-.intel-route {border-block:1px solid #b8ae803d;padding-block:2px;}
-.intel-route span {color:#bcab7e;}
-.intel-route i {width:4px;height:4px;background:#d1ae72;transform:rotate(45deg);}
-.skill-stamps>span,.judgment-pair i {border:1px dashed #bbaf8f88;color:#d3ccbc;padding:2px 6px;font:500 11px/1.3 var(--sans);}
-.skill-stamps>span.stamped {border:1px solid #ccab75;background:#e4cfa8;color:#36291f;}
-.ticket-pair i {padding:2px 8px;background:#cba46e;color:#38231d;border-inline:2px dotted #6e452f;font:600 12px/1.3 var(--serif);}
-.ticket-pair i:nth-child(2) {transform:rotate(-4deg);}
-.armor-readout img {width:19px;height:22px;object-fit:contain;}
-.mission-marks i {width:10px;height:10px;transform:rotate(45deg);border:1px solid #c7aa78;}
-.mission-marks .inked {background:#ccb07d;}
-.ink-phials i {width:12px;height:15px;border:1px solid #b4babc;border-radius:3px 3px 50% 50%;background:#b0b6a43b;}
-.ink-phials i.full {background:radial-gradient(circle at 31% 20%,#b1c9bc,#10151b 42%,#323d3e);}
-.judgment-pair i:first-child {background:#93574c;color:#fff3da;}
-.judgment-pair i:last-child {background:#202a2d;color:#f5ebd9;}
 .blueprint {display:flex;align-items:center;gap:10px;color:#dfede0;}
 .blueprint-structure {display:flex;flex-direction:column-reverse;justify-content:flex-start;width:38px;gap:2px;padding:3px 2px 2px;border-bottom:2px solid #bbcbbe;
   background:repeating-linear-gradient(90deg,transparent 0 7px,#b5d3da19 7px 8px);}
@@ -56,51 +9,21 @@
 .blueprint em {font-style:normal;color:#c8e9db;}
 .blueprint small,.blueprint>div>span {font:500 11px/1.5 var(--sans);color:#d4ded1;}
 .blueprint>div>span {margin-left:10px;white-space:nowrap;}
-.compact-plate .blueprint-structure {width:26px;gap:1px;}
-.compact-plate .blueprint-structure i {height:2px;}
-.skill-workbench.card-choice-panel {min-width:min(495px,calc(100vw - 48px));}
-.skill-workbench .skill-plate {margin-bottom:16px;}
-.skill-workbench .blueprint {margin-top:3px;}
-.skill-workbench .song-choice-buttons .btn {min-height:43px;}
 .song-skill-panel .song-donate-card[aria-pressed=true]::after,.flood-panel .flood-cards button[aria-pressed=true]::after {position:absolute;right:-4px;top:-4px;z-index:4;padding:2px 6px;border:1px solid #d8bd8d;color:#ffedcb;background:#845042;content:'置底';font:600 12px/1.5 var(--serif);box-shadow:0 1px 4px #0007;}
 .flood-panel .flood-cards button[aria-pressed=true]::after {content:'保留';background:#255356;}
 .huang-materials .huang-material[aria-pressed=true] {outline-color:#89593a;}
-.fenggong-panel .skill-plate {min-height:90px;margin-bottom:0;}
-.fenggong-panel .skill-plate .plate-copy h2 {font-size:26px;}
-@media(max-height:780px){.skill-workbench .skill-plate{min-height:88px;margin-bottom:12px;}.skill-plate .plate-copy{padding-block:9px;}.dock .compact-plate{min-height:52px;}.fenggong-panel .skill-plate{min-height:70px;}}
-@media(max-width:700px){.skill-plate {grid-template-columns:30% 1fr;}.skill-plate .plate-art{width:38%;}.skill-workbench.card-choice-panel{min-width:min(360px,calc(100vw - 32px));}.plate-copy {padding-right:10px;}}
 
+.workbench-heading { display:flex; align-items:baseline; flex-wrap:wrap; gap:5px 14px; margin:0 0 14px;
+  padding-bottom:10px; border-bottom:1px solid #ae98654a; }
+.workbench-heading h2,.workbench-heading p { margin:0 !important; }
+.workbench-heading p,.ticket-pair { font:500 13px/1.45 var(--sans); }
+.ticket-pair { display:inline-flex; gap:6px; }
+.ticket-pair i { padding:2px 5px; background:#3c352c; color:#e3c996; font-style:normal; }
+.receiving-armor .armor-art { opacity:.32; }
 
-.ink-subjects{display:flex;flex-wrap:wrap;gap:8px;max-width:640px;margin:12px 0;}
-.ink-subjects button{padding:8px 13px;border:1px solid #9a8668;background:#ede2c9;color:#303b37;font:600 15px var(--serif);cursor:pointer;}
-.ink-subjects button:hover,.ink-subjects button:focus-visible{background:#d3e2cb;}
-
-.dock .invitation-book {width:min(510px,100%);border:1px solid #ac885f;background:#392722;box-shadow:0 5px 22px #120d0a70;}
-.dock .invitation-book .skill-plate {width:100%;border:0;box-shadow:none;min-height:55px;}
-.invitation-count {font:500 11px/1.35 var(--sans);color:#ebcb94;}
-.invitees {display:flex;flex-wrap:wrap;gap:5px;border-top:1px solid #aa89514d;padding:6px;}
-.invitee {position:relative;flex:1 1 90px;min-width:0;display:flex;align-items:center;gap:5px;padding:4px 6px;background:#e5d5b7;border:1px dashed #9f7f5a;color:#39281e;font:600 13px/1.25 var(--serif);text-align:left;cursor:pointer;}
-.invitee>img {width:23px;height:29px;object-fit:cover;box-shadow:0 0 0 1px #ac926b;}
-.invitee>span {display:grid;gap:3px;}
-.invitee small {font:500 10px var(--sans);color:#62503d;}
-.invitee i {position:absolute;right:3px;bottom:3px;background:#904134;color:#fff2cd;border-radius:50%;font:700 10px/15px var(--sans);width:15px;text-align:center;}
-.invitee[aria-pressed=true] {background:#f6e5c6;border:1px solid #b35f49;}
-.invitee:disabled {opacity:.67;cursor:default;}
-.invitee:focus-visible {outline:2px solid #efd9a8;outline-offset:1px;}
-/* Vellum and a cloth binding for the letters; survey paper and a sectional drawing for the building account. */
-.song-skill-panel.skill-workbench::before {background:linear-gradient(90deg,#67332b 0 6px,#d0b988 6px 8px,transparent 8px),linear-gradient(110deg,#f1dfc877,#e9cfad77),url('/assets/ui/codex/ivory-paper-v1.webp') center/600px;opacity:1;}
-.song-skill-panel .song-recipient {background:#eadbc0;border-bottom:1px solid #ac8662;padding:4px 8px;}
-.xu-skill-panel.skill-workbench.card-choice-panel::before {background:linear-gradient(90deg,#31535a 0 5px,transparent 5px),repeating-linear-gradient(90deg,#48636512 0 1px,transparent 1px 16px),repeating-linear-gradient(0deg,#48636512 0 1px,transparent 1px 16px),linear-gradient(110deg,#e8e5cfcc,#d6d7c4bd),url('/assets/ui/codex/ivory-paper-v1.webp') center/620px;opacity:1;}
-.xu-skill-panel .blueprint-structure {position:relative;width:52px;background:repeating-linear-gradient(90deg,transparent 0 9px,#c3ddcf50 9px 10px);}
-.xu-skill-panel .blueprint-structure i {height:4px;}
-.xu-skill-panel .blueprint-structure .built {background:repeating-linear-gradient(90deg,#d2c6a2 0 5px,#596e6e 5px 7px);}
-.xu-skill-panel .xu-choice-card[aria-pressed=true] {outline:2px solid #3b6a68;outline-offset:2px;}
-.skill-workbench:has(.huang-materials)::before {background:linear-gradient(100deg,#ccb78688,#eed8b088),url('/assets/ui/codex/ivory-paper-v1.webp') center/540px;}
-.skill-workbench:has(.huang-materials) .huang-materials {padding-bottom:14px;border-bottom:2px dashed #a28b65;}
-.receiving-armor .armor-art {opacity:.32;}
-
-.stage .dock .skill-plate .plate-note.hint {display:block;max-width:100%;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:transparent;text-align:left;white-space:normal;color:#e7ddc8;font:500 13px/1.5 var(--sans);}
-
-.dock .trick-response{display:flex;align-items:center;align-self:center;width:fit-content;max-width:min(480px,100%);min-height:40px;overflow:hidden;border:1px solid #a98d59;background:#22352ff2;box-shadow:0 3px 10px #18141166}
-.trick-response img{align-self:stretch;width:clamp(48px,6vw,84px);min-height:40px;height:44px;object-fit:cover;mask-image:linear-gradient(90deg,#000 79%,transparent)}
-.dock .trick-response .hint{margin:0;padding:6px 12px 6px 2px;min-height:0;background:none;border:0;box-shadow:none;text-align:left;font:500 13px/1.5 var(--sans);color:#f6e9cd}
+.stage .actions .skill-action-strip { max-width:100%; align-items:center; justify-content:center; gap:6px;
+  padding:4px 7px; border:1px solid #ac8c594d; background:#1f3028f2; box-shadow:0 3px 10px #12171066; }
+.stage .skill-action-strip .hint { min-height:0; margin:0; padding:2px 6px; border:0; background:none;
+  color:#f2dfba; font:600 14px/1.4 var(--sans); }
+.stage .skill-action-strip .btn { min-width:0; height:auto; min-height:32px; padding:4px 10px; }
+@media(max-width:850px) { .stage .actions .skill-action-strip { flex-wrap:wrap; } }

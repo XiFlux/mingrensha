@@ -45,9 +45,5 @@ func resolveRoomCatalog(args []json.RawMessage) (any, error) {
 	if len(args) != 2 {
 		return nil, errors.New("本桌角色目录参数无效")
 	}
-	release, err := current.NewCatalog(args[0])
-	if err != nil {
-		return nil, err
-	}
-	return release.Call("roomCatalog", args[1:])
+	return current.ResolveFrozenRoomCatalog(args[0], args[1])
 }

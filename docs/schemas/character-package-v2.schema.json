@@ -181,6 +181,7 @@
               "enum": [
                 "own-suit",
                 "low-cost",
+                "discard-cost",
                 "ally",
                 "opponent",
                 "preference"
@@ -219,7 +220,7 @@
             },
             {
               "type": "string",
-              "pattern": "^\\$(owner|other|event|var|state|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
+              "pattern": "^\\$(owner|other|event|var|state|mark|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
             }
           ]
         },
@@ -241,7 +242,7 @@
         },
         "decider": {
           "type": "string",
-          "pattern": "^\\$(owner|other|event|var|state|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
+          "pattern": "^\\$(owner|other|event|var|state|mark|game)(\\.[a-zA-Z][a-zA-Z0-9_-]{0,63}){0,3}$"
         },
         "onPass": {
           "enum": [
@@ -332,10 +333,13 @@
             "turn.end",
             "cards.gained",
             "cards.lost",
+            "health.capLoss",
             "dying.enter",
             "damage.received",
             "damage.dealt",
+            "phase.prepare",
             "phase.play",
+            "phase.playEnd",
             "phase.draw",
             "phase.discard",
             "card.used",
@@ -474,6 +478,7 @@
               "copy-lost-kind",
               "damage-choice",
               "damage-judgment",
+              "damage-retaliation-volley",
               "delayed-flood",
               "deposit-bottom",
               "end-deck-poison",
@@ -481,6 +486,7 @@
               "flood-discard",
               "gift-type-truce",
               "global-draw-assault",
+              "hand-health-cap",
               "healing-to-attack",
               "health-cost-volley",
               "highest-health-response-lock",
@@ -493,15 +499,20 @@
               "matching-pair-volley",
               "mission-assault",
               "out-of-turn-dodge",
+              "phase-use-awakening",
               "place-building",
+              "punishment-record",
+              "punishment-targeting",
               "red-heal",
               "redistribute-deck-entries",
               "restore-chain-option",
               "search-and-play",
+              "single-damage-guard",
               "skill-path-choice",
               "slash-levy",
               "superior-attacker-damage",
               "target-ink-arrange",
+              "turn-loss-reclaim",
               "use-buildings",
               "use-other-ink",
               "virtual-card-zone",
@@ -800,6 +811,25 @@
           "additionalProperties": {
             "type": "string"
           }
+        },
+        "fullPortrait": {
+          "type": "string",
+          "description": "Uncropped image for the default-form portrait viewer, when the card portrait uses a separate crop."
+        },
+        "portraitInset": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          }
+        },
+        "galleryOffsetX": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100
         }
       },
       "required": [

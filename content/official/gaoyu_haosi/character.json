@@ -1,0 +1,17 @@
+{
+  "formatVersion": 2,
+  "id": "gaoyu_haosi",
+  "name": "高雨·豪斯",
+  "faction": "9-314",
+  "female": true,
+  "hp": 4,
+  "maxHp": 4,
+  "portrait": "assets/portraits/gaoyu_haosi.webp",
+  "focus": "69% 34%",
+  "tone": [
+    "#51425d",
+    "#526a89"
+  ],
+  "brief": "多年以后，她还会想起从宿舍丢下的那棵枕头树",
+  "defaultSkin": "default"
+}

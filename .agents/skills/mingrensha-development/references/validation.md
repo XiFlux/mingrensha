@@ -34,7 +34,9 @@ Go 正式规则及账号房可在 `backend/` 中执行 `go test ./internal/local
 
 ## 浏览器和联机
 
-镜像选路回归使用跨域回环服务器，确认最快有效的清单响应被选中、损坏密文或 404 触发切换、缓存完整时镜像请求为零。公开美术标签需另外从真实浏览器验证可达性，回环测试只代表协议和故障处理行为。
+镜像选路回归使用跨域回环服务器，覆盖最快有效清单、对象损坏换源、旧 Worker 自动接管、镜像持续 503 后复用源站，以及缓存完整时零下载。测试宝塔构建时，将候选包的 `web` 目录传给 `node scripts/art-cache-check.mjs`。可用 `LEGACY_ART_WORKER` 指定上个版本所附的 Worker，复测同一浏览器数据升级。实际部署验收时从真实浏览器验证公开美术标签可达性。
+
+`node scripts/salon/frozen-rules-upgrade-check.mjs <旧版 game 目录> <候选版 game 目录>` 使用两份 Windows 试玩网页，验证旧存档的自定义武器射程、缺省射程，以及无法迁移时保留状态、目录和重试入口。用 `TestLegacyFrozenWeaponRoomStartsAndReconnects` 覆盖旧五人房重启，用 `TestPublishedLegacyWeaponCatalogCreatesRooms` 覆盖从当前发布目录创建三种新房。再用 `scripts/salon/room-catalog-ui-check.mjs` 复测首次完整帧和精简帧连接。
 
 美术分发变更需依次运行 `npm run build`、`npm run build:admin` 和 `npm run check:art-cache`。最后一项使用独立 Edge 用户目录和临时回环服务器，对生产构建统计首次、重开浏览器、增量更新、校验失败与重试的资源请求，验证管理端、媒体 Range 和进行中的旧标签页。结果及截图在 `output/playwright/art-cache/`。
 
@@ -78,6 +80,20 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 
 运行 `go test ./internal/characterpkg ./internal/localgame/current ./internal/store`（backend 目录）与 `npm run check:art-cache`。下载检查以实际角色重打一个补丁版本，模拟损坏、续传、旧页与热启动；数据库测试需要隔离的 PostgreSQL。用 `packctl init / validate / simulate / pack / migrate` 检查作者入口。
 
+能力声明变更运行 `node --test scripts/package-distribution.test.mjs` 和 `go test ./internal/ruleprogram ./internal/characterpkg ./cmd/packctl`。角色包电脑策略回归包括 `TestReclaimAutoplaySeed847PreservesCirculationAndFinishes` 与 `TestReclaimAutoplayBatchFinishesAndUsesReclaim`。`check:salon` 加载正式包复测 Wasm 的种子 847。
+
 正式目录的 256、257、500 和 501 人边界由 `backend/internal/game` 的 `TestPublishedSalonRosterCapacity` 覆盖。使用专用 PostgreSQL 运行 `TestSalonRoomRestartDuringMulligan` 可核对五个账号实际收到的身份和重启后的牌局。自定义配比写在玩法包的 `profiles.identity5.roles` 中。
 
 浏览器使用本次构建的 Wasm，将 `SALON_URL` 指向本地游戏。运行 `node scripts/salon/package-runtime-ui-check.mjs examples/firstguest-1.0.0.mrs-character.zip` 检查五人、八人身份配比和目录回滚；运行 `node scripts/salon/match-retention-ui-check.mjs` 检查关页后的存档回收、同种子双桌刷新和旧存档保留期。
+
+运行 `node scripts/salon/combat-package-ui-check.mjs` 检查空立绘、公开状态、牌面多选顺序、类别互斥、窄屏滚动、墨水贡品牌背、选择重连与连发的动态和静态效果。运行 `node scripts/salon/phase2-impact-ui-check.mjs` 验证档案徽章、实际受击分档与跳字、前景粒子绘制、减少动态和两代 WebGL 着色器；截图写入 `output/playwright/phase2-ui-impact/`。本机验证未发布的生产预览时，以 `VITE_MRS_ART_DELIVERY=local` 构建并提供同源美术包，`SALON_URL` 指向该预览，`SALON_SHADER_URL` 指向同一工作区的 Vite 开发服务以读取原始着色器。后端的 `TestCombatPackageRoomRestartWithPostgres` 使用隔离 schema 验证正式房的选牌与付费窗口、嵌套发射及其他席位视图。
+
+运行 `node scripts/salon/phase3-vfx-ui-check.mjs` 检查挽尊两架飞机的落点、炎爆两种蓄力、瞄准、逐枚点射和 389/390ms 体力边界，同时在 WebGL1 和 WebGL2 编译并链接技能着色器。实机截图保存在 `output/playwright/phase3-vfx/`。`SALON_URL` 和 `SALON_SHADER_URL` 沿用受击检查的约定。生产构建后运行 `npm run check:online-play-feedback -- volley-target`，覆盖先按「发动」，在目标窗口 SSE 先于发动回执抵达时等待回执，再逐枚点射的流程。
+
+## 正式配置工作台
+
+在独立的本机数据库中初始化正式分发包及管理账号，启动管理端与 API，先构建本次 Wasm。设置 `CONTENT_ADMIN_URL` 与临时管理员凭据文件 `CONTENT_ADMIN_CREDENTIALS_FILE`（JSON 字段为 username、password）。运行 `node scripts/formal-workbench-check.mjs`，核对复制斗地主牌堆、发布前可见性、蓝萍群攻例局、单机与联机固定种子全牌序及回滚。保留兼容页用例 `npm run check:content-admin`。运行 `node scripts/salon/release-cache-check.mjs` 检查媒体摘要、304、下载中断与恢复。
+
+工作台发布效果的托管回归运行 `TestBotPlaysPublishedCardEffectsOnFirstStep` 和 `scripts/salon/published-card-effects-check.ts`。手牌相关的试打体力边界由 `TestWorkbenchTrialHandBoundHealthUsesFixtureBeforeValidatingBothPlatforms` 覆盖。
+
+将 `SALON_URL` 指向运行本次 Wasm 的本地游戏，执行 `node scripts/salon/frozen-media-upgrade-check.mjs`。它会保存一局五人桌，模拟升级后移除旧立绘，依次检查断网续局、清空媒体缓存后联网补图，以及再次断网刷新同一桌。

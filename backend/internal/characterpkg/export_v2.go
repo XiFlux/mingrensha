@@ -3,9 +3,7 @@ package characterpkg
 import (
 	"encoding/json"
 	"fmt"
-	"mingrensha/backend/internal/ruleprogram"
 	"path"
-	"sort"
 	"strings"
 
 	"mingrensha/backend/internal/content"
@@ -14,6 +12,17 @@ import (
 // BuildV2 exports an editable, self-contained snapshot. Installed skin overlays
 // are embedded by value so the archive can be imported on an unrelated server.
 func BuildV2(c content.Character, manifest Manifest, read AssetReader) ([]byte, error) {
+	required, err := characterEngineCapabilities(c)
+	if err != nil {
+		return nil, err
+	}
+	if manifest.FormatVersion == 0 && manifest.Requires.EngineCapabilities == nil {
+		// Draft exports construct a new manifest. A supplied v2 manifest must
+		// already declare every capability the original author is requesting.
+		manifest.Requires.EngineCapabilities = required
+	} else if err := requireDeclaredCapabilities(required, manifest.Requires.EngineCapabilities); err != nil {
+		return nil, err
+	}
 	clone, err := json.Marshal(c)
 	if err != nil {
 		return nil, err
@@ -68,37 +77,6 @@ func BuildV2(c content.Character, manifest Manifest, read AssetReader) ([]byte, 
 	if manifest.Version == "" {
 		manifest.Version = "1.0.0"
 	}
-	required := map[string]bool{"rules.v2": true}
-	for _, cap := range manifest.Requires.EngineCapabilities {
-		required[cap] = true
-	}
-	requirements := func(skills []content.Skill) error {
-		for _, s := range skills {
-			program, err := ruleprogram.Decode(s.Program)
-			if err != nil {
-				return issue("INVALID_RULE", "skills/"+s.ID+".json", "program", err)
-			}
-			for _, cap := range program.Capabilities {
-				required[cap] = true
-			}
-		}
-		return nil
-	}
-	if err = requirements(c.Skills); err != nil {
-		return nil, err
-	}
-	for _, p := range c.ModeProfiles {
-		if p.Skills != nil {
-			if err = requirements(*p.Skills); err != nil {
-				return nil, err
-			}
-		}
-	}
-	manifest.Requires.EngineCapabilities = nil
-	for key := range required {
-		manifest.Requires.EngineCapabilities = append(manifest.Requires.EngineCapabilities, key)
-	}
-	sort.Strings(manifest.Requires.EngineCapabilities)
 	for _, s := range c.Skills {
 		manifest.SkillOrder = append(manifest.SkillOrder, s.ID)
 		if err = put("skills/"+s.ID+".json", s); err != nil {

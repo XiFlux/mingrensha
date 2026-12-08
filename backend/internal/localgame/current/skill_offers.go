@@ -237,10 +237,10 @@ func skillTargetOptions(args ...V) V {
 		if truth(or(binary("===", vk, "tao"), func() V { return binary("===", field(field(pr, "original"), "type"), "rescue") })) {
 			return binary("<", field(vp, "hp"), field(vp, "maxHp"))
 		}
-		if excludesCard(vp, vk) {
+		if excludesCard(vp, vk) || punishmentBlocks(vs, field(pr, "source"), field(vp, "id"), vk) || truth(fudiBlocked(vs, field(pr, "source"), field(vp, "id"), vk)) {
 			return false
 		}
-		if truth(or(binary("===", vk, "wuzhong"), func() V { return binary("===", vk, "jiu") })) {
+		if field(cardEffect(vs, vk), "use") == "draw" || vk == "jiu" {
 			return true
 		}
 		if truth(binary("===", field(vp, "id"), field(pr, "source"))) {
@@ -263,14 +263,36 @@ func startAllyTargets(args ...V) V {
 	var card V = argument(args, 2)
 	var targets V = argument(args, 3)
 	var original V = argument(args, 4)
-	var queue V = method(seatSequence(vs, source), "filter", fn(func(args ...V) V {
-		var vid V = argument(args, 0)
-		return field(field(field(vs, "players"), vid), "meng")
-	}))
-	if truth(!truth(field(queue, "length"))) {
+	var queue V = array()
+	user := field(field(vs, "players"), source)
+	if !truth(field(user, "skillsDisabled")) && ownsMechanic(user, "alliance-mark") {
+		queue = method(seatSequence(vs, source), "filter", fn(func(args ...V) V {
+			return field(field(field(vs, "players"), argument(args, 0)), "meng")
+		}))
+	}
+	if len(items(queue)) == 0 {
+		var pd V
+		vs, pd = designatePunishment(vs, original, field(card, "kind"), targets)
+		if field(pd, "type") == "rescue" {
+			return object(spread{vs}, pair{"phase", "resolving"}, pair{"pending", pd})
+		}
+		if field(pd, "type") != "aoe" && len(items(targets)) > 1 {
+			extra := array()
+			for _, target := range items(targets)[1:] {
+				extra.values = append(extra.values, object(spread{pd}, pair{"target", target}))
+			}
+			vs = object(spread{vs}, pair{"effectQueue", array(spread{extra}, spread{field(vs, "effectQueue")})})
+		}
+		if pd != field(vs, "pending") {
+			return object(spread{vs}, pair{"pending", pd})
+		}
 		return vs
 	}
 	return processTargetEdits(object(spread{vs}, pair{"phase", "skill"}, pair{"pending", nil}, pair{"aim", nil}, pair{"skillPrompt", object(pair{"type", "target"}, pair{"source", source}, pair{"queue", queue}, pair{"card", card}, pair{"targets", targets}, pair{"original", original}, pair{"operation", "add"}, pair{"candidate", nil})}))
+}
+func helpfulTargetCard(state, card V) bool {
+	kind := field(card, "kind")
+	return kind == "tao" || kind == "jiu" || field(cardEffect(state, kind), "use") == "draw"
 }
 func modifiedTargets(args ...V) V {
 	var vs V = argument(args, 0)
@@ -280,7 +302,7 @@ func modifiedTargets(args ...V) V {
 	var vnext V = vs
 	var targets V = field(pr, "targets")
 	if truth(binary("!==", target, nil)) {
-		var helpful V = method(array("tao", "jiu", "wuzhong"), "includes", field(field(pr, "card"), "kind"))
+		helpful := helpfulTargetCard(vs, field(pr, "card"))
 		vnext = observeAiIntent(vnext, actor, array(target), choose(binary("===", helpful, binary("===", field(pr, "operation"), "add")), func() V { return -number(float64(0.75)) }, func() V { return float64(0.75) }))
 		targets = choose(binary("===", field(pr, "operation"), "add"), func() V { return array(spread{targets}, target) }, func() V {
 			return method(targets, "filter", fn(func(args ...V) V {
@@ -323,7 +345,7 @@ func processTargetEdits(args ...V) V {
 			}
 			return vnext
 		}
-		var helpful V = method(array("tao", "jiu", "wuzhong"), "includes", field(field(pr, "card"), "kind"))
+		helpful := helpfulTargetCard(vs, field(pr, "card"))
 		var friendly V = fn(func(args ...V) V {
 			var pid V = argument(args, 0)
 			return aiAllied(vnext, actor, pid)
@@ -361,6 +383,13 @@ func finishTargetEdits(args ...V) V {
 		var vid V = argument(args, 0)
 		return field(field(field(vs, "players"), vid), "alive")
 	}))
+	if field(pd, "type") == "aoe" {
+		// An ally may remove a seat then add it again. Preserve table order,
+		// not the editing order, for both designation and response windows.
+		final := targets
+		targets = method(seatSequence(vs, field(pd, "source")), "filter", fn(func(a ...V) V { return method(final, "includes", a[0]) }))
+	}
+	vs, pd = designatePunishment(vs, pd, field(field(pr, "card"), "kind"), targets)
 	var effects V = choose(binary("===", field(pd, "type"), "aoe"), func() V {
 		return choose(field(targets, "length"), func() V { return array(object(spread{pd}, pair{"queue", targets})) }, func() V { return array() })
 	}, func() V {

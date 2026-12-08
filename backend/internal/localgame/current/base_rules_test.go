@@ -37,7 +37,7 @@ func TestCustomDeckAndVictorySurviveSave(t *testing.T) {
 	setField(field(field(field(base, "victories"), "teams"), 1), "title", "{team}胜出")
 	setField(field(field(base, "effects"), "wuzhong"), "amount", 3.)
 	setField(field(field(base, "cards"), "sha"), "name", "试演杀")
-	setField(field(field(base, "effects"), "sha"), "needsTarget", false)
+	setField(field(base, "effects"), "sha", object(pair{"use", "heal"}, pair{"amount", 1.}))
 	raw, err := encodeValue(base)
 	if err != nil {
 		t.Fatal(err)
@@ -100,6 +100,29 @@ func TestBaseRejectsUnrecognizedEffectsAndDuplicatePhysicalCards(t *testing.T) {
 		if ValidateBaseRules(raw) == nil {
 			t.Fatal("accepted invalid base rules")
 		}
+	}
+}
+
+func TestPublishedBaseRejectsUnsupportedEffectCombinations(t *testing.T) {
+	for _, tc := range []struct {
+		name, kind string
+		effect     V
+	}{
+		{"attack_without_a_target", "tao", object(pair{"use", "attack"}, pair{"amount", 1.})},
+		{"targeted_heal", "tao", object(pair{"use", "heal"}, pair{"amount", 1.}, pair{"needsTarget", true})},
+		{"counter_on_an_unrecognized_card", "tao", object(pair{"use", "counter"})},
+		{"renaming_assassination_effect", "ansha", object(pair{"use", "draw"}, pair{"amount", 1.})},
+		{"missing_response_card", "tao", object(pair{"use", "areaResponse"}, pair{"amount", 1.}, pair{"response", "missing_card"})},
+		{"equipment_mismatched_slot", "mauser", object(pair{"use", "equip"}, pair{"slot", "armor"})},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := clone(standardBase)
+			setField(field(b, "effects"), tc.kind, tc.effect)
+			raw, _ := encodeValue(b)
+			if ValidateBaseRules(raw) == nil {
+				t.Fatal("accepted an effect combination outside the engine contract")
+			}
+		})
 	}
 }
 

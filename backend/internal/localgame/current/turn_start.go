@@ -60,6 +60,13 @@ func roundSkills(args ...V) V {
 func beginTurn(args ...V) V {
 	var vs V = argument(args, 0)
 	vs = object(spread{vs}, pair{"turnSerial", binary("+", coalesce(field(vs, "turnSerial"), func() V { return float64(0) }), float64(1))})
+	if !missing(field(vs, "punishmentUseBonus")) {
+		vs = object(spread{vs}, pair{"punishmentUseBonus", undef})
+	}
+	vs = beginPunishmentTurn(vs)
+	if !missing(field(vs, "reclaimLosses")) || !missing(field(vs, "familiarPlayOwner")) {
+		vs = object(spread{vs}, pair{"reclaimLosses", undef}, pair{"familiarPlayOwner", undef}, pair{"familiarPlayUses", undef})
+	}
 	vs = expirePackageMarks(vs)
 	vs = queuePackage(vs, "turn.start", field(vs, "turn"))
 	var vnext V = pushLog(vs, concat("第 ", field(vs, "round"), " 轮 · ", nameOf(vs, field(vs, "turn")), " 的回合开始。"), "system")
@@ -67,6 +74,13 @@ func beginTurn(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"modePrepareDone", false}, pair{"buildingPrepareDone", false}, pair{"buildingPlayDone", false}, pair{"buildingEndDone", false}, pair{"choujianUsed", false}, pair{"choujianParticipants", array()})
 	}))
+	prepared := queuePackage(vnext, "phase.prepare", field(vnext, "turn"))
+	if prepared != vnext {
+		return settlePackages(object(spread{prepared}, pair{"packAfter", "prepare"}))
+	}
+	return beginModePrepare(vnext)
+}
+func beginModePrepare(vnext V) V {
 	if truth(and(and(binary("===", field(vnext, "mode"), "landlord3"), func() V {
 		return binary("===", field(field(field(vnext, "players"), field(vnext, "turn")), "team"), "landlord")
 	}), func() V {
@@ -77,7 +91,7 @@ func beginTurn(args ...V) V {
 			return object(spread{vp}, pair{"modePrepareDone", true})
 		}))
 		vnext = draw(vnext, field(vnext, "turn"), field(modeSetting(vnext, "balance"), "prepareDraw"))
-		vnext = skillActivationCue(vnext, field(vs, "turn"), "bahu")
+		vnext = skillActivationCue(vnext, field(vnext, "turn"), "bahu")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vnext, "turn")), " 发动模式技能【跋扈】，准备阶段摸一张牌。"), "system")
 	}
 	if truth(field(field(vnext, "caiGains"), "length")) {
@@ -232,6 +246,9 @@ func floodDiscard(args ...V) V {
 }
 func beginDraw(args ...V) V {
 	var vs V = argument(args, 0)
+	if hasPunishmentRecorder(vs) {
+		vs = object(spread{vs}, pair{"drawPhaseOwner", field(vs, "turn")})
+	}
 	vs = queuePackage(vs, "phase.draw", field(vs, "turn"))
 	var vp V = field(field(vs, "players"), field(vs, "turn"))
 	if truth(!ownsMechanic(vp, "alliance-mark")) {
@@ -278,6 +295,8 @@ func finishDraw(args ...V) V {
 }
 func beginPlay(args ...V) V {
 	var vs V = argument(args, 0)
+	vs = object(spread{vs}, pair{"drawPhaseOwner", undef})
+	vs = beginFamiliarPlay(vs)
 	var vnext V = updatePlayer(object(spread{vs}, pair{"playPhaseSerial", binary("+", coalesce(field(vs, "playPhaseSerial"), func() V { return float64(0) }), float64(1))}), field(vs, "turn"), fn(func(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"bingjianBan", choose(binary("===", field(vp, "bingjianBan"), "next"), func() V { return "active" }, func() V { return field(vp, "bingjianBan") })}, pair{"juntongUsed", false}, pair{"bangzhuUsed", false}, pair{"huangBangzhuUsed", false}, pair{"shuluUsed", false}, pair{"jinfuUsed", false})

@@ -4,6 +4,11 @@ import type { CardDefinition, CatalogDocument, CatalogDraft, CatalogRelease, Cha
 import { api } from './api';
 import { CharacterPackages } from './CharacterPackages';
 import { CharacterRulesEditor } from './CharacterRulesEditor';
+import { DraftTrial } from './DraftTrial';
+import { canLeaveEditor } from './leaveEditor';
+import { FormalRules } from './FormalRules';
+import { ReleaseWorkbench } from './ReleaseWorkbench';
+import standard from '../content/base/standard.json';
 import type { PackageCapabilities } from './packageApi';
 
 const imageURL = (path: string) => path.startsWith('assets/') ? `/admin/media/${path.slice(7)}` : path;
@@ -16,7 +21,10 @@ export function CatalogManager({ session }: { session: Session }) {
   const [draft, setDraft] = useState<CatalogDraft | null>(null), [templates, setTemplates] = useState<CatalogDocument | null>(null);
   const [releases, setReleases] = useState<CatalogRelease[]>([]), [assets, setAssets] = useState<MediaAsset[]>([]);
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true);
-  const [group, setGroup] = useState<'cards' | 'characters' | 'packages' | 'decks' | 'assets' | 'history'>('cards');
+  const [group, setGroup] = useState<'formalCards' | 'formalDecks' | 'trial' | 'cards' | 'characters' | 'packages' | 'decks' | 'assets' | 'history'>('formalCards');
+  const [preferredMode,setMode] = useState('landlord3'), [checked,setChecked] = useState<number | null>(null);
+  const [linkedCard,setLinkedCard] = useState('sha');
+  const legacy = group==='cards' || group==='decks' || group==='characters' || group==='assets';
   const [search, setSearch] = useState(''), [editor, setEditor] = useState<Editor | null>(null), [reason, setReason] = useState('');
   const [capabilities, setCapabilities] = useState<PackageCapabilities | null>(null);
   const [rollbackID, setRollbackID] = useState(''), [conflict, setConflict] = useState(false);
@@ -68,6 +76,7 @@ export function CatalogManager({ session }: { session: Session }) {
     });
   };
   const publish = () => { if (!draft) return; void act(async () => {
+    if(checked!==draft.revision) await api('/admin/workbench/preview','POST',{revision:draft.revision},session.csrfToken);
     const d = await api<CatalogDraft>('/admin/catalog/publish', 'POST', { revision: draft.revision, reason }, session.csrfToken);
     setDraft(d); setReason(''); setEditor(null); setReleases((await api<{ items: CatalogRelease[] }>('/admin/catalog/releases')).items); setNotice('新目录版本已发布，将用于后续新牌局。正在进行的牌局保留原配置。');
   }); };
@@ -84,16 +93,26 @@ export function CatalogManager({ session }: { session: Session }) {
   if (loading) return <p role="status">正在加载内容草稿…</p>;
   if (!draft || !templates) return <section className="admin-paper"><p role="alert">{error || '无法加载目录。'}</p><button onClick={() => void act(load)}>重新加载</button></section>;
   const doc = draft.document;
+  const base = doc.baseRules ?? standard;
+  const modes = (capabilities?.formalModes?.local ?? []).filter(id => id in base.profiles);
+  const mode = modes.includes(preferredMode) ? preferredMode : modes[0] ?? '';
+  const onlineSupported = capabilities?.formalModes?.online.includes(mode) ?? false;
   const preview = editor?.kind === 'cards' ? editor.item.artwork.path : editor?.kind === 'characters' ? editor.item.portrait : '';
   const focus = editor?.kind === 'cards' ? editor.item.artwork.focus : editor?.kind === 'characters' ? editor.item.focus : '50% 50%';
   return <section className="admin-paper admin-content" aria-label="内容管理">
     <div className="admin-section-head"><h2>卡牌配置工作台</h2><span>草稿 #{draft.revision} · {draft.hasChanges ? '有未发布变更' : '与当前版本一致'}</span></div>
-    <p className="admin-muted">当前版本 {draft.baseReleaseId}。设置与图片保存在服务器数据库；发布用于后续新牌局，现有牌局继续使用创建时的配置。</p>
+    <div className="workbench-toolbar"><div><small>当前发布</small><strong>{draft.baseReleaseId}</strong>{draft.legacySalon && <small>此历史版本沿用内置角色目录</small>}</div>
+      <label>当前模式<select value={mode} disabled={busy || !!editor} onChange={e=>{if(canLeaveEditor())setMode(e.target.value)}}>{modes.map(id=><option key={id} value={id}>{(base.modes as Record<string,{name:string}>)[id]?.name ?? id}</option>)}</select></label>
+      <button disabled={busy || !!editor} onClick={()=>{if(group!=='trial' && canLeaveEditor())setGroup('trial')}}>试打</button><button className="admin-primary" disabled={busy || !!editor} onClick={()=>{if(group!=='history' && canLeaveEditor())setGroup('history')}}>发布</button></div>
     {error && <p role="alert" className="content-alert">{error}</p>}{notice && <p role="status" className="content-notice">{notice}</p>}
+    {capabilities && !capabilities.formalModes && <p role="alert" className="content-alert">请将管理端和游戏服务器更新到同一版本，再编辑正式配置。</p>}
     {conflict && <button disabled={busy} onClick={() => void act(async () => { await load(); setEditor(null); setNotice('已重新加载最新草稿，请重新应用需要的修改。'); })}>放弃本地编辑并加载最新草稿</button>}
     {!editor ? <>
-      <nav className="admin-content-tabs" aria-label="内容分类">{([['cards', '卡牌'], ['characters', '角色'], ['packages', '角色包'], ['decks', '牌组'], ['assets', '素材库'], ['history', '发布与回滚']] as const).map(([key, name]) => <button key={key} disabled={busy} aria-current={group === key ? 'page' : undefined} onClick={() => { setGroup(key); setSearch(''); setError(''); setNotice(''); setReason(''); }}>{name}</button>)}</nav>
-      {group === 'packages' && <CharacterPackages session={session} draft={draft} capabilities={capabilities} onImported={setDraft} />}
+      <nav className="admin-content-tabs" aria-label="内容分类">{([['formalCards','游戏牌'],['formalDecks','牌堆与模式'],['packages','角色与角色包'],['history','发布记录'],['cards','兼容配置']] as const).map(([key, name]) => <button key={key} disabled={busy} aria-current={group === key || (key==='cards' && legacy) ? 'page' : undefined} onClick={() => { if(group!==key && !canLeaveEditor())return; setGroup(key); setSearch(''); setError(''); setNotice(''); setReason(''); }}>{name}</button>)}</nav>
+      {legacy && <><p className="admin-muted">以下配置供兼容角色包房使用。正式牌桌请使用「游戏牌」「牌堆与模式」及「角色与角色包」。</p><nav className="admin-content-tabs" aria-label="兼容配置分类">{([['cards','卡牌'],['characters','角色'],['decks','牌组'],['assets','素材库']] as const).map(([key,label])=><button key={key} disabled={busy} aria-current={group===key?'page':undefined} onClick={()=>{setGroup(key);setSearch('');}}>{label}</button>)}</nav></>}
+      {(group==='formalCards' || group==='formalDecks') && <FormalRules session={session} draft={draft} onDraft={setDraft} page={group==='formalCards'?'cards':'decks'} mode={mode} initialCard={linkedCard}/>}
+      {group==='trial' && <DraftTrial key={mode+'-'+draft.revision} draft={draft} session={session} mode={mode} onlineSupported={onlineSupported} onChecked={setChecked}/>}
+      {group === 'packages' && <CharacterPackages session={session} draft={draft} capabilities={capabilities} onImported={setDraft} mode={mode} onCard={id=>{setLinkedCard(id);setGroup('formalCards');}} />}
       {(group === 'cards' || group === 'characters') && <>
         <div className="admin-search"><label>搜索内容<input value={search} onChange={e => setSearch(e.target.value)} placeholder="名称或标识" /></label><button disabled={busy} onClick={() => {
           if (group === 'cards') open({ kind: 'cards', item: { ...structuredClone(templates.cards[0]), id: '', name: '新卡牌' }, create: true });
@@ -106,11 +125,12 @@ export function CatalogManager({ session }: { session: Session }) {
       {group === 'decks' && <div className="admin-card-list">{Object.entries(doc.decks).map(([id, cards]) => <article key={id}><h3>{id === 'basic' ? '基础牌组' : '军争牌组'}</h3><p>{cards.length} 张牌 · 花色、点数、卡牌类型逐张配置</p><button onClick={() => { setEditor({ kind: 'decks', id, items: structuredClone(cards) }); setReason(''); }}>编辑牌组 {id}</button></article>)}</div>}
       {group === 'assets' && <><label className="content-upload">上传图片（PNG/JPEG，≤5 MB）<input type="file" accept="image/png,image/jpeg" disabled={busy} onChange={e => { upload(e.target.files?.[0]); e.target.value = ''; }} /></label><p className="admin-muted">显示最近100张图片。历史发布版本引用的素材会永久保留；未引用素材可填写原因后清理。</p><label>素材删除原因<input maxLength={500} value={reason} onChange={e => setReason(e.target.value)} /></label><div className="admin-asset-grid">{assets.map(a => <article key={a.id}><img loading="lazy" src={`${assetURL(a.id)}/thumbnail`} alt="已上传素材" /><p>{a.width} × {a.height} · {Math.ceil(a.bytes / 1024)} KB</p><small>{a.published ? '历史发布引用' : '未发布'} · {a.id.slice(0, 12)}</small><button disabled={busy || a.published || !reason.trim()} onClick={() => void act(async () => { await api(`/admin/assets/${a.id}`, 'DELETE', { reason }, session.csrfToken); setAssets(v => v.filter(x => x.id !== a.id)); setNotice('未引用素材已删除。'); })}>删除未引用图片</button></article>)}</div></>}
       {group === 'history' && <>
-        <p>发布前会检查行为模板、装备、牌组引用和图片。回滚保留历史版本及其图片；有未发布草稿时不能回滚。</p>
+        <ReleaseWorkbench draft={draft} session={session} releases={releases} onSaved={setDraft}/>
+        <div className="content-actions"><button disabled={busy} onClick={()=>void act(async()=>{const result=await api<{revision:number}>('/admin/workbench/preview','POST',{revision:draft.revision},session.csrfToken);setChecked(result.revision);})}>预检草稿</button>{checked===draft.revision && <span role="status">草稿 #{checked} 已通过预检</span>}</div>
         <label>发布或回滚原因<textarea maxLength={500} required value={reason} onChange={e => setReason(e.target.value)} /></label>
         <button className="admin-primary" disabled={busy || !draft.hasChanges || !reason.trim()} onClick={publish}>发布当前草稿</button>
         <p className="admin-muted">放弃草稿会清除整批未发布修改，恢复当前发布版；此操作不改变公开目录。</p><button disabled={busy || !draft.hasChanges || !reason.trim()} onClick={discard}>放弃草稿并恢复当前发布版</button>
-        <div className="admin-table-wrap"><table><thead><tr><th>选择</th><th>版本</th><th>创建时间</th><th>内容</th></tr></thead><tbody>{releases.map(r => <tr key={r.id}><td><input aria-label={`选择版本 ${r.id}`} type="radio" name="rollback" checked={rollbackID === r.id} disabled={r.current || busy || draft.hasChanges} onChange={() => setRollbackID(r.id)} /></td><td>{r.current ? '当前 · ' : ''}{r.id}</td><td>{new Date(r.createdAt).toLocaleString('zh-CN')}</td><td>{r.cards} 类卡牌 · {r.formalCharacters!==undefined&&<>正式 {r.formalCharacters} · </>}兼容 {r.characters}</td></tr>)}</tbody></table></div>
+        <div className="admin-table-wrap"><table><thead><tr><th>选择</th><th>版本</th><th>创建时间</th><th>内容</th></tr></thead><tbody>{releases.map(r => <tr key={r.id}><td><input aria-label={`选择版本 ${r.id}`} type="radio" name="rollback" checked={rollbackID === r.id} disabled={r.current || busy || draft.hasChanges} onChange={() => setRollbackID(r.id)} /></td><td>{r.current ? '当前 · ' : ''}{r.id}</td><td>{new Date(r.createdAt).toLocaleString('zh-CN')}</td><td>正式 {r.formalCards} 类游戏牌 · {r.formalCharacters} 位角色<br/>兼容 {r.cards} 类牌 · {r.characters} 位角色</td></tr>)}</tbody></table></div>
         <button disabled={busy || draft.hasChanges || !rollbackID || !reason.trim()} onClick={rollback}>回滚到所选版本</button>
       </>}
     </> : <form onSubmit={save} aria-label="内容编辑表单">

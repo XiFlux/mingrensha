@@ -1,10 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHARACTERS } from '../game/characters';
 import { skillsOf } from '../game/skills';
-import type { BoardCue } from '../game/types';
+import type { BoardCue, Player } from '../game/types';
+import { packageCharacter } from '../packages/catalog';
 
 let names: Map<string, string> | undefined;
-function skillName(id: string) {
+function skillName(id: string, actor?: Player) {
+  const skills = actor?.packSheet?.skills ?? (actor && packageCharacter(actor.charId)?.skills);
+  const own = skills?.find(skill => skill.id === id);
+  if (own) return own.name;
   if (!names) {
     names = new Map([['bahu', '跋扈']]);
     for (const character of CHARACTERS) {
@@ -14,11 +18,11 @@ function skillName(id: string) {
   return names.get(id);
 }
 
-interface Flash { name: string; key: number }
+interface Flash { name: string; key: number; skill: string; guardBroken?: boolean }
 interface TimedFlash extends Flash { pid: number; until: number }
 const displayMs = 1200;
 
-export function useSkillActivations(history: BoardCue[] | undefined, connected: boolean, freshGame: boolean) {
+export function useSkillActivations(history: BoardCue[] | undefined, players: Player[], connected: boolean, freshGame: boolean) {
   const latest = history?.[history.length - 1]?.id ?? 0;
   const seen = useRef(freshGame ? 0 : latest);
   const wasConnected = useRef(connected);
@@ -39,11 +43,13 @@ export function useSkillActivations(history: BoardCue[] | undefined, connected: 
     const lastSkill = new Map<number, string>();
     for (const cue of history ?? []) {
       if (cue.id <= previous || cue.kind !== 'skill-activation') continue;
+      const actor = players[cue.pid];
+      if (actor && packageCharacter(actor.charId)?.presentation?.effects?.['banner.' + cue.skill]?.preset === 'none') continue;
       // A single area attack can apply the same passive to several targets.
       if (lastSkill.get(cue.pid) === cue.skill) continue;
       lastSkill.set(cue.pid, cue.skill);
-      const name = skillName(cue.skill);
-      if (name) added.push({pid: cue.pid, key: cue.id, name});
+      const name = skillName(cue.skill, players[cue.pid]);
+      if (name) added.push({pid: cue.pid, key: cue.id, name, skill: cue.skill, guardBroken: cue.guardBroken});
     }
     if (!added.length) return;
     const now = performance.now();
@@ -57,7 +63,7 @@ export function useSkillActivations(history: BoardCue[] | undefined, connected: 
       }
       return queue;
     });
-  }, [history, latest, connected]);
+  }, [history, players, latest, connected]);
 
   useEffect(() => {
     if (!pending.length) return;

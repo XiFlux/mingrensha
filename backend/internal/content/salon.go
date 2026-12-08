@@ -29,15 +29,18 @@ type SkinForm struct {
 	Focus    string `json:"focus,omitempty"`
 }
 type Skin struct {
-	ID           string              `json:"id"`
-	Name         string              `json:"name"`
-	Portrait     string              `json:"portrait,omitempty"`
-	Focus        string              `json:"focus,omitempty"`
-	Forms        map[string]SkinForm `json:"forms,omitempty"`
-	Voices       map[string]string   `json:"voices,omitempty"`
-	Effects      map[string]string   `json:"effects,omitempty"`
-	PackageRef   *PackageRef         `json:"packageRef,omitempty"`
-	Dependencies map[string]string   `json:"dependencies,omitempty"`
+	ID             string              `json:"id"`
+	Name           string              `json:"name"`
+	Portrait       string              `json:"portrait,omitempty"`
+	FullPortrait   string              `json:"fullPortrait,omitempty"`
+	Focus          string              `json:"focus,omitempty"`
+	GalleryOffsetX int                 `json:"galleryOffsetX,omitempty"`
+	PortraitInset  []int               `json:"portraitInset,omitempty"`
+	Forms          map[string]SkinForm `json:"forms,omitempty"`
+	Voices         map[string]string   `json:"voices,omitempty"`
+	Effects        map[string]string   `json:"effects,omitempty"`
+	PackageRef     *PackageRef         `json:"packageRef,omitempty"`
+	Dependencies   map[string]string   `json:"dependencies,omitempty"`
 }
 type PackageEntry struct {
 	Kind        string `json:"kind"`
@@ -381,6 +384,14 @@ func ValidateSalonCharacter(c Character) error {
 	return nil
 }
 func ValidateSkin(s Skin) error {
+	if s.GalleryOffsetX != 0 && (len(s.PortraitInset) != 4 || s.GalleryOffsetX < -100 || s.GalleryOffsetX > 100) {
+		return fmt.Errorf("画廊偏移须配合角色牌裁切，且不超过一个卡面宽度")
+	}
+	if inset := s.PortraitInset; inset != nil {
+		if len(inset) != 4 || slices.Min(inset) < 0 || slices.Max(inset) >= 100 || inset[0]+inset[2] >= 100 || inset[1]+inset[3] >= 100 {
+			return fmt.Errorf("皮肤裁切须为上、右、下、左四个有效百分比")
+		}
+	}
 	if !component.MatchString(s.ID) || !Text(s.Name, 1, 40) || (s.Focus != "" && !ValidFocus(s.Focus)) || len(s.Forms) > 16 || len(s.Voices) > 128 || len(s.Effects) > 64 {
 		return fmt.Errorf("皮肤资料无效 %s", s.ID)
 	}

@@ -74,6 +74,9 @@ func settleCai(args ...V) V {
 		if truth(field(vnext, "dying")) {
 			break
 		}
+		if field(vnext, "caiEnd") == "beforeEnd" {
+			return completeEndTurn(object(spread{vnext}, pair{"caiEnd", undef}))
+		}
 		if truth(binary("===", field(vnext, "caiEnd"), "gifts")) {
 			vnext = object(spread{vnext}, pair{"caiEnd", "refilled"})
 			for _, tmp50 := range items(field(vnext, "players")) {

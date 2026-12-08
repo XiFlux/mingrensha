@@ -55,6 +55,11 @@ func pauseTurnForKatsuragi(args ...V) V {
 }
 func interruptedTurnStage(args ...V) V {
 	var vs V = argument(args, 0)
+	for _, frame := range items(field(vs, "combatStack")) {
+		if field(frame, "kind") == turnLossReclaim {
+			return "end"
+		}
+	}
 	var isContinuation V = fn(func(args ...V) V {
 		var vp V = argument(args, 0)
 		return or(binary("===", field(vp, "type"), "turnStep"), func() V { return binary("===", field(vp, "type"), "buildingRewards") })

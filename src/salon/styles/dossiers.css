@@ -122,9 +122,6 @@
 .skill-wording summary { width: fit-content; cursor: pointer; font: 500 12px/1.65 var(--sans); text-decoration: underline; text-underline-offset: 3px; }
 .skill-dossier .skill-wording summary { color: #725039; }
 .skill-dossier .skill-wording[open] p { border-left: 2px solid #b39468; padding-left: 8px; font-size: 13px; }
-.skill-dossier .luxun-types { background: #e5d4b4; border-color: #ad9472; margin: 0 0 12px; }
-.skill-dossier .luxun-types :is(p, b) { color: #584936; }
-.skill-dossier .luxun-types .done { color: #85452d; }
 
 .role-guess-menu .guess-options { display: grid; grid-template-columns: repeat(3, 1fr); }
 .role-guess-menu .guess-option { flex-direction: column; justify-content: center; gap: 5px; min-height: 76px; background: #303532; }
@@ -147,3 +144,16 @@
 .print-forms button { color: #e8dac5; background: transparent; padding: 4px 7px; border: 1px solid transparent; font: 500 12px/1.5 var(--sans); cursor: pointer; }
 .print-forms button[aria-pressed=true] { background: #dbc49d; border-color: #b99a67; color: #2d241e; }
 .portrait-print .sheet-close { position: absolute; right: 9px; top: 9px; background: #1b1918df; }
+
+.skill-card-name { flex-wrap:wrap; }
+.skill-status { display:inline-flex; align-items:center; gap:3px; margin-inline-start:auto; padding:2px 6px;
+  border:1px solid #927b51; border-radius:3px; background:#2a3830; color:#f5dcab;
+  font:600 11px/1.35 var(--sans); font-variant-numeric:tabular-nums; }
+.skill-status i { padding:0 2px; font-style:normal; }
+.skill-status i[data-off=true] { color:#b4b7ab; text-decoration:line-through; }
+.card-detail .cd-rules { margin:4px 12px 8px; pointer-events:auto; }
+.cd-rules summary { cursor:pointer; color:#725039; font:500 12px/1.55 var(--sans); }
+.cd-rules dl { margin:4px 0; }
+.floor-pips { display:inline-flex; gap:1px; flex-direction:column-reverse; margin-right:2px; }
+.skill-status .floor-pips i { width:9px; height:2px; padding:0; background:#687066; }
+.skill-status .floor-pips i[data-built=true] { background:#f0cb85; }

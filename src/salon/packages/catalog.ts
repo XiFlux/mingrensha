@@ -1,3 +1,4 @@
+import { downloadPublished, restoreSnapshotMedia } from './releaseCache';
 import { useSyncExternalStore } from 'react';
 import { forgetLease, metaKey, readMeta, releaseMatch, resumesHere, retainMatch, startMatchCleanup, whenUnclaimed } from './matchRetention';
 import { callLocalEngine } from '../../local-engine/client';
@@ -10,7 +11,7 @@ export interface PackageVoice { id:string; skill:string; text:string; asset:stri
 interface Fingerprint {id:string;version:string;checksum:string}
 export interface PackageSkin {
   packageRef?:Fingerprint;
-  id:string; name:string; portrait?:string; focus?:string;
+  id:string; name:string; portrait?:string; fullPortrait?:string; focus?:string; portraitInset?:number[]; galleryOffsetX?:number;
   forms?:Record<string,{portrait?:string;focus?:string}>;
   voices?:Record<string,string>; effects?:Record<string,string>;
 }
@@ -34,8 +35,10 @@ export interface BaseRules {
   decks:Record<DeckKind,Card[]>;
 }
 let baseRules:BaseRules|undefined;
+const restoreBaseRules = (base?: BaseRules) => base && callLocalEngine<BaseRules>('salon/restoreBaseRules', [base]);
 export const installedBaseRules=()=>active.baseRules??baseRules;
 let official = emptyCatalog;
+let bundledCatalog = emptyCatalog;
 let local = emptyCatalog;
 let active = emptyCatalog;
 let roomKey = '';
@@ -76,6 +79,10 @@ export function chooseLocalSkin(character:PackageCharacter,id:string) {
 }
 const byId = (c:Catalog,id:string)=>c.characters.find(c=>c.id===id);
 export const packageCharacter = (id:string)=>byId(active,id);
+export function effectArt(character: PackageCharacter | undefined, binding: string) {
+  if (!character) return undefined;
+  return chosenSkin(character)?.effects?.[binding] ?? character.presentation?.effects?.[binding]?.asset;
+}
 export function portraitFor(c:PackageCharacter,form='default',skin=chosenSkin(c)) {
   const base = c.skins?.find(s=>s.id===c.defaultSkin);
   const original = form==='awakened' ? {name:c.awakenedName,portrait:c.awakenedPortrait} :
@@ -83,8 +90,19 @@ export function portraitFor(c:PackageCharacter,form='default',skin=chosenSkin(c)
   const variants = [skin?.forms?.[form]?.portrait, form==='default' ? skin?.portrait : undefined,
     base?.forms?.[form]?.portrait, original?.portrait, base?.portrait, c.portrait];
   const portraits = [...new Set(variants.filter((v):v is string=>Boolean(v)))];
-  return {name:original?.name??c.name,portrait:portraits[0]??'',fallbacks:portraits.slice(1),
-    focus:skin?.forms?.[form]?.focus ?? (form==='default'?skin?.focus:undefined) ?? base?.forms?.[form]?.focus ?? c.focus};
+  const focus=skin?.forms?.[form]?.focus ?? (form==='default'?skin?.focus:undefined) ?? base?.forms?.[form]?.focus ?? c.focus;
+  const frameSkin=skin?.portrait===portraits[0]?skin:base?.portrait===portraits[0]?base:undefined;
+  const inset=form==='default'?frameSkin?.portraitInset:undefined;
+  const framed=(edges:number[])=>({objectPosition:focus,objectViewBox:'inset('+edges.map(v=>v+'%').join(' ')+')'});
+  const frameStyle=inset ? framed(inset) : {objectPosition:focus};
+  let galleryStyle=frameStyle;
+  if (inset && frameSkin?.galleryOffsetX) {
+    const [top,right,bottom,left]=inset;
+    const dx=Math.max(-right,Math.min(left,(100-left-right)*frameSkin.galleryOffsetX/100));
+    galleryStyle=framed([top,right+dx,bottom,left-dx]);
+  }
+  const fullPortrait=form==='default'?frameSkin?.fullPortrait:undefined;
+  return {name:original?.name??c.name,portrait:portraits[0]??'',fullPortrait,fallbacks:portraits.slice(1),focus,frameStyle,galleryStyle};
 }
 export function voiceAssets(key:string) {
   const split = key.indexOf('/');
@@ -201,14 +219,7 @@ export function exactPublishedCatalog(id:string){
 }
 async function publishedCatalog(bundled:Catalog):Promise<Catalog> {
   if(import.meta.env.MODE==='portable' || location.hostname==='salon.localhost' || location.protocol==='file:')return bundled;
-  // Static previews and disconnected portable mirrors use the downloaded release.
-  let current:Response;
-  try{current=await fetch('/api/v1/catalog/current',{signal:AbortSignal.timeout(2500)});}catch{return bundled;}
-  if(!current.ok||!current.headers.get('Content-Type')?.includes('json'))return bundled;
-  const body=await current.json();
-  const id=current.headers.get('ETag')?.replace(/^W\//,'').replace(/"/g,'')??body.releaseId??body.id;
-  if(!id)return bundled;
-  try{return await exactPublishedCatalog(id);}catch(error){if((error as {status?:number}).status===404)return bundled;throw error;}
+  return downloadPublished(bundled,validate);
 }
 export const catalogInstalled=()=>revision>0;
 let prepared:Promise<void>|undefined;
@@ -220,20 +231,25 @@ export function preparePackageCatalog(){
     // A standalone core can be distributed without any installed package.
     if(fetched.status===404)official=emptyCatalog;
     else { if(!fetched.ok)throw Error('角色目录下载失败。');official=validate(await fetched.json()); }
+    bundledCatalog=official;
     official=await publishedCatalog(official);
-    if(official.baseRules)baseRules=official.baseRules;
+    // A previously published custom release can still be active after an upgrade.
+    baseRules=restoreBaseRules(official.baseRules)??definition;
     const records=typeof indexedDB==='undefined'?[]:await storedPackages().catch(()=>[]);
     for(const stored of records){
+      const previous=installed.get(stored.id);
+      if(previous?.sha===stored.sha)continue;
       const entry=materialize(stored.bytes);
       installed.set(entry.id,entry);
+      previous?.urls.forEach(releaseBlob);
     }
     local=compose(installed.values());
     activate(local);
-    await restoreSavedMatch();
     startMatchCleanup(
       () => withStore('matches', 'readonly', store => store.getAllKeys()),
       deleteSnapshot,
     );
+    await restoreSavedMatch();
   })().catch(e=>{prepared=undefined;throw e;});
 }
 let mutation=Promise.resolve();
@@ -287,7 +303,7 @@ export function pinRoomCatalog(key:string,characters:PackageCharacter[],members:
   const changedSkins=skins.size!==roomSkins.size || [...skins].some(([id,skin])=>roomSkins.get(id)!==skin);
   if(!changed&&!changedSkins)return;
   if(changed){
-    const pinned:Catalog={...emptyCatalog,id:catalogId,rulesDigest,characters,baseRules:lockedBase};
+    const pinned:Catalog={...emptyCatalog,id:catalogId,rulesDigest,characters,baseRules:restoreBaseRules(lockedBase)};
     callLocalEngine('salon/installCatalog',[pinned]);active=pinned;
   }
   roomKey=key;roomSkins=skins;announce();
@@ -329,17 +345,34 @@ async function restoreSavedMatch(){
   try{
     const raw=sessionStorage.getItem(stateKey);if(!raw){await discardLocalMatch();return;}
     const record=await withStore<FrozenMatch|undefined>('matches','readonly',s=>s.get(meta.id));
+    if(!record && meta.catalog!==local.id)throw Error('缺少这局使用的角色目录。');
     const replacements=new Map<string,string>();
     if(record){
+      if(import.meta.env.MODE!=='portable' && location.hostname!=='salon.localhost' && location.protocol!=='file:') {
+        const repaired=await restoreSnapshotMedia(record.catalog,bundledCatalog).catch(()=>new Map<string,string>());
+        for(const [path,source] of repaired)replacements.set(path,source);
+      }
       for(const [old,blob] of record.media){const fresh=keepBlob(blob);replacements.set(old,fresh);originalURL.set(fresh,old);recoveredURLs.push(fresh);}
-      const fix=(_k:string,v:unknown)=>typeof v==='string'?(replacements.get(v)??v):v;
-      const catalog=JSON.parse(JSON.stringify(record.catalog),fix) as Catalog;
-      pinnedSkins=record.skins;activate(catalog);
-    }else if(meta.catalog!==local.id){await discardLocalMatch();return;}
-    const saved=JSON.parse(raw,(_k,v)=>typeof v==='string'?(replacements.get(v)??v):v) as {id:string;state:GameState};
-    if(saved.id!==meta.id||!saved.state?.players?.length){await discardLocalMatch();return;}
-    recovered={id:meta.id,config:meta.config,state:saved.state};liveMatch=meta.id;
-  }catch{await discardLocalMatch();}
+    }
+    const replaceURLs=(_key:string,value:unknown)=>typeof value==='string'?(replacements.get(value)??value):value;
+    const saved=JSON.parse(raw,replaceURLs) as {id:string;state:GameState};
+    if(saved.id!==meta.id||!saved.state?.players?.length)throw Error('对局数据不完整。');
+    const state=callLocalEngine<GameState>('salon/restoreDuelState',[saved.state]);
+    if(record){
+      const catalog=JSON.parse(JSON.stringify(record.catalog),replaceURLs) as Catalog;
+      catalog.baseRules=restoreBaseRules(catalog.baseRules);
+      activate(catalog);
+      pinnedSkins=record.skins;
+    }
+    recovered={id:meta.id,config:meta.config,state};liveMatch=meta.id;
+  }catch(error){
+    // The source snapshot and its session references are needed for another attempt.
+    recoveredURLs.forEach(releaseBlob);
+    recoveredURLs=[];
+    originalURL.clear();
+    const reason=error instanceof Error?error.message:'读取对局时出错。';
+    throw Error('暂时无法继续对局，原存档已保留。'+reason);
+  }
 }
 export const recoveredMatch=()=>recovered;
 export function rememberMatch(id:string,config:GameConfig) {

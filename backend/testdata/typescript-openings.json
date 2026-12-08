@@ -67,7 +67,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -76,6 +75,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
+            "role": null,
             "modePrepareDone": false,
             "normalDraws": 1
           },
@@ -116,7 +116,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -124,7 +123,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 2,
@@ -163,7 +163,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -171,7 +170,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 3,
@@ -210,7 +210,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -218,7 +217,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 4,
@@ -257,7 +257,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -265,7 +264,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 5,
@@ -304,7 +304,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -312,7 +311,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           }
         ],
         "deck": [
@@ -518,7 +518,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 1,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -554,6 +553,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -567,10 +567,10 @@
               "kind": "tao",
               "suit": "diamond",
               "rank": 2
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -584,14 +584,14 @@
               "kind": "wuzhong",
               "suit": "club",
               "rank": 9
-            },
-            "id": 2
+            }
           }
         ],
         "cardMoveSeq": 2,
         "anliuMode": false,
         "rng": 771452682,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -685,7 +685,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": "commander",
             "roleOpen": true,
             "meng": false,
             "chongyan": false,
@@ -694,6 +693,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
+            "role": "commander",
             "modePrepareDone": false,
             "normalDraws": 1
           },
@@ -734,7 +734,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": "rebel",
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -742,7 +741,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": "rebel"
           },
           {
             "id": 2,
@@ -781,7 +781,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": "staff",
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -789,7 +788,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": "staff"
           },
           {
             "id": 3,
@@ -828,7 +828,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": "agent",
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -836,7 +835,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": "agent"
           },
           {
             "id": 4,
@@ -875,7 +875,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": "rebel",
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -883,7 +882,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": "rebel"
           }
         ],
         "deck": [
@@ -1359,7 +1359,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 1,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -1395,6 +1394,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -1408,10 +1408,10 @@
               "kind": "tao",
               "suit": "diamond",
               "rank": 2
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -1425,14 +1425,14 @@
               "kind": "shan",
               "suit": "diamond",
               "rank": 11
-            },
-            "id": 2
+            }
           }
         ],
         "cardMoveSeq": 2,
         "anliuMode": false,
         "rng": -1527010498,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -1520,7 +1520,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -1529,6 +1528,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
+            "role": null,
             "modePrepareDone": false,
             "normalDraws": 1
           },
@@ -1569,7 +1569,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": true,
             "chongyan": false,
@@ -1577,7 +1576,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 2,
@@ -1616,7 +1616,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -1624,7 +1623,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 3,
@@ -1663,7 +1663,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": true,
             "chongyan": false,
@@ -1671,7 +1670,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 4,
@@ -1710,7 +1710,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -1718,7 +1717,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 5,
@@ -1757,7 +1757,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": true,
             "chongyan": false,
@@ -1765,7 +1764,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           }
         ],
         "deck": [
@@ -2217,7 +2217,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 1,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -2289,6 +2288,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -2302,10 +2302,10 @@
               "kind": "mirror",
               "suit": "spade",
               "rank": 1
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -2319,10 +2319,10 @@
               "kind": "shan",
               "suit": "diamond",
               "rank": 6
-            },
-            "id": 2
+            }
           },
           {
+            "id": 3,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -2336,10 +2336,10 @@
               "kind": "sha",
               "suit": "club",
               "rank": 4
-            },
-            "id": 3
+            }
           },
           {
+            "id": 4,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -2353,10 +2353,10 @@
               "kind": "car",
               "suit": "heart",
               "rank": 13
-            },
-            "id": 4
+            }
           },
           {
+            "id": 5,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -2370,14 +2370,14 @@
               "kind": "shan",
               "suit": "diamond",
               "rank": 3
-            },
-            "id": 5
+            }
           }
         ],
         "cardMoveSeq": 5,
         "anliuMode": false,
         "rng": -243080070,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -2459,7 +2459,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -2468,6 +2467,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
+            "role": null,
             "modePrepareDone": false,
             "normalDraws": 1
           },
@@ -2508,7 +2508,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -2516,7 +2515,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 2,
@@ -2555,7 +2555,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -2563,7 +2562,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 3,
@@ -2602,7 +2602,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -2610,7 +2609,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 4,
@@ -2649,7 +2649,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -2657,7 +2656,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 5,
@@ -2696,7 +2696,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -2704,7 +2703,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           }
         ],
         "deck": [
@@ -3162,7 +3162,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 2,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -3204,6 +3203,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -3217,10 +3217,10 @@
               "kind": "sha",
               "suit": "heart",
               "rank": 12
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -3234,10 +3234,10 @@
               "kind": "shan",
               "suit": "diamond",
               "rank": 5
-            },
-            "id": 2
+            }
           },
           {
+            "id": 3,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -3251,10 +3251,10 @@
               "kind": "shan",
               "suit": "heart",
               "rank": 9
-            },
-            "id": 3
+            }
           },
           {
+            "id": 4,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -3268,14 +3268,14 @@
               "kind": "nanman",
               "suit": "spade",
               "rank": 11
-            },
-            "id": 4
+            }
           }
         ],
         "cardMoveSeq": 4,
         "anliuMode": false,
         "rng": -243080069,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -3333,7 +3333,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -3342,6 +3341,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
+            "role": null,
             "modePrepareDone": false,
             "huomoPrep": true
           },
@@ -3382,7 +3382,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -3390,7 +3389,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 2,
@@ -3429,7 +3429,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -3437,7 +3436,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 3,
@@ -3476,7 +3476,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -3484,7 +3483,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 4,
@@ -3523,7 +3523,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -3531,7 +3530,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 5,
@@ -3570,7 +3570,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -3578,7 +3577,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           }
         ],
         "deck": [
@@ -4053,11 +4053,11 @@
         "pending": null,
         "effectQueue": [],
         "skillPrompt": {
-          "type": "huomo",
+          "picks": [],
           "source": 0,
-          "when": "prepare",
           "target": null,
-          "picks": []
+          "type": "huomo",
+          "when": "prepare"
         },
         "huidi": null,
         "rescueReturn": null,
@@ -4066,7 +4066,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 0,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -4094,7 +4093,8 @@
         "cardMoveSeq": 0,
         "anliuMode": false,
         "rng": -263339943,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -4164,7 +4164,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -4173,6 +4172,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
+            "role": null,
             "modePrepareDone": false,
             "normalDraws": 1
           },
@@ -4213,7 +4213,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -4221,7 +4220,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 2,
@@ -4260,7 +4260,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -4268,7 +4267,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 3,
@@ -4307,7 +4307,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -4315,7 +4314,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 4,
@@ -4354,7 +4354,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -4362,7 +4361,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 5,
@@ -4401,7 +4401,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -4409,7 +4408,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           }
         ],
         "deck": [
@@ -4879,7 +4879,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 1,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -4915,6 +4914,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -4928,10 +4928,10 @@
               "kind": "shinjibag",
               "suit": "diamond",
               "rank": 3
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -4945,14 +4945,14 @@
               "kind": "sha",
               "suit": "club",
               "rank": 10
-            },
-            "id": 2
+            }
           }
         ],
         "cardMoveSeq": 2,
         "anliuMode": false,
         "rng": -263339156,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -5022,7 +5022,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5038,6 +5037,7 @@
               "xigu": true,
               "luanquan": false
             },
+            "role": null,
             "modePrepareDone": false,
             "normalDraws": 1
           },
@@ -5078,7 +5078,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5086,7 +5085,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 2,
@@ -5125,7 +5125,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5133,7 +5132,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 3,
@@ -5172,7 +5172,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5180,7 +5179,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 4,
@@ -5219,7 +5219,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5227,7 +5226,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 5,
@@ -5266,7 +5266,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5274,7 +5273,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           }
         ],
         "deck": [
@@ -5744,7 +5744,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 1,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -5780,6 +5779,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -5793,10 +5793,10 @@
               "kind": "shan",
               "suit": "diamond",
               "rank": 11
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -5810,14 +5810,14 @@
               "kind": "vest",
               "suit": "club",
               "rank": 7
-            },
-            "id": 2
+            }
           }
         ],
         "cardMoveSeq": 2,
         "anliuMode": false,
         "rng": -263339150,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -5875,7 +5875,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5885,16 +5884,17 @@
             "wanzunUsed": false,
             "turns": 1,
             "wjw": {
-              "lost": 0,
               "converted": 0,
               "dealt": 0,
-              "prepDone": true,
               "hitStreak": 0,
+              "hitThisTurn": false,
+              "kaigeUsed": false,
+              "lost": 0,
               "missStreak": 0,
               "mission": "pending",
-              "kaigeUsed": false,
-              "hitThisTurn": false
+              "prepDone": true
             },
+            "role": null,
             "modePrepareDone": false
           },
           {
@@ -5934,7 +5934,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5942,7 +5941,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 2,
@@ -5981,7 +5981,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -5989,7 +5988,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 3,
@@ -6028,7 +6028,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -6036,7 +6035,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 4,
@@ -6075,7 +6075,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -6083,7 +6082,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           },
           {
             "id": 5,
@@ -6122,7 +6122,6 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
             "meng": false,
             "chongyan": false,
@@ -6130,7 +6129,8 @@
             "huidiUsed": false,
             "anliuUsed": false,
             "wanzunUsed": false,
-            "turns": 0
+            "turns": 0,
+            "role": null
           }
         ],
         "deck": [
@@ -6605,9 +6605,9 @@
         "pending": null,
         "effectQueue": [],
         "skillPrompt": {
-          "type": "guilu",
+          "max": 4,
           "source": 0,
-          "max": 4
+          "type": "guilu"
         },
         "huidi": null,
         "rescueReturn": null,
@@ -6616,7 +6616,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 0,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -6644,7 +6643,8 @@
         "cardMoveSeq": 0,
         "anliuMode": false,
         "rng": -263339178,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -6700,8 +6700,9 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
+            "logicalSeat": 3,
+            "team": "beta",
             "meng": false,
             "chongyan": false,
             "yuhuo": false,
@@ -6709,8 +6710,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 0,
-            "logicalSeat": 3,
-            "team": "beta",
+            "role": null,
             "normalDraws": 0
           },
           {
@@ -6756,8 +6756,9 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
+            "logicalSeat": 4,
+            "team": "alpha",
             "meng": false,
             "chongyan": false,
             "yuhuo": false,
@@ -6765,8 +6766,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 0,
-            "logicalSeat": 4,
-            "team": "alpha",
+            "role": null,
             "normalDraws": 0
           },
           {
@@ -6824,8 +6824,9 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
+            "logicalSeat": 1,
+            "team": "alpha",
             "meng": false,
             "chongyan": false,
             "yuhuo": false,
@@ -6833,10 +6834,9 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
-            "logicalSeat": 1,
-            "team": "alpha",
-            "normalDraws": 1,
-            "modePrepareDone": false
+            "role": null,
+            "modePrepareDone": false,
+            "normalDraws": 1
           },
           {
             "id": 3,
@@ -6875,8 +6875,9 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
+            "logicalSeat": 2,
+            "team": "beta",
             "meng": false,
             "chongyan": false,
             "yuhuo": false,
@@ -6885,17 +6886,16 @@
             "wanzunUsed": false,
             "turns": 0,
             "wjw": {
-              "lost": 0,
               "converted": 0,
               "dealt": 0,
-              "prepDone": false,
               "hitStreak": 0,
+              "kaigeUsed": false,
+              "lost": 0,
               "missStreak": 0,
               "mission": "pending",
-              "kaigeUsed": false
+              "prepDone": false
             },
-            "logicalSeat": 2,
-            "team": "beta",
+            "role": null,
             "normalDraws": 0
           }
         ],
@@ -7408,7 +7408,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 2,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -7450,6 +7449,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -7463,10 +7463,10 @@
               "kind": "wanjian",
               "suit": "heart",
               "rank": 4
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -7480,10 +7480,10 @@
               "kind": "sha",
               "suit": "club",
               "rank": 12
-            },
-            "id": 2
+            }
           },
           {
+            "id": 3,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -7497,14 +7497,14 @@
               "kind": "sha",
               "suit": "spade",
               "rank": 3
-            },
-            "id": 3
+            }
           }
         ],
         "cardMoveSeq": 3,
         "anliuMode": false,
         "rng": -1527012305,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     },
     {
@@ -7571,8 +7571,9 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
+            "logicalSeat": 2,
+            "team": "farmers",
             "meng": false,
             "chongyan": false,
             "yuhuo": false,
@@ -7580,8 +7581,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 0,
-            "logicalSeat": 2,
-            "team": "farmers",
+            "role": null,
             "normalDraws": 0
           },
           {
@@ -7621,8 +7621,9 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
+            "logicalSeat": 3,
+            "team": "farmers",
             "meng": false,
             "chongyan": false,
             "yuhuo": false,
@@ -7630,8 +7631,7 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 0,
-            "logicalSeat": 3,
-            "team": "farmers",
+            "role": null,
             "normalDraws": 0
           },
           {
@@ -7677,8 +7677,9 @@
             "equips": {},
             "drunk": 0,
             "jiuUsed": false,
-            "role": null,
             "roleOpen": false,
+            "logicalSeat": 1,
+            "team": "landlord",
             "meng": false,
             "chongyan": false,
             "yuhuo": false,
@@ -7686,10 +7687,9 @@
             "anliuUsed": false,
             "wanzunUsed": false,
             "turns": 1,
-            "logicalSeat": 1,
-            "team": "landlord",
-            "normalDraws": 0,
-            "modePrepareDone": true
+            "role": null,
+            "modePrepareDone": true,
+            "normalDraws": 0
           }
         ],
         "deck": [
@@ -8223,13 +8223,13 @@
         "pending": null,
         "effectQueue": [],
         "skillPrompt": {
-          "type": "lianmou",
-          "source": 2,
+          "bonus": 0,
           "queue": [
             0,
             1
           ],
-          "bonus": 0
+          "source": 2,
+          "type": "lianmou"
         },
         "huidi": null,
         "rescueReturn": null,
@@ -8238,7 +8238,6 @@
         "shaUsed": false,
         "table": [],
         "seq": 2,
-        "selectedCardId": null,
         "selectedTargets": [],
         "discardSel": [],
         "log": [
@@ -8286,6 +8285,7 @@
         "takeSeq": 0,
         "cardMoves": [
           {
+            "id": 1,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -8299,10 +8299,10 @@
               "kind": "shan",
               "suit": "diamond",
               "rank": 11
-            },
-            "id": 1
+            }
           },
           {
+            "id": 2,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -8316,10 +8316,10 @@
               "kind": "sniper",
               "suit": "heart",
               "rank": 12
-            },
-            "id": 2
+            }
           },
           {
+            "id": 3,
             "reason": "draw",
             "from": {
               "area": "deck"
@@ -8333,14 +8333,14 @@
               "kind": "shan",
               "suit": "heart",
               "rank": 10
-            },
-            "id": 3
+            }
           }
         ],
         "cardMoveSeq": 3,
         "anliuMode": false,
         "rng": -1527012305,
-        "result": null
+        "result": null,
+        "selectedCardId": null
       }
     }
   ]

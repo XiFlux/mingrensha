@@ -77,11 +77,11 @@ export function DraftTable({room,busy,connected,pick,setPick,confirm,deadline}:{
   return <section className={'net-draft'+(mine?'':' is-waiting')}>
     <header><span className="net-overline">{TEAM_NAMES[teamAt(room.mode,room.you+1)!]} · {face[room.you]}号位</span><h2>{mine?'选择名人':(room.members.find(m=>m.id===d.seat)?.name??'同桌')+' 正在选将'}</h2>{room.clock&&<DecisionClock clock={room.clock} deadline={deadline} placement="sheet"/>}</header>
     {mine?<><div className="net-candidates" aria-label="候选名人">{d.candidates?.map((id,i)=>{const ch=charOf(id),hp=startingHealth(id),data=packageCharacter(id),skin=data?.skins?.find(s=>s.id===(skins[id]??preferredSkin(data!))),p=data?portraitFor(data,"default",skin):ch;return <button key={id} style={{'--seat-i':i} as CSSProperties} aria-label={'选择'+ch.name} aria-pressed={pick===id} onClick={()=>setPick(id)}>
-      <img src={p.portrait} alt="" style={{objectPosition:p.focus}}/><strong>{ch.name}</strong><small>{hp.hp}/{hp.maxHp}</small></button>;})}</div>
+      <img src={p.portrait} alt="" style={p.frameStyle}/><strong>{ch.name}</strong><small>{hp.hp}/{hp.maxHp}</small></button>;})}</div>
       <div className="net-draft-foot">{c&&<details key={c.id} className="net-draft-skills"><summary>{skillsOf(c.id).map(s=>s.name).join(' · ')||'角色技能'} <UiIcon name="info" size={15}/></summary><SkillList id={c.id}/></details>}
       {character&&<SkinPicker id={character.id} value={skinId} disabled={busy||!connected} onChange={v=>setSkins(old=>({...old,[character.id]:v}))}/>}
       <button className="net-primary" disabled={!c||busy||!connected} onClick={()=>confirm(skinId)}>确认选将</button></div></>:
-      <div className="net-picked">{room.members.map(m=><div key={m.id}>{m.charId?<img src={charOf(m.charId).portrait} alt={charOf(m.charId).name} style={{objectPosition:charOf(m.charId).focus}}/>:<i/>}<strong>{m.name}</strong></div>)}</div>}
+      <div className="net-picked">{room.members.map(m=><div key={m.id}>{m.charId?<img src={charOf(m.charId).portrait} alt={charOf(m.charId).name} style={charOf(m.charId).frameStyle}/>:<i/>}<strong>{m.name}</strong></div>)}</div>}
   </section>;
 }
 export function TeamPreparation({view,mode,reduced,connected,busy,command,invite,onBack,deadline}:{

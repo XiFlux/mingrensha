@@ -3,6 +3,7 @@ package current
 import (
 	"fmt"
 	"math"
+	"sort"
 )
 
 func packMissingList(v V) V {
@@ -81,6 +82,9 @@ func doPackageEffect(s, f, step V) (V, V) {
 			return s, 0.
 		}
 		if op == "changeMaxHP" {
+			if ownsMechanic(p, "hand-health-cap") {
+				return s, 0.
+			}
 			cap := max(1., min(128., number(field(p, "maxHp"))+delta))
 			s = packagePlayer(s, id, "maxHp", cap)
 			if hp := number(field(p, "hp")); hp > cap {
@@ -109,7 +113,7 @@ func doPackageEffect(s, f, step V) (V, V) {
 	case "mark":
 		marks := field(p, "packMarks")
 		source := field(field(s, "players"), owner)
-		k := str(field(source, "charId")) + "/" + str(field(f, "skill")) + "/" + key
+		k := packageMarkKey(source, field(f, "skill"), key)
 		delta := number(packageValue(s, f, packField(step, "amount", 1.)))
 		if math.IsNaN(delta) {
 			return s, 0.
@@ -202,6 +206,13 @@ func movePackageCards(s, f, step V) (V, V) {
 		}
 		return sel[str(field(c, "id"))]
 	}
+	return moveSelectedPackageCards(s, from, id, op, op == "discardSuit", take)
+}
+
+// Keep card movement, loss events and discard observers identical for skill
+// effects whether the selection is supplied by a decision or by a locked rule.
+func moveSelectedPackageCards(s, from, id, op V, includeEquipment bool, take func(V) bool) (V, V) {
+	p := field(field(s, "players"), from)
 	dropped := array()
 	faces := array()
 	hand := array()
@@ -219,8 +230,14 @@ func movePackageCards(s, f, step V) (V, V) {
 			hand.values = append(hand.values, c)
 		}
 	}
-	if op == "discardSuit" {
-		for _, slot := range items(method(vObject, "keys", field(p, "equips"))) {
+	if includeEquipment {
+		slots := items(method(vObject, "keys", field(p, "equips")))
+		if op == "discard" {
+			// The locked discard must choose the same slot after JSON restore;
+			// equipment insertion order is not part of a saved card table.
+			sort.Slice(slots, func(i, j int) bool { return str(slots[i]) < str(slots[j]) })
+		}
+		for _, slot := range slots {
 			c := field(equips, slot)
 			if take(c) {
 				add(c, str(slot))

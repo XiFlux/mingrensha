@@ -9,8 +9,8 @@ export async function checkPinnedIdentityRoles(browser, url, bundled) {
   const rollback = { ...bundled, id: 'default-identity-test', baseRules: standard };
   let published = release;
   const context = await browser.newContext({ reducedMotion: 'reduce' });
-  await context.route('**/api/v1/catalog/current', route => route.fulfill({ json: { releaseId: published.id } }));
   await context.route('**/api/v1/catalog/releases/*/manifest', route => {
+    if (route.request().url().endsWith('/current/manifest')) return route.fulfill({json:published});
     const match = [release, rollback].find(r => route.request().url().endsWith('/' + r.id + '/manifest'));
     return route.fulfill(match ? { json: match } : { status: 404 });
   });

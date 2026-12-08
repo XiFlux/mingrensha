@@ -22,7 +22,8 @@ export type DeckCard = { id: string; kind: string; suit: string; rank: number };
 export type CatalogDocument = {
   id: string; schemaVersion: number; cards: CardDefinition[]; characters: CharacterDefinition[]; salonCharacters?:CharacterDefinition[];
   decks: Record<string, DeckCard[]>; modes: unknown; modeBalance: unknown;
+  baseRules?:import('./formalRules').FormalBaseRules;
 };
-export type CatalogDraft = { revision: number; baseReleaseId: string; document: CatalogDocument; updatedAt: string; hasChanges: boolean };
-export type CatalogRelease = { id: string; createdAt: string; cards: number; characters: number; formalCharacters?:number; current: boolean };
+export type CatalogDraft = { revision: number; baseReleaseId: string; document: CatalogDocument; updatedAt: string; hasChanges: boolean; legacySalon?:boolean };
+export type CatalogRelease = { id: string; createdAt: string; cards: number; formalCards: number; characters: number; formalCharacters?:number; current: boolean };
 export type MediaAsset = { id: string; mime: string; width: number; height: number; bytes: number; createdAt: string; published: boolean };

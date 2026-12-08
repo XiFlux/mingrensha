@@ -1,0 +1,20 @@
+{
+  "formatVersion": 2,
+  "kind": "character",
+  "packageId": "org.neutrdice.character.gaoyu_haosi",
+  "version": "1.0.5",
+  "characterId": "gaoyu_haosi",
+  "entry": "character.json",
+  "skillOrder": [
+    "jiaozong",
+    "ruojing"
+  ],
+  "requires": {
+    "engineCapabilities": [
+      "rules.v2",
+      "hand-health-cap",
+      "single-damage-guard"
+    ],
+    "uiCapabilities": []
+  }
+}

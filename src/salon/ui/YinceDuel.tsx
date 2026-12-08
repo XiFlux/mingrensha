@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { CARD_DEFS, RANK_TEXT, SUIT_NAME, SUIT_SYMBOL } from '../game/cards';
-import { charOf, displayOf, formOf } from '../game/characters';
+import { displayOf, formOf } from '../game/characters';
 import type { BoardCue, Card, Player, Suit } from '../game/types';
 import { cardScene } from './CardFace';
 import '../styles/yince-duel.css';
@@ -18,7 +18,7 @@ function Contestant({player, cards, suit, revealed, won}: {
   return <div className="yince-contestant" data-winner={won || undefined}>
     <h3>{actor.name}</h3>
     <div className="yince-portrait">
-      <img src={actor.portrait} alt="" style={{objectPosition:charOf(player.charId).focus}} />
+      <img src={actor.portrait} alt="" style={actor.frameStyle} />
       {won && <strong className="yince-seal" aria-label={actor.name+'胜'}>胜</strong>}
     </div>
     {revealed && <div className="yince-hand" aria-label={actor.name+'弃置'+cards.length+'张'}>

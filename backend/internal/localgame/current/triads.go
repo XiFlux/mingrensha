@@ -10,6 +10,9 @@ func bangzhuUsability(args ...V) V {
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
 		return object(pair{"ok", false}, pair{"reason", "只能在出牌阶段发动"})
 	}
+	if activePunishmentMechanic(vs, pid, punishmentTargeting) && len(items(bangzhuTargets(vs, pid))) == 0 {
+		return object(pair{"ok", false}, pair{"reason", "没有带罚的合法群攻目标"})
+	}
 	if truth(field(vp, "bangzhuUsed")) {
 		return object(pair{"ok", false}, pair{"reason", "本出牌阶段已发动过【帮主】"})
 	}
@@ -91,6 +94,10 @@ func finishBangzhu(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var queue V = bangzhuTargets(vs, pid)
+	if activePunishmentMechanic(vs, pid, punishmentTargeting) && len(items(queue)) == 0 {
+		// Paying HP can remove the last eligible mark before the virtual use.
+		return resume(vs)
+	}
 	var card V = object(pair{"id", concat("bangzhu-", pid, "-", field(vs, "seq"), "")}, pair{"kind", "nanman"}, pair{"suit", "spade"}, pair{"rank", float64(1)}, pair{"virtual", true})
 	var vnext V = pushLog(vs, concat("", nameOf(vs, pid), " 的【帮主】：视为使用【帮派火并】，目标为", or(method(method(queue, "map", fn(func(args ...V) V {
 		var vid V = argument(args, 0)
@@ -99,7 +106,7 @@ func finishBangzhu(args ...V) V {
 	vnext = object(spread{vnext}, pair{"table", array(spread{field(vnext, "table")}, object(pair{"card", card}, pair{"from", pid}, pair{"seq", field(vnext, "seq")}, pair{"note", "帮主"}))}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}, pair{"aim", choose(field(queue, "length"), func() V {
 		return object(pair{"source", pid}, pair{"target", field(queue, float64(0))}, pair{"targets", queue}, pair{"key", field(vnext, "seq")})
 	}, func() V { return nil })}, pair{"pending", object(pair{"type", "aoe"}, pair{"kind", "nanman"}, pair{"source", pid}, pair{"queue", queue})}, pair{"phase", "resolving"})
-	return recordCardUse(vnext, pid, "nanman", queue)
+	return recordCardUse(vnext, pid, card, queue)
 }
 
 /* ---------- 黄金荣：双手牌帮主、妄为、司令技赎路 ---------- */
@@ -112,6 +119,9 @@ func huangBangzhuUsability(args ...V) V {
 	}
 	if truth(or(binary("!==", field(vs, "phase"), "play"), func() V { return binary("!==", field(vs, "turn"), pid) })) {
 		return object(pair{"ok", false}, pair{"reason", "只能在自己的出牌阶段发动"})
+	}
+	if activePunishmentMechanic(vs, pid, punishmentTargeting) && len(items(bangzhuTargets(vs, pid))) == 0 {
+		return object(pair{"ok", false}, pair{"reason", "没有带罚的合法群攻目标"})
 	}
 	if truth(field(vp, "huangBangzhuUsed")) {
 		return object(pair{"ok", false}, pair{"reason", "本出牌阶段已发动【帮主】"})
@@ -232,7 +242,7 @@ func doHuangBangzhu(args ...V) V {
 	})), "join", "、"), func() V { return "无" }), "。"), "system")
 	return recordCardUse(object(spread{vnext}, pair{"table", array(spread{field(vnext, "table")}, object(pair{"card", effect}, pair{"from", pid}, pair{"seq", field(vnext, "seq")}, pair{"note", concat("帮主 · 两张", field(field(cardDefinitions(vs), field(field(cards, float64(0)), "kind")), "name"), "组成")}))}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}, pair{"aim", choose(field(queue, "length"), func() V {
 		return object(pair{"source", pid}, pair{"target", field(queue, float64(0))}, pair{"targets", queue}, pair{"key", field(vnext, "seq")})
-	}, func() V { return nil })}, pair{"pending", object(pair{"type", "aoe"}, pair{"kind", "nanman"}, pair{"source", pid}, pair{"queue", queue})}, pair{"phase", "resolving"}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}), pid, "nanman", queue)
+	}, func() V { return nil })}, pair{"pending", object(pair{"type", "aoe"}, pair{"kind", "nanman"}, pair{"source", pid}, pair{"queue", queue})}, pair{"phase", "resolving"}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}), pid, effect, queue)
 }
 func shuluTargets(args ...V) V {
 	var vs V = argument(args, 0)

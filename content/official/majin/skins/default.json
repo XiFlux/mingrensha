@@ -1,0 +1,7 @@
+{
+  "id": "default",
+  "name": "原画",
+  "portrait": "assets/portraits/majin.webp",
+  "focus": "54% 26%",
+  "portraitInset": [7, 8, 12, 6]
+}

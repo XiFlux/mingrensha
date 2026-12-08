@@ -204,6 +204,9 @@ func inkTypeReveal(args ...V) V {
 func aiInkGamble(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
+	if botKeepsLastHand(vs, pid) {
+		return object(pair{"state", vs})
+	}
 	var need V = argument(args, 2)
 	var ink V = method(playableCards(vs, pid), "find", fn(func(args ...V) V {
 		var vc V = argument(args, 0)

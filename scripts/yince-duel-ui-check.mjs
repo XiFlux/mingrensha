@@ -31,7 +31,10 @@ try {
           if (method!=='salon/createGame') return result;
           const call=(method,...args)=>JSON.parse(native(JSON.stringify({protocol:1,method:'salon/'+method,args}))).value;
           const envelope=JSON.parse(result);
-          let s=call('reducer',envelope.value,{type:'CAI_PASS'});
+          let s=envelope.value;
+          const opening=s.skillPrompt;
+          s=call('reducer',s,opening?.type==='package' && opening.optional
+            ? {type:'PACKAGE_CHOOSE',windowId:opening.windowId,choices:[]} : {type:'CAI_PASS'});
           s.players=s.players.map(p=>({...p,hand:[],equips:{},hp:p.maxHp}));
           s.players[3].hp=1;
           const face=(id,kind,rank)=>({id,kind,rank,suit:'heart'});
@@ -41,16 +44,15 @@ try {
           if (scenario==='loss') s.players[1].hand.push(face('cai-demo-4','shan',6));
           s=call('reducer',{...s,phase:'resolving',pending:{type:'sha',source:1,target:3,dmg:1,black:false,wx:true}},{type:'RESOLVE'});
           if(s.phase==='respond') s=call('reducer',{...s,viewerId:3},{type:'GIVE_UP'});
-          envelope.value=s;
+          envelope.value={...s,viewerId:0};
           return JSON.stringify(envelope);
         };
       }});
     },{scenario,reduced,legacy});
     await page.goto(base+'/?mode=caiyp');
-    const actions=page.getByRole('group',{name:'隐恻',exact:true});
-    await actions.getByRole('button',{name:'发动',exact:true}).click();
-    await actions.getByRole('button',{name:/红桃/}).click();
-    await actions.getByRole('button',{name:'确认弃置'}).click();
+    const decision=page.getByRole('dialog',{name:/隐恻/});
+    await decision.getByRole('button',{name:/红桃/}).click();
+    await decision.getByRole('button',{name:'确定',exact:true}).click();
     const duel=page.locator('.yince-duel');
     await duel.waitFor();
     const invokingSeat=page.locator('[data-pid="0"] .skill-flash strong');

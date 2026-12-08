@@ -112,6 +112,31 @@ async function scanMirrors(version, port) {
   return {bytes: valid[0].bytes, sources: valid.map(result => result.source)};
 }
 
+async function scanOrigin(version) {
+  const bytes = await verifiedManifest('/_art/manifests/' + version + '.json', version, {deadlineMs: 5000});
+  return {bytes, sources: [{base: '/_art/', name: '游戏服务器', idleMs: 45000}]};
+}
+
+function getArtRoute(version, port, github) {
+  const mirror = () => scanMirrors(version, port);
+  const origin = () => scanOrigin(version);
+  const [primary, secondary] = github ? [mirror, origin] : [origin, mirror];
+  let selection, fallback;
+  const trySecondary = () => (fallback ??= secondary());
+  const select = async () => {
+    try {
+      return {...await primary(), trySecondary};
+    } catch (first) {
+      try {
+        return await trySecondary();
+      } catch (second) {
+        throw new Error('GitHub 下载线路和游戏服务器均未取得有效的本版资源清单。' + first.message + '；' + second.message);
+      }
+    }
+  };
+  return () => (selection ??= select());
+}
+
 function parseManifest(bytes) {
   const manifest = JSON.parse(new TextDecoder().decode(bytes));
   if (manifest.schema !== 1 || !Array.isArray(manifest.files) || atob(manifest.key).length !== 32) {
@@ -140,40 +165,59 @@ function objectId(manifest, entry) {
   return manifest.key + '/' + entry.hash;
 }
 
-async function loadObject(entry, key, sources, progress, notify, port) {
+async function loadObject(entry, key, route, progress, notify, port) {
   // Progress counts each byte position once, including when a partial transfer switches mirrors.
   let furthest = 0;
   let lastError;
-  for (const source of [...sources]) {
-    let received = 0;
+  const tried = new Set();
+  async function downloadFrom(sources) {
+    for (;;) {
+      // Stay on the last verified source across objects and concurrent lanes.
+      const source = [route.preferred, ...sources].find(candidate => !tried.has(candidate.base));
+      if (!source) return;
+      tried.add(source.base);
+      let received = 0;
+      try {
+        const packed = await download(source.base + 'blobs/' + entry.hash + '.bin', entry.bytes + 28, {
+          idleMs: source.idleMs ?? 12000,
+          report(size) {
+            received += size;
+            if (received > furthest) {
+              progress.loaded += received - furthest;
+              furthest = received;
+              notify(false);
+            }
+          },
+        });
+        if (packed.length !== entry.bytes + 28 || await sha256(await decrypt(key, packed)) !== entry.hash) {
+          throw new Error('资源内容校验失败');
+        }
+        // A slow result from an older lane cannot undo a newer failover.
+        if (route.preferred !== source && tried.has(route.preferred.base)) {
+          route.preferred = source;
+          port.postMessage({type: 'source', name: source.name});
+        }
+        return packed;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+  }
+  const packed = await downloadFrom(route.sources);
+  if (packed) return packed;
+  if (route.trySecondary) {
     try {
-      const packed = await download(source.base + 'blobs/' + entry.hash + '.bin', entry.bytes + 28, {
-        idleMs: source.name ? 12000 : 45000,
-        report(size) {
-          received += size;
-          if (received > furthest) {
-            progress.loaded += received - furthest;
-            furthest = received;
-            notify(false);
-          }
-        },
-      });
-      if (packed.length !== entry.bytes + 28 || await sha256(await decrypt(key, packed)) !== entry.hash) {
-        throw new Error('资源内容校验失败');
-      }
-      return packed;
-    } catch (error) {
-      lastError = error;
-      if (sources.length > 1 && sources[0] === source) {
-        sources.push(sources.shift());
-        port.postMessage({type: 'source', name: sources[0].name});
-      }
+      const {sources} = await route.trySecondary();
+      const backup = await downloadFrom(sources);
+      if (backup) return backup;
+    } catch {
+      // The final object download error is more specific than an absent backup manifest.
     }
   }
   throw lastError;
 }
 
-async function installObjects(manifest, port, getMirrors) {
+async function installObjects(manifest, port, getRoute) {
   const stored = new Set(await allKeys('objects'));
   const missing = manifest.files.filter(entry => {
     const id = objectId(manifest, entry);
@@ -194,15 +238,16 @@ async function installObjects(manifest, port, getMirrors) {
   }
   notify(true);
   if (!missing.length) return;
-  const sources = getMirrors ? (await getMirrors()).sources : [{base: '/_art/', name: ''}];
-  if (getMirrors) port.postMessage({type: 'source', name: sources[0].name});
+  const selection = await getRoute();
+  const route = {...selection, preferred: selection.sources[0]};
+  port.postMessage({type: 'source', name: route.preferred.name});
   let next = 0;
   let failure;
   async function lane() {
     while (!failure && next < missing.length) {
       const entry = missing[next++];
       try {
-        const packed = await loadObject(entry, key, sources, progress, notify, port);
+        const packed = await loadObject(entry, key, route, progress, notify, port);
         await write(['objects'], tx => tx.objectStore('objects').put(packed, objectId(manifest, entry)));
         progress.completed++;
         notify(true);
@@ -243,13 +288,11 @@ async function prune(currentVersion) {
 }
 
 async function prepare(clientId, version, port, github) {
-  let scan;
-  const getMirrors = github ? () => (scan ??= scanMirrors(version, port)) : null;
+  const getRoute = getArtRoute(version, port, github);
   let manifest = await read('manifests', version);
   let pending = await read('state', 'pending');
   if (!manifest) {
-    const bytes = getMirrors ? (await getMirrors()).bytes :
-      await verifiedManifest('/_art/manifests/' + version + '.json', version);
+    const {bytes} = await getRoute();
     manifest = parseManifest(bytes);
     // A visit to the existing release must preserve the verified part of an interrupted update.
     pending = version;
@@ -258,7 +301,7 @@ async function prepare(clientId, version, port, github) {
       tx.objectStore('state').put(version, 'pending');
     });
   }
-  await installObjects(manifest, port, getMirrors);
+  await installObjects(manifest, port, getRoute);
   // A previously bound page can continue reading the old version until this commits.
   await write(['pages', 'state'], tx => {
     tx.objectStore('pages').put(version, clientId);
@@ -366,12 +409,41 @@ async function serve(request, clientId, path) {
   return new Response(request.method === 'HEAD' ? null : await localBytes(index, entry), {headers});
 }
 
+// Server releases stage verified public media by content hash before switching the local manifest.
+async function serveReleaseResource(request, digest, fallback = () => fetch(request)) {
+  const stored = await caches.match('/_mrs-releases/objects/' + digest, {cacheName: 'mrs-published-releases-v1'});
+  if (!stored) return fallback();
+  const headers = new Headers(stored.headers);
+  headers.set('Accept-Ranges', 'bytes');
+  headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+  headers.set('ETag', '"' + digest + '"');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  if (request.headers.get('If-None-Match') === headers.get('ETag')) return new Response(null, {status: 304, headers});
+  const range = request.headers.get('Range');
+  if (!range) return new Response(request.method === 'HEAD' ? null : stored.body, {headers});
+  const size = Number(headers.get('Content-Length'));
+  const part = byteRange(range, size);
+  if (!part) return new Response(null, {status: 416, headers: {'Content-Range': 'bytes */' + size}});
+  headers.set('Content-Range', 'bytes ' + part.start + '-' + part.end + '/' + size);
+  headers.set('Content-Length', String(part.end - part.start + 1));
+  const body = request.method === 'HEAD' ? null : (await stored.blob()).slice(part.start, part.end + 1);
+  return new Response(body, {status: 206, headers});
+}
+
 self.addEventListener('fetch', event => {
   const {request, clientId} = event;
   if (!clientId || (request.method !== 'GET' && request.method !== 'HEAD')) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  const released = /^\/api\/v1\/(?:package-assets\/[a-f0-9]{64}\/|assets\/|catalog\/releases\/[^/]+\/packages\/)([a-f0-9]{64})$/.exec(url.pathname);
+  if (released) {
+    event.respondWith(serveReleaseResource(request, released[1]));
+    return;
+  }
   const path = url.pathname.replace(/^\/admin\/media\//, '/assets/');
   if (!path.startsWith('/assets/')) return;
-  event.respondWith(serve(request, clientId, path).catch(error => new Response(error.message, {status: 503})));
+  const historical = /^\/assets\/packages\/media\/([a-f0-9]{64})\.[a-z0-9]+$/.exec(path);
+  const fromBundle = () => serve(request, clientId, path);
+  const result = historical ? serveReleaseResource(request, historical[1], fromBundle) : fromBundle();
+  event.respondWith(result.catch(error => new Response(error.message, {status: 503})));
 });

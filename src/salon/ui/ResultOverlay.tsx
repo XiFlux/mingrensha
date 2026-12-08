@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { charOf, displayOf, formOf } from '../game/characters';
+import { displayOf, formOf } from '../game/characters';
 import { humanId } from '../game/reducer';
 import { RoleBadge } from './RoleBadge';
 import type { GameState } from '../game/types';
@@ -22,11 +22,12 @@ export function ResultOverlay({ state, onlineHost, rematch=true, onRestart, onMe
       </button>
     );
   }
+  const heroArt=displayOf(hero.charId, formOf(hero));
   return (
     <div className="result-scrim" role="dialog" aria-label="对局结算">
       <div className={`result-panel ${r.abandoned ? 'abandoned' : win ? 'win' : 'lose'}`}>
         <header className="result-cover">
-          <img className="result-portrait" src={displayOf(hero.charId, formOf(hero)).portrait} style={{ objectPosition: charOf(hero.charId).focus }} alt="" />
+          <img className="result-portrait" src={heroArt.portrait} style={heroArt.frameStyle} alt="" />
           <div className="result-mark">{r.abandoned ? '止' : win ? '胜' : '败'}</div>
           <h2>{r.abandoned ? '对局已中止' : win ? '胜利' : '失败'}</h2>
           <p className="result-title">{r.title}</p>
@@ -49,7 +50,7 @@ export function ResultOverlay({ state, onlineHost, rematch=true, onRestart, onMe
               const ch = displayOf(p.charId, formOf(p));
               return (
                 <li key={p.id} className={`${p.alive ? '' : 'dead'} ${r.winners.includes(p.id) ? 'winner' : ''}`}>
-                  <img src={ch.portrait} alt="" style={{ objectPosition: charOf(p.charId).focus }} />
+                  <img src={ch.portrait} alt="" style={ch.frameStyle} />
                   <span className="rl-name">
                     {ch.name}
                     {p.id === HUMAN && <em>（你）</em>}

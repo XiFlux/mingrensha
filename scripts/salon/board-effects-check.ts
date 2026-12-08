@@ -47,7 +47,7 @@ assert.deepEqual(effects(s,'aftermath'),[{kind:'aftermath',pid:2,normal:2,actual
 s=game(['songml','du','ruan','zhou','hudie']);s.players[0].hp=2;
 const sealed=s.deck.splice(15,1)[0];s.players[1].hand=[sealed];
 s=reducer(s,{type:'USE_WANZUN',playerId:0});
-assert.deepEqual(effects(s,'seal'),[{kind:'seal',pid:1}]);
+assert.deepEqual(effects(s,'seal'),[{kind:'seal',pid:1,source:0}]);
 assert.ok(!JSON.stringify(playerView(s,2)).includes('"'+sealed.id+'"'));
 s=game(['wangyq','du','ruan','zhou','hudie']);
 const placed=s.deck.splice(0,2);

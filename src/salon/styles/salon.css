@@ -57,30 +57,22 @@
 .target-corner::first-letter { font-size: 12px; }
 .stage:has(.seat.is-targeted) .target-corner { opacity: .22; }
 .stage .target-tag { background: #e7cda0; color: #332617; border-radius: 0; }
-.stage .seat .hand-chip {
-  left: 2px; bottom: 3px; width: 31px; height: 27px; padding: 0; display: block;
-  border: 0; border-radius: 0; background: transparent; box-shadow: none; pointer-events: none;
-  filter: drop-shadow(0 1px 1px #110d0be5);
+.stage .seat .seat-side > .hand-chip {
+  position: relative; inset: auto; flex: none; display: grid; justify-items: center; align-content: center;
+  width: 100%; height: auto; min-width: 0; min-height: 0; gap: 1px; margin: 1px 0 -4px; padding: 3px 0 1px;
+  border: 0; border-top: 1px solid #93795180; border-radius: 0; box-shadow: none;
+  background: transparent; color: #d4ba89; pointer-events: none;
 }
-.stage .seat-big .hand-chip { width: 36px; height: 32px; }
-.hand-chip svg { display: block; width: 100%; height: 100%; }
-.hand-tally-back { fill: #794637; stroke: #ddc299; stroke-width: 1.2; stroke-linejoin: round; }
-.hand-tally-inlay { fill: none; stroke: #cc9966; stroke-width: 1.1; }
-.hand-tally-paper { fill: #f2e1b8; stroke: #6f5135; stroke-width: 1.3; }
-.hand-tally-rule { fill: none; stroke: #a48452; stroke-width: 1; }
-.stage .seat .hand-chip b {
-  position: absolute; inset: 8% 5% 4% 26%; display: grid; place-items: center;
-  font: 800 16px/1 var(--sans); font-variant-numeric: tabular-nums; color: #39291c; text-shadow: none;
+.stage .seat .seat-side > .hand-chip svg { display: block; width: 72%; max-width: 20px; height: 10px; }
+.stage .seat .seat-side > .hand-chip b {
+  position: static; color: #fff0ce; font: 700 clamp(10px, 1.04vw, 15px)/1 var(--sans);
+  font-variant-numeric: tabular-nums; letter-spacing: 0; text-shadow: 0 1px 2px #19130b;
 }
-.stage .seat-big .hand-chip b { font-size: 18px; }
-.stage .seat .hand-chip[data-digits="3"] b { font-size: 10px; letter-spacing: -.04em; }
-.stage .hand-chip[data-empty] .hand-tally-paper { fill: #d0c8b6; }
-.stage .seat .seat-name { padding-left: 32px; padding-right: 3px; }
-.stage .seat-big .seat-name { padding-left: 37px; }
-@media (max-width: 1000px), (max-height: 620px) {
-  .stage .seat .hand-chip { width: 26px; height: 23px; bottom: 2px; }
-  .stage .seat .hand-chip b { font-size: 14px; }
-  .stage .seat .seat-name { padding-left: 27px; }
+.stage .seat .seat-side > .hand-chip[data-empty] { opacity: .68; }
+.stage .seat .seat-side > .hand-chip[data-digits="3"] b { font-size: 10px; }
+@media (max-height: 575px), (max-width: 800px) {
+  .stage .seat .seat-side > .hand-chip { gap: 0; padding-top: 2px; }
+  .stage .seat .seat-side > .hand-chip svg { height: 7px; }
 }
 .dodge-mark,.stage .hurt-num {
   position: absolute; z-index: 7; left: 50%; top: 58%; bottom: auto; height: auto; width: max-content;
@@ -89,7 +81,16 @@
   border: 1px solid currentColor; outline: 2px solid #193932; background: #274c42f5; color: #f1ead3;
   box-shadow: 0 5px 12px #10100b66;
 }
-.stage .hurt-num { transform: translate(-50%,-50%) rotate(4deg); background: #803c32; outline-color: #673027; color: #fff0dc; animation: none; }
+.stage .hurt-num { top:calc(48% + var(--hit-offset,0px)); display:flex; align-items:center; gap:5px;
+  transform:translate(-50%,-50%); padding:1px 7px; border:0; outline:0; border-radius:2px;
+  color:#fff2d5; background:linear-gradient(90deg,#481f1c00,#62221fe8 22% 78%,#481f1c00);
+  box-shadow:none; text-shadow:0 2px 1px #6c271e,0 0 4px #36130f; letter-spacing:0;
+  font:900 clamp(27px,2.5vw,39px)/1.1 var(--serif); animation:hurt-num 650ms cubic-bezier(.16,.76,.32,1) both; }
+.stage .hurt-num:is([data-tier=heavy],[data-tier=lethal],[data-severe]) { color:#ffe3a3; font-size:clamp(34px,3.2vw,51px);
+  -webkit-text-stroke:.5px #ffba69; text-shadow:0 2px #ac3620,0 3px 4px #582315,0 0 9px #dc532a; }
+.stage .hurt-num[data-tier=armor] { background:linear-gradient(90deg,transparent,#1b3336df 20% 80%,transparent); }
+.stage .blocked-armor { color:#ffdfa7; text-shadow:0 2px 1px #66513e; }
+.stage .seat[data-still] .hurt-num { animation:none; opacity:1; }
 .hurt-num small { font: 600 11px var(--sans); margin-right: 4px; }
 @media (prefers-reduced-motion:no-preference) {
   .app:not(.reduced) .dodge-mark { animation: evade-stamp .21s ease-out both; }
@@ -196,3 +197,18 @@
   .mode-pick .draft-pool:has(> :nth-child(5):last-child) { grid-template-columns: repeat(5,minmax(0,1fr)); grid-template-rows: minmax(0,1fr); }
   .mode-pick .draft-pool:has(> :nth-child(6):last-child) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
+
+/* Give the upper row and the player's hand their own space on a portrait phone. */
+@media (orientation:portrait) and (max-width:540px) {
+  .app .stage:not(.mode-identity8) {
+    --seat-w:clamp(58px,18vw,90px); --seat-h:calc(var(--seat-w)*1.36);
+    --self-w:clamp(80px,24vw,115px); --self-h:calc(var(--self-w)*1.36);
+    --health-w:17px; --health-gap:2px;
+  }
+  .stage:not(.mode-identity8) .slot-topLeft { left:5vw; }
+  .stage:not(.mode-identity8) .slot-topRight { right:5vw; }
+}
+.seat:not([data-still]) .health-rail[data-impact] :is(.hp-sun-slot[data-emptied],.hp-count) {
+  animation:hp-afterglow 270ms ease-out both;
+}
+@keyframes hp-afterglow { from {filter:drop-shadow(0 0 3px #ffad65) brightness(1.8)} to {filter:none} }

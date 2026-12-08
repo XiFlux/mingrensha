@@ -1,0 +1,15 @@
+{
+  "formatVersion": 2,
+  "id": "xixi",
+  "name": "汐汐",
+  "faction": "9-313",
+  "female": true,
+  "hp": 3,
+  "initialHp": 3,
+  "maxHp": 6,
+  "portrait": "assets/portraits/xixi.webp",
+  "focus": "50% 32%",
+  "tone": ["#182b32", "#234941"],
+  "brief": "魔法学院的唤灵学徒，随身携带一只休眠的灵猫。",
+  "defaultSkin": "default"
+}

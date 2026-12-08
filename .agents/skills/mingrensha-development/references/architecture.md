@@ -33,15 +33,15 @@ src/salon/ui/GameScreen.tsx
 | --- | --- | --- |
 | 五人、2v2、斗地主账号房 | `src/ui/OnlineScreen.tsx`、`src/net/room.ts` → `backend/internal/httpapi/`、`backend/internal/online/` → `backend/internal/game/` | 用账号会话确定席位，HTTP 命令和 SSE 个人视图，PostgreSQL 保存房间快照与指令回执 |
 
-账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。
+账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。旧版已发布的目录仍可供三种模式建房。开局和浏览器装入使用兼容副本，房间以原发布目录的规则摘要核对重连。新目录发布与普通角色包安装使用现行校验。
 
 `ruleset="packages"` 和旧客户端省略规则字段的请求沿用角色包房。已开局账号房按既有的 `engine` 恢复。房间类型见 `contracts/room.ts`，接口字段与恢复语义见 [API 契约](../../../../contracts/README.md)。
 
 ## 内容与生成链路
 
-v0.1.5.14 的生产入口让 Worker 从 GitHub 标签 `art-<清单 SHA-256>` 取媒体。`scripts/publish-art.mjs` 将构建产物验证后发布为仅含清单和加密文件的 Git 树。`public/art-sources-v1.js` 提供候选，Worker 并发验证清单、按实测耗时选站，单文件下载失败时换站。兼容 v0.1.5.13 的同源下载协议，已校验的对象继续使用同一 IndexedDB。先发布标签，再激活新网页。
+主站、管理端和宝塔 ZIP 优先从 GitHub 标签 `art-<清单 SHA-256>` 取媒体。`scripts/publish-art.mjs` 将构建产物验证后发布为仅含清单和加密文件的 Git 树。`public/art-sources-v1.js` 提供候选，Worker 并发验证清单并按实测耗时选站。单文件下载失败时依次换站，全部镜像不可用时核对同站清单并使用随包的 `web/_art/`。显式选择同源优先的页面也可在同源失败时进入镜像测速。两种入口共用按摘要验证的 IndexedDB 对象，正式激活前为本版发布标签。
 
-生产构建时，`scripts/art-pack.mjs` 将 `public/assets/` 转为 `/_art/` 内的清单和按内容寻址的 AES-GCM 对象。HTML 中的清单哈希标识本次美术版本。`public/art-worker.js` 校验对象后写入 IndexedDB，按标签页保存完整版本，拦截同源 `/assets/` 和管理端 `/admin/media/` 的 GET/HEAD。视频与音频支持 Range。新增媒体类型时同时维护 MIME 映射和浏览器验收。账号、上传文件、API、SSE 和引擎沿用各自路径。公网使用 HTTPS。
+生产构建时，`scripts/art-pack.mjs` 将 `public/assets/` 转为 `/_art/` 内的清单和按内容寻址的 AES-GCM 对象。HTML 中分别记录美术清单与 Worker 代码的摘要。下载程序变化时，页面等对应摘要的 Worker 接管后再开始准备资源；同一批下载优先复用最近通过对象校验的来源。`public/art-worker.js` 校验对象后写入 IndexedDB，按标签页保存完整版本，拦截同源 `/assets/` 和管理端 `/admin/media/` 的 GET/HEAD。视频与音频支持 Range。新增媒体类型时同时维护 MIME 映射和浏览器验收。账号、上传文件、API、SSE 和引擎沿用各自路径。公网使用 HTTPS。
 
 ```text
 content/characters/index.json + 各角色目录
@@ -61,18 +61,21 @@ Go 能力与预设
 
 `src/content/catalog.ts` 维护内置目录、后端发布目录刷新、模式覆盖与对局锁定。角色包房间在创建时固定已发布目录。后台更新后，进行中的角色包房继续使用原有资料。
 
-`backend/internal/characterpkg/` 处理包，`internal/content/` 验证目录与资源，`internal/localcaps/` 和两端 `package_runtime.go` 参与能力声明与执行。`implementation.handler` 引用已实现能力；需要配套能力的复杂技能也要通过依赖校验。
+`backend/internal/characterpkg/` 处理包，`internal/content/` 验证目录与资源，`internal/localcaps/` 和两端 `package_runtime.go` 参与历史能力声明与执行。正式 v2 的 Go 校验和 JS 打包共用 `backend/internal/ruleprogram/engine_requirements.json`，从默认和模式覆盖的技能程序推导清单中的引擎能力。
 
 ## 展示、账号、管理和部署
 
 隐恻的公开结算事件在弃置完成后记录双方席位与牌面，只保留牌名、点数和本次花色。客户端从事件重现较量，回复提示使用事件的濒死目标席位。旧快照缺少较量详情时，牌桌用已有花色、弃牌数和胜负展示简版结果。
+
+汐汐的四个灵猫形态由 OpenAI ImageGen 生成，通过角色包的 `familiar.stage0` 至 `familiar.stage3` 引用。透明 WebP 序列条按等大的正方形横向排列，播放器以图片原始尺寸识别帧数。减少动态时显示第 0 帧，旧版单图也可继续使用。
 
 规则实际发动技能时向 `boardCues` 写入 `skill-activation`。其中 `pid` 为发动者，`skill` 为技能 ID。例：赎路记录发动赎路的角色，联谋改目标记录消耗盟标记的角色。可选技能仅在确认后产生事件，牌面查询和界面预览不产生事件。联机房按席位裁剪视图后，将技能语音和发动提示放入可选的 `salon.skillCues`。新版网页按原始事件 ID 与 `boardCues` 合并播放。
 
 | 范围 | 实现入口与边界 |
 | --- | --- |
 | 二维牌桌 | `src/salon/ui/GameScreen.tsx`、同目录的 `Seat.tsx`、`Hand.tsx` 和 `TargetCardPicker.tsx`；账号房将个人视图传入正式牌桌 |
-| 三维与动效 | `src/salon/scene/TableScene.tsx`、`src/salon/ui/CardTransferLayer.tsx`、`src/salon/audio/` |
+| 三维与动效 | `src/salon/scene/TableScene.tsx` 绘制桌面，`src/salon/scene/vfx/StageVfxCanvas.tsx` 在座位上方提供前景画布。新三维演出作为前景画布的子层，复用同目录下 `domAnchors.ts` 的视口像素坐标与 `cameraShake.ts` 的震动采样。两层均按需重绘，页面隐藏时暂停。减少动态效果时以静态回合框与桌面反光提示当前行动者。牌区转移和声音分别见 `src/salon/ui/CardTransferLayer.tsx` 与 `src/salon/audio/` |
+| 受击与决策 | `ui/useHitImpacts.ts` 从当前席位可见的损血事件、护甲差值与新弹道生成表现时间线。`ui/boardTiming.ts` 统一火球与指向的飞行时间。体力轨、跳字、音效、镜头和前景爆点在同一命中时刻更新。角色包的一至两个非牌面选项与慈幼选端在操作区提交，真实牌面与私密牌背继续使用工作台。 |
 | 样式 | `src/salon/styles/tokens.css` 是正式牌桌基础变量，角色框使用同目录的 `seat-v2.css` |
 | 玩家与好友 | `src/net/account.ts`、`social.ts`、`src/ui/AccountEntry.tsx`、`PlayerScreen.tsx`；公开名片与私有账号类型分离 |
 | 管理端 | `admin/main.tsx`、`CatalogManager.tsx`、`CharacterPackages.tsx`、`CharacterRulesEditor.tsx`、`api.ts`、`packageApi.ts` |
@@ -89,3 +92,5 @@ Go 能力与预设
 从 v0.1.5.16 起，`salon-v4` 的可选 `prediction` 字段协商规则修订号、投影结构和房间内容目录。响应、无懈和弃牌草稿绑定本席的决策窗口，提交时携带 `decisionSelection`。规则或窗口不匹配时检查权威视图。装备预览用席位可见输入计算，最终槽位和攻击范围来自同一提交版本的权威结果。处理 POST/SSE 时分别核验命令回执和视图版本，禁止迟到回包解除另一条命令或倒退牌桌。协议入口见 `contracts/room.ts`，规则见 `backend/internal/localgame/current/prediction.go`。
 
 部署使用 Nginx、Go 与已有 PostgreSQL。配置及用户数据留在目标环境，不能用开发样例覆盖。静态页面、Wasm 和 API 应作为兼容的一份发布交付；详细升级与回滚以部署文档为准。
+
+炎爆的 `publicVolleyCharge` 由 Go 从栈顶生成。单机牌桌读取 Wasm 只读查询，账号房读取同结构的席位投影。玩家先按「发动」提交 `launch`。自选模式在服务端开启目标窗口后逐枚点选合法席位，随机模式由引擎直接结算。纸飞机使用 `seal.source` 定位收件人。纸飞机与炎爆复用前景画布、DOM 席位锚点和命中时钟。

@@ -6,6 +6,7 @@ import { createDecipheriv } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { checkDecisionPrediction } from './online-prediction-scenarios.mjs';
+import { checkPortraitEffects } from './salon/portrait-effects-check.mjs';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
 const dist = path.join(project,'dist');
@@ -44,7 +45,7 @@ function installRoom(mode) {
     if (room) return room;
     const rangeTest=mode==='range-targets';
     const gameMode=rangeTest?'identity5':'landlord3';
-    const chars=rangeTest?['daili','huang','du','zhang','caiyp']:['du','huang','daili'];
+    const chars=mode==='volley-target'?['majin','huang','daili']:mode==='portrait-effects'?['yuge','gaoyu_haosi','lanping']:rangeTest?['daili','huang','du','zhang','caiyp']:['du','huang','daili'];
     full = native('createGame', {mode:gameMode,seed:55,chars,humanSeat:1});
     Object.assign(full, {phase:'play',turn:0,ask:null,skillPrompt:null,mulligan:null});
     const hand = full.players[0].hand;
@@ -76,6 +77,7 @@ function installRoom(mode) {
       hand.push(armor);
       test.armor=armor.id;
     }
+    if (mode==='portrait-effects') full.players[2].packMarks={'yuge/0/chengjie/penalty1':1};
     const salon = native('playerView',full,0);
     test.card = salon.players[0].hand.find(c => c.kind==='sha' &&
       native('cardUsability',salon,0,c).ok && native('legalTargets',salon,0,c).length)?.id;
@@ -99,7 +101,7 @@ function installRoom(mode) {
     if(mode==='equipment-calibration'||rangeTest){
       room.catalogId='prediction-fixture';
       room.salonRulesDigest=room.salon?.packRulesDigest;
-      room.prediction={schema:1,revision:'salon-prediction-2',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true};
+      room.prediction={schema:1,revision:'salon-prediction-3',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true};
       room.salonClock={id:room.deadline,actor:0,kind:'play',shared:false,startedAt:room.serverTime,durationMs:3600000};
       room.predictionFacts={attackRange:native('attackRange',full,0)};
     }
@@ -167,6 +169,23 @@ function installRoom(mode) {
     }
     applied.set(cmd.commandId,structuredClone(room));
   };
+  if (mode==='volley-target') {
+    test.volleyOutcome = () => ({
+      phase:full.phase,
+      hp:full.players.map(p=>p.hp),
+      hits:full.boardCues.filter(c=>c.kind==='volley-projectile').map(c=>[c.target,c.amount]),
+    });
+    test.offerVolley = () => {
+      Object.assign(full.players[0],{isHuman:true,hp:4,maxHp:5,armorPoints:0});
+      full=native('reducer',{...full,phase:'resolving',pending:{type:'sha',source:1,target:0,dmg:1,black:false}},{type:'RESOLVE'});
+      full=native('reducer',full,{type:'GIVE_UP'});
+      const salon=native('playerView',full,0);
+      if (salon.publicVolleyCharge?.count!==2 || salon.combatStack) throw Error('Expected projected two-shot offer');
+      room={...room,version:room.version+1,salon,phase:salon.phase,localSelection:false,salonActor:0};
+      test.push();
+      return salon.skillPrompt.windowId;
+    };
+  }
   if (mode==='skill-cues') test.activate = () => {
     const id=(room.salon.boardCues?.at(-1)?.id ?? 0)+1;
     room={...room,version:room.version+1,salon:{...room.salon,skillCues:[
@@ -176,6 +195,19 @@ function installRoom(mode) {
     test.push();
   };
   test.push = () => stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));
+  if (mode==='portrait-effects') test.portraitState = ({guard, levels, extra, cast, guardBroken=false, alive=true}) => {
+    const keys = ['penalty1','penalty2','penalty3'];
+    const records = (source, values) => Object.fromEntries(keys.flatMap((key, i) =>
+      values?.[i] ? [['yuge/'+source+'/chengjie/'+key,values[i]]] : []));
+    full.players[1].packMarks = {...(guard ? {'gaoyu_haosi/ruojing/guard':1} : {}), ...records(0,extra?.[0]), ...records(2,extra?.[1])};
+    full.players[2].packMarks = records(0,levels);
+    full.players[2].alive = alive;
+    const salon = native('playerView',full,0);
+    const id = (room.salon.skillCues?.at(-1)?.id ?? 500) + 1;
+    salon.skillCues = cast ? [{id,kind:'skill-activation',pid:cast[0],skill:cast[1],guardBroken}] : room.salon.skillCues;
+    room = {...room,version:room.version+1,salon};
+    test.push();
+  };
   if (mode.startsWith('prediction-') || mode==='unknown-revision' || mode==='mismatched-digest') {
     const draft=mode.startsWith('prediction-')?mode.slice('prediction-'.length):'discard';
     const windowId=4816, catalogId='prediction-fixture';
@@ -184,7 +216,7 @@ function installRoom(mode) {
       const startedAt=Date.now()-1000, durationMs=90000;
       const digest=mode==='mismatched-digest'?'different-release':salon.packRulesDigest;
       room={...room,version:room.version+1,phase:salon.phase,salon,salonActor:0,catalogId,localSelection:false,salonRulesDigest:digest,
-        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-2',schema:1,catalogId,rulesDigest:digest,equipment:true,draft,windowId},
+        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-3',schema:1,catalogId,rulesDigest:digest,equipment:true,draft,windowId},
         salonClock:{id:windowId,actor:0,kind:draft,shared:false,startedAt,durationMs},
         serverTime:Date.now(),deadline:startedAt+durationMs};
       test.push();
@@ -301,7 +333,7 @@ function installRoom(mode) {
       if(mode==='clock-prediction'){
         room.catalogId='prediction-fixture';
         room.salonRulesDigest=room.salon?.packRulesDigest;
-      room.prediction={schema:1,revision:'salon-prediction-2',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true,
+      room.prediction={schema:1,revision:'salon-prediction-3',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true,
           ...(decision.actor===0&&salon.skillPrompt?.type==='wuxie'?{draft:'wuxie',windowId:deadline}:{})};
         room.receipt=step==='push-command'?{matchId:room.matchId,commandId:held.at(-1).cmd.commandId,appliedVersion:room.version}:undefined;
       }
@@ -349,6 +381,47 @@ async function check(mode) {
     await page.goto(origin+'/?view=online&table=landlord3&room=123456',{waitUntil:'domcontentloaded'});
     try { await page.locator('.hand-card').first().waitFor({timeout:45000}); }
     catch (cause) { throw new Error(mode+' failed to enter the table: '+(await page.locator('body').innerText()).slice(0,500)+' '+errors.join(', '),{cause}); }
+    if(mode==='volley-target'){
+      const offer=await page.evaluate(()=>roomTest.offerVolley());
+      const before=await page.evaluate(()=>roomTest.volleyOutcome());
+      const launch=page.getByRole('button',{name:'发动',exact:true});
+      await launch.waitFor();
+      assert.match(await page.locator('.inline-decision').innerText(),/逐枚选目标/);
+      assert.equal(await page.locator('.seat-target').count(),0);
+      await launch.click();
+      await page.waitForFunction(()=>roomTest.commands.length===1);
+      assert.deepEqual(await page.evaluate(()=>roomTest.commands[0].action),{type:'PACKAGE_CHOOSE',windowId:offer,choices:['launch']});
+      // Deliver the target window over SSE first. A seat may be picked once the
+      // launch is acknowledged and the target window can submit commands.
+      await page.evaluate(()=>{roomTest.apply(0);roomTest.push();});
+      await page.locator('.inline-decision').waitFor({state:'detached'});
+      assert.equal(await page.locator('.seat-target').count(),0);
+      await page.evaluate(()=>roomTest.finish('ok',0));
+      await page.locator('[data-pid="1"] .seat-target').click();
+      await page.waitForFunction(()=>roomTest.commands.length===2);
+      const second=await page.evaluate(()=>roomTest.commands[1].action);
+      assert.notEqual(second.windowId,offer);
+      assert.deepEqual(second.choices,['1']);
+      await page.evaluate(()=>{roomTest.apply(1);roomTest.finish('ok',1);});
+      await page.locator('[data-pid="2"] .seat-target').click();
+      await page.waitForFunction(()=>roomTest.commands.length===3);
+      assert.deepEqual(await page.evaluate(()=>roomTest.commands[2].action.choices),['2']);
+      await page.evaluate(()=>{roomTest.apply(2);roomTest.finish('ok',2);});
+      await page.locator('.inline-decision,.skill-action-strip .hint').filter({hasText:'炎爆'}).waitFor({state:'detached'});
+      const after=await page.evaluate(()=>roomTest.volleyOutcome());
+      assert.equal(after.phase,'play');
+      assert.deepEqual(after.hits,[[1,2],[2,2]]);
+      assert.deepEqual(after.hp.slice(1),before.hp.slice(1).map(hp=>hp-2));
+      assert.deepEqual(errors,[]);
+      console.log('PASS volley-target (confirm launch before aiming, two separate 2-damage hits, then return to play)');
+      return;
+    }
+    if(mode==='portrait-effects'){
+      await checkPortraitEffects(page);
+      assert.deepEqual(errors,[]);
+      console.log('PASS portrait-effects (projected marks, intensity, multiple recorders, target selection, release and reduced motion)');
+      return;
+    }
     if(mode==='skill-cues'){
       await page.evaluate(()=>roomTest.activate());
       await page.locator('[data-pid="1"] .skill-flash strong').filter({hasText:'毁堤'}).waitFor();
@@ -712,7 +785,7 @@ async function check(mode) {
 }
 const modes=process.argv.slice(2);
 try {
-  const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','mismatched-digest','skill-cues'];
+const scenarios=['normal','reduced','sse','legacy','escape','clock','clock-mobile','clock-pass','clock-prediction','prediction-respond','prediction-discard','equipment-calibration','range-targets','unknown-revision','mismatched-digest','skill-cues','portrait-effects','volley-target'];
   for (const mode of modes.length ? modes : scenarios) {
     assert.ok(scenarios.includes(mode),'Unknown scenario '+mode);
     await check(mode);

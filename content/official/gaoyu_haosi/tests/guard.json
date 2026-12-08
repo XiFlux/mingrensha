@@ -1,0 +1,9 @@
+{
+  "mode": "team4",
+  "seed": 1931,
+  "steps": 160,
+  "expect": {
+    "skill": "ruojing",
+    "minTurns": 2
+  }
+}

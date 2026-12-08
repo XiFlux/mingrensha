@@ -1,0 +1,6 @@
+{
+  "effects": {
+    "skill.yanbao": {"preset": "ember-seal", "asset": "assets/effects/fireball.webp", "fallback": "炎爆"},
+    "volley-projectile": {"preset": "volley-projectile", "asset": "assets/effects/fireball.webp", "fallback": "火球"}
+  }
+}

@@ -129,15 +129,14 @@ func recordCardCall(args ...V) V {
 /** 一次牌使用只登记一次，群攻/多目标全部结算后才追加使用。 */
 var vDAMAGE_KINDS V
 
-func recordCardUse(args ...V) V {
-	var vs V = argument(args, 0)
-	var source V = argument(args, 1)
-	var vkind V = argument(args, 2)
-	var targets V = argument(args, 3)
-	var tailCount V = argument(args, 4)
-	if missing(tailCount) {
-		tailCount = field(field(vs, "effectQueue"), "length")
-	}
+func recordCardUse(s, source, card, targets V) V {
+	s = recordCardActivity(countCommittedUse(s, source), source, field(card, "kind"), targets)
+	return startAllyTargets(s, source, card, targets, field(s, "pending"))
+}
+
+// Legacy card-call/AI telemetry also includes a dodge played in response.
+func recordCardActivity(vs, source, vkind, targets V) V {
+	tailCount := field(field(vs, "effectQueue"), "length")
 	vs = queuePackage(vs, "card.used", source, object(pair{"kind", vkind}, pair{"targets", targets}))
 	vs = recordCardCall(vs, source, vkind)
 	vs = xiguVoices(vs, source, vkind)

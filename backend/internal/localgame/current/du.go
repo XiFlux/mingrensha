@@ -52,6 +52,13 @@ func decideDuZetu(args ...V) V {
 	}
 	return finishPrepare(vnext)
 }
+func finishPlayPhase(vs V) V {
+	var vp V = field(field(vs, "players"), field(vs, "turn"))
+	return choose(and(and(ownsMechanic(vp, "red-heal"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return !truth(field(vp, "duJiuhuLost")) }), func() V {
+		return offerDuJiuhu(vs, choose(binary("===", field(vp, "duDouble"), "jiuhu"), func() V { return float64(2) }, func() V { return float64(1) }))
+	}, func() V { return enterDiscard(vs) })
+}
+
 func enterDiscard(args ...V) V {
 	var vs V = argument(args, 0)
 	vs = queuePackage(vs, "phase.discard", field(vs, "turn"))

@@ -3,6 +3,9 @@
   inset: -2px;
   z-index: 3;
   pointer-events: none;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  contain: layout style;
 }
 .turn-engraving > svg {
   display: block;
@@ -46,3 +49,26 @@
   border-color: #efa98b;
   color: #fff0dc;
 }
+
+.stage .seat.is-turn:not(.is-dead) .seat-frame {
+  border-top-color: #f1d8a4;
+  box-shadow: 0 2px 2px #20160c, 0 10px 22px #100b09a3;
+}
+.stage .seat.is-turn:not(.is-dead) .seat-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18%;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% -20%, #ffe1a680 0%, #edac5047 35%, #cf872019 60%, transparent 80%);
+}
+.stage[data-recess-seats] .seat:not(.is-turn,.is-dead,.is-dimmed) .seat-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: rgba(8, 6, 4, 0.09);
+}
+.stage .seat[data-still] .seat-frame { transition: none; }

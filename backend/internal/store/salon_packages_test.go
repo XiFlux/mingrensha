@@ -47,7 +47,7 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 		t.Fatal("seed generated another release on an identical installation")
 	}
 	original, e := db.CatalogRelease(ctx, baseline)
-	if e != nil || len(original.SalonCharacters) != 17 || len(original.BaseRules) == 0 {
+	if e != nil || len(original.SalonCharacters) != 21 || len(original.BaseRules) == 0 {
 		t.Fatal("official seed or base rules missing", e)
 	}
 	owner, e := db.InitializeAdministrator(ctx, "package_author", "作者", "unused-test-hash")
@@ -74,7 +74,7 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 		t.Fatal("released voice unavailable", e)
 	}
 
-	// Create the 18th package after the runtime and official packages are fixed.
+	// Create an additional package after the runtime and official packages are fixed.
 	old := original.SalonCharacters[0]
 	raw, e := db.PublishedPackage(ctx, baseline, old.PackageRef.Checksum)
 	if e != nil {
@@ -124,7 +124,7 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 		t.Fatal(e)
 	}
 	live, e := db.CatalogRelease(ctx, pub.BaseReleaseID)
-	if e != nil || len(live.SalonCharacters) != 18 || !*live.SalonCharacters[17].Enabled {
+	if e != nil || len(live.SalonCharacters) != len(original.SalonCharacters)+1 || !*live.SalonCharacters[len(original.SalonCharacters)].Enabled {
 		t.Fatal("published roster incorrect", e)
 	}
 	rooms := online.New(db, 4, 8, slog.New(slog.NewTextHandler(io.Discard, nil)))
@@ -134,8 +134,16 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 		t.Fatal(e)
 	}
 	firstRoom, e := rooms.Create(ctx, player, game.RandomID(), online.CreateOptions{SalonRules: true, Mode: "identity5"})
-	if e != nil || firstRoom.CatalogID != live.ID || len(firstRoom.Characters) != 18 {
+	if e != nil || firstRoom.CatalogID != live.ID || len(firstRoom.Characters) != len(original.SalonCharacters)+1 {
 		t.Fatal("new room ignored its active published catalog", e)
+	}
+	affiliations := map[string]string{}
+	for _, ch := range firstRoom.SalonCharacters {
+		affiliations[ch.ID] = ch.Faction
+	}
+	if affiliations["xixi"] != "9-313" || affiliations["majin"] != "9-314" ||
+		affiliations["yuge"] != "9-314" || affiliations["gaoyu_haosi"] != "9-314" || affiliations["zhang"] != "国民党" {
+		t.Fatal("published room lost the new character or faction")
 	}
 	b, e := db.PublishedPackage(ctx, live.ID, imported.Digest)
 	if e != nil || !bytes.Equal(b, archive) {
@@ -164,19 +172,19 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 		t.Fatal(e)
 	}
 	secondRoom, e := rooms.Create(ctx, secondPlayer, game.RandomID(), online.CreateOptions{SalonRules: true, Mode: "landlord3"})
-	if e != nil || secondRoom.CatalogID != next.BaseReleaseID || len(secondRoom.Characters) != 17 {
+	if e != nil || secondRoom.CatalogID != next.BaseReleaseID || len(secondRoom.Characters) != len(original.SalonCharacters) {
 		t.Fatal("role still in a new room after disable", e)
 	}
 	originalRoom, e := rooms.Room(ctx, firstRoom.Code, player.ID)
-	if e != nil || originalRoom.CatalogID != live.ID || len(originalRoom.Characters) != 18 {
+	if e != nil || originalRoom.CatalogID != live.ID || len(originalRoom.Characters) != len(original.SalonCharacters)+1 {
 		t.Fatal("existing account room's roster changed", e)
 	}
 	locked, e := db.CatalogRelease(ctx, live.ID)
-	if e != nil || !*locked.SalonCharacters[17].Enabled {
+	if e != nil || !*locked.SalonCharacters[len(original.SalonCharacters)].Enabled {
 		t.Fatal("previous release changed", e)
 	}
 	restore, e := db.RollbackCatalog(ctx, owner.ID, next.Revision, baseline, "恢复原有角色")
-	if e != nil || len(restore.Document.SalonCharacters) != 17 {
+	if e != nil || len(restore.Document.SalonCharacters) != len(original.SalonCharacters) {
 		t.Fatal("rollback failed", e)
 	}
 	if _, e = db.PublishedPackageMedia(ctx, imported.Digest, asset); e != nil {
@@ -184,7 +192,7 @@ func TestSalonPackageLifecycleWithPostgres(t *testing.T) {
 	}
 	// After rollback the same immutable package can be imported into the draft again.
 	again, e := db.ImportCharacterPackage(ctx, owner.ID, restore.Revision, "再次选用角色", "", imported, archive)
-	if e != nil || again.Duplicate || len(again.Draft.Document.SalonCharacters) != 18 {
+	if e != nil || again.Duplicate || len(again.Draft.Document.SalonCharacters) != len(original.SalonCharacters)+1 {
 		t.Fatal("reimport after rollback failed", e)
 	}
 
@@ -329,7 +337,7 @@ func TestOldCustomCatalogSurvivesTwoOfficialUpgrades(t *testing.T) {
 		}
 		expected = current
 		d, e := db.CatalogRelease(ctx, current)
-		if e != nil || len(d.SalonCharacters) != 17 || d.Characters[0].Name != legacy.Characters[0].Name {
+		if e != nil || len(d.SalonCharacters) != 21 || d.Characters[0].Name != legacy.Characters[0].Name {
 			t.Fatal("lost prior administrator choices", e)
 		}
 	}

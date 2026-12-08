@@ -54,7 +54,7 @@ func (m *Match) UnmarshalJSON(b []byte) error {
 			setField(lp, "xigu", false)
 		}
 	}
-	m.state = resumeLegacyFenggong(m.state).(*record)
+	m.state = restoreDuelState(resumeLegacyFenggong(m.state)).(*record)
 	return nil
 }
 func fromWire(x any) V {
@@ -430,6 +430,7 @@ func (m *Match) Surrender(team string) {
 		}
 	}
 	m.state = object(spread{m.state}, pair{"phase", "over"}, pair{"mulligan", undef}, pair{"pending", nil}, pair{"ask", nil}, pair{"dying", nil}, pair{"skillPrompt", nil}, pair{"wuxie", nil}, pair{"takeRequest", nil}, pair{"effectQueue", array()}, pair{"result", object(pair{"winners", winners}, pair{"title", str(field(vTEAM_NAMES, enemy)) + "获胜"}, pair{"detail", str(field(vTEAM_NAMES, team)) + "投降，本局结束。"})})
+	m.state = clearCombat(m.state).(*record)
 }
 func Draft(mode string, seed int, pools ...[]string) (roles []string, order []int, plan any) {
 	if strings.HasPrefix(mode, "identity") {

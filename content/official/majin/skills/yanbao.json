@@ -1,0 +1,6 @@
+{
+  "id": "yanbao",
+  "name": "炎爆",
+  "text": "你受到伤害时，可以发射x枚火球（x为你的已损体力），每枚火球造成x点伤害。如果你的体力值小于x，改为随机命中场上目标。单次多发火球会尽可能避免多次命中同一单位",
+  "program": {"capabilities": ["damage-retaliation-volley"]}
+}

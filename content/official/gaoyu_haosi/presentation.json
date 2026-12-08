@@ -1,0 +1,19 @@
+{
+  "effects": {
+    "plate": {
+      "preset": "image",
+      "asset": "assets/portraits/gaoyu_haosi.webp"
+    },
+    "field.guard": {
+      "preset": "image",
+      "asset": "assets/effects/cloud-sea.webp"
+    },
+    "field.leaf": {
+      "preset": "image",
+      "asset": "assets/effects/leaf.webp"
+    },
+    "banner.ruojing": {
+      "preset": "none"
+    }
+  }
+}

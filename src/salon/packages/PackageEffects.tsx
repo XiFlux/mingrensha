@@ -42,7 +42,7 @@ export function PackageEffects({state,reduce,connected}:{state:GameState;reduce:
     const now=performance.now(),next:Occurrence[]=[];
     const add=(pid:number,event:string,key:string,native?:string)=>{
       const actor=state.players[pid],effect=boundEffect(actor,event);
-      if(!effect || (native && effect.preset===native))return;
+      if(!effect || (native && effect.preset===native) || (!reduce && event==='yanbao' && effect.preset==='ember-seal'))return;
       const name=packageCharacter(actor.charId)?.skills?.find(s=>s.id===event)?.name??actor.charId;
       next.push({key,pid,effect,text:name,until:now+(reduce?500:Math.min(10000,Math.max(180,effect.durationMs??650)))});
     };

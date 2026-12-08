@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "packageId": "org.neutrdice.character.zhang",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "characterId": "zhang",
   "entry": "character.json",
   "requires": {

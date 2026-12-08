@@ -17,17 +17,25 @@ import (
 func (a *API) contentRoutes(mux *http.ServeMux) {
 	a.characterPackageRoutes(mux)
 	routes := map[string]http.HandlerFunc{
-		"GET /api/v1/admin/catalog/draft":       a.draft,
-		"GET /api/v1/admin/catalog/templates":   func(w http.ResponseWriter, r *http.Request) { write(w, 200, content.Templates()) },
-		"GET /api/v1/admin/catalog/releases":    a.releases,
-		"POST /api/v1/admin/catalog/{kind}":     a.saveContent,
-		"PUT /api/v1/admin/catalog/{kind}/{id}": a.saveContent,
-		"POST /api/v1/admin/catalog/publish":    a.publish,
-		"POST /api/v1/admin/catalog/rollback":   a.rollback,
-		"POST /api/v1/admin/catalog/discard":    a.discard,
-		"GET /api/v1/admin/assets":              a.assets,
-		"POST /api/v1/admin/assets":             a.upload,
-		"DELETE /api/v1/admin/assets/{id}":      a.deleteAsset,
+		"PUT /api/v1/admin/formal/{section}/{id}":                a.saveFormalRules,
+		"GET /api/v1/admin/character-packages/{id}/source":       a.characterPackageSource,
+		"PUT /api/v1/admin/character-packages/{id}/source":       a.deriveCharacterPackage,
+		"GET /api/v1/admin/character-packages/{id}/source-media": a.packageSourceMedia,
+		"GET /api/v1/admin/catalog/migration":                    a.migrationPreview,
+		"POST /api/v1/admin/catalog/migration":                   a.applyMigration,
+		"GET /api/v1/admin/catalog/release-diff":                 a.releaseDiff,
+		"POST /api/v1/admin/workbench/preview":                   a.previewWorkbench,
+		"GET /api/v1/admin/catalog/draft":                        a.draft,
+		"GET /api/v1/admin/catalog/templates":                    func(w http.ResponseWriter, r *http.Request) { write(w, 200, content.Templates()) },
+		"GET /api/v1/admin/catalog/releases":                     a.releases,
+		"POST /api/v1/admin/catalog/{kind}":                      a.saveContent,
+		"PUT /api/v1/admin/catalog/{kind}/{id}":                  a.saveContent,
+		"POST /api/v1/admin/catalog/publish":                     a.publish,
+		"POST /api/v1/admin/catalog/rollback":                    a.rollback,
+		"POST /api/v1/admin/catalog/discard":                     a.discard,
+		"GET /api/v1/admin/assets":                               a.assets,
+		"POST /api/v1/admin/assets":                              a.upload,
+		"DELETE /api/v1/admin/assets/{id}":                       a.deleteAsset,
 	}
 	for pattern, handler := range routes {
 		mux.Handle(pattern, a.session(a.contentAdmin(handler), false))
@@ -293,12 +301,10 @@ func (a *API) asset(w http.ResponseWriter, r *http.Request) {
 	if a.Store.Media != nil {
 		if asset.Published {
 			url, err := a.Store.Media.PublicURL(id, asset.MIME, thumbnail)
-			if err != nil {
-				a.internal(w, err)
+			if err == nil {
+				http.Redirect(w, r, url, http.StatusTemporaryRedirect)
 				return
 			}
-			http.Redirect(w, r, url, http.StatusTemporaryRedirect)
-			return
 		}
 		var err error
 		data, err = a.Store.Media.Read(id, asset.MIME, thumbnail)

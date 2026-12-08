@@ -14,10 +14,31 @@ try {
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
-  await page.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await page.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await page.goto(new URL('?mode=codex',url).href);
   await page.getByRole('heading',{name:'名人图鉴'}).waitFor();
-  assert.equal(await page.locator('.codex-card').count(),17);
+  const officialCount=21;
+  assert.equal(await page.locator('.codex-card').count(),officialCount);
+  const gallery=await context.newPage();
+  await gallery.goto(new URL('?mode=codex',url).href);
+  await gallery.getByRole('button',{name:'9-314',exact:true}).click();
+  await gallery.getByRole('button',{name:'查看于格',exact:true}).click();
+  const yuge=gallery.getByRole('article',{name:'于格人物档案'});
+  await yuge.getByRole('img',{name:'起始体力3，体力上限3，初始护甲0'}).waitFor();
+  assert.match(await yuge.locator('.codex-affiliation').innerText(),/9-314/);
+  assert.deepEqual(await yuge.locator('.codex-skill h4').allTextContents(),['明罚锁定技','惩戒锁定技']);
+  assert.match(await yuge.locator('.codex-skill p').last().innerText(),/罚1\.[\s\S]+罚2\.[\s\S]+罚3\./u);
+  await gallery.getByRole('button',{name:'查看高雨·豪斯',exact:true}).click();
+  const framing=locator=>locator.evaluate(img=>getComputedStyle(img).objectViewBox);
+  for(const selector of ['.codex-card.selected','.codex-hero']){
+    assert.equal(await framing(gallery.locator(selector+' [data-character="gaoyu_haosi"] img')),'inset(5% 25.7% 16% 40.3%)');
+  }
+  await gallery.getByRole('button',{name:'查看高雨·豪斯完整立绘'}).click();
+  assert.equal(await framing(gallery.locator('.print-art')),'none');
+  await gallery.getByRole('button',{name:'关闭立绘'}).click();
+  await gallery.getByRole('button',{name:'高雨·豪斯技能试演'}).click();
+  assert.equal(await framing(gallery.locator('[data-pid="0"] [data-character="gaoyu_haosi"] img')),'inset(5% 24% 16% 42%)');
+  await gallery.close();
   await page.getByRole('button',{name:'查看蓝萍',exact:true}).click();
   const portrait=page.locator('.codex-hero .portrait img'),original=await portrait.getAttribute('src');
   await page.getByLabel('蓝萍外观').selectOption('stage');
@@ -45,7 +66,7 @@ try {
   await page.getByLabel('角色或外观 ZIP').setInputFiles({name:'firstguest.mrs-character.zip',mimeType:'application/zip',buffer:await readFile(archive)});
   await page.getByText('已安装试演来客').waitFor();
   await page.getByRole('button',{name:'关闭角色包'}).click();
-  assert.equal(await page.locator('.codex-card').count(),18);
+  assert.equal(await page.locator('.codex-card').count(),officialCount+1);
   await page.getByRole('button',{name:'查看试演来客'}).click();
   await page.locator('.codex-try').click();
   const card=page.locator('[data-pid="0"]');
@@ -73,7 +94,7 @@ try {
   await card.locator('[data-character="firstguest"] img').waitFor();
   assert.match(await card.locator('.armor-points').innerText(),/1/u);
   const bare=await browser.newPage();
-  await bare.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await bare.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await bare.route('**/assets/packages/index.json',route=>route.fulfill({json:empty}));
   await bare.goto(new URL('?mode=codex',url).href);
   await bare.getByRole('button',{name:'角色包',exact:true}).click();
@@ -137,7 +158,7 @@ try {
   definition.effects.letter={use:'draw',amount:1};
   definition.decks.junzheng.push({id:'ui-letter',suit:'heart',rank:3,kind:'letter'});
   await cardGallery.route('**/assets/rules/standard.json',route=>route.fulfill({json:definition}));
-  await cardGallery.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await cardGallery.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await cardGallery.goto(new URL('?mode=cards',url).href);
   await cardGallery.getByRole('button',{name:'查看回信'}).click();
   const dossier=cardGallery.getByRole('article',{name:'回信说明'});
@@ -149,7 +170,7 @@ try {
   const marked=structuredClone(manifest),hero=marked.characters.find(c=>c.id==='lanping');
   hero.skills.push({id:'honor',name:'嘉勉',tag:'锁定技',text:'开局获得三枚嘉勉勋章。',program:{triggers:[{event:'game.start',effects:[{op:'mark',key:'medal',amount:3}]}]}});
   await markPage.route('**/assets/packages/index.json',route=>route.fulfill({json:marked}));
-  await markPage.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await markPage.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await markPage.goto(new URL('?mode=lanping',url).href);
   const medal=markPage.getByRole('button',{name:'嘉勉 3'});
   await medal.waitFor();
@@ -165,7 +186,7 @@ try {
   stage.voices={'xigu-1':unavailable+'.ogg'};
   let failedArt=0,failedSound=0;
   await fallback.route('**/assets/packages/index.json',route=>route.fulfill({json:incomplete}));
-  await fallback.route('**/api/v1/catalog/current',route=>route.fulfill({status:404}));
+  await fallback.route('**/api/v1/catalog/releases/current/manifest',route=>route.fulfill({status:404}));
   await fallback.route('**/'+unavailable+'.webp',route=>{failedArt++;return route.fulfill({status:404});});
   await fallback.route('**/'+unavailable+'.ogg',route=>{failedSound++;return route.fulfill({status:404});});
   await fallback.goto(new URL('?mode=codex',url).href);
@@ -181,5 +202,5 @@ try {
   await fallback.close();
   await cardGallery.close();
   assert.deepEqual(errors,[]);
-  console.log('17 official characters, 11 voices, independently installed and removed skin, 18th character in trial and formal selection, frozen reload, Fenggong resume/skin/reduced motion, custom Roman-numbered mark and 22nd custom card passed.');
+  console.log('21 official characters, 11 voices, independently installed and removed skin, custom character in trial and formal selection, frozen reload, Fenggong resume/skin/reduced motion, and custom Roman-numbered mark passed.');
 }finally{await browser.close();}

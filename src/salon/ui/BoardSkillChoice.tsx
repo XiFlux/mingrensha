@@ -47,34 +47,34 @@ export function useBoardSkillChoice(state: GameState, viewer: number, canAct: bo
   switch (pr.type) {
     case 'qianru':
       title = '谦儒'; confirmText = '确认赠牌'; pass = {type:'CAI_PASS'};
-      effect = `将 ${pr.count} 张手牌交给一名其他角色`;
-      instruction = `选择要赠予的手牌　${cards.length} / ${pr.count}`;
+      effect = `将 ${pr.count} 张手牌赠予一名其他角色`;
+      instruction = `请选择要赠予的手牌（${cards.length}/${pr.count}）`;
       if (cards.length === pr.count) {
         targets = alive.filter(id => id !== viewer);
-        instruction = '点选收牌角色';
+        instruction = '请点选收牌角色';
       }
       if (target !== null && targets.includes(target)) commit = {type:'QIANRU_GIVE', event:pr.event, target, cardIds:cards};
       break;
     case 'yuxue':
       title = '浴雪'; confirmText = '确认授甲'; pass = {type:'YUXUE_PASS'};
       effect = `令一名角色获得 ${pr.amount} 点护甲`;
-      instruction = `点选角色，授予 ${pr.amount} 点护甲`;
+      instruction = `请点选授予 ${pr.amount} 点护甲的目标`;
       target = pr.target; targets = alive;
       if (target !== null && targets.includes(target)) commit = {type:'YUXUE_CONFIRM'};
       break;
     case 'huomo': {
       const prep = pr.when === 'prepare', limit = Math.max(0, me.hp);
       title = prep ? '起笔' : '活墨'; confirmText = '确认查看'; pass = {type:'HUOMO_SKIP'};
-      effect = prep ? `从一名角色的手牌和牌堆顶共污染至多 ${limit} 张牌` : '查看一名角色的手牌';
-      instruction = prep ? `点选角色，从其手牌和牌堆顶共污染至多 ${limit} 张牌` : '点选要查看手牌的角色';
+      effect = prep ? `令一名角色至多 ${limit} 张手牌染墨` : '查看一名角色的手牌';
+      instruction = prep ? `请点选染墨目标（至多 ${limit} 张）` : '请点选要查看手牌的角色';
       targets = alive;
       if (target !== null && targets.includes(target)) commit = {type:'HUOMO_TARGET', playerId:target};
       break;
     }
     case 'yince': {
       title = '隐恻'; confirmText = '确认弃置'; pass = {type:'CAI_PASS'};
-      effect = `与${nameOf(state,pr.attacker)}比弃牌，胜则救${nameOf(state,pr.victim)}`;
-      instruction = '选择双方弃置的花色';
+      effect = `与${nameOf(state,pr.attacker)}拼点弃牌，胜出则救下${nameOf(state,pr.victim)}`;
+      instruction = '请选择双方弃置的花色';
       const visible = [...realHand(me).filter(c => !inkHidden(state, viewer, c)), ...equipList(me)];
       options = suits.map(suit => {
         const count = visible.filter(c => c.suit === suit).length;
@@ -86,15 +86,15 @@ export function useBoardSkillChoice(state: GameState, viewer: number, canAct: bo
       break;
     }
     case 'fudi':
-      title = '附敌'; confirmText = '附敌 · 交出'; pass = {type:'FUDI_PASS'};
-      effect = '交一张牌给体力更高的角色，令其对你禁用、禁打同类牌';
-      instruction = '选择交出的手牌或装备';
+      title = '附敌'; confirmText = '确认交出'; pass = {type:'FUDI_PASS'};
+      effect = '将一张手牌或装备交给一名体力更高的角色';
+      instruction = '请选择交出的手牌或装备';
       cards = pr.cardId ? [pr.cardId] : []; target = pr.target;
       options = equipList(me).map(c => <button type="button" key={c.id} className="btn btn-secondary"
         aria-pressed={pr.cardId === c.id} onClick={() => dispatch({type:'FUDI_CARD', cardId:c.id})}>交出{CARD_DEFS[c.kind].name}</button>);
       if (pr.cardId) {
         targets = fudiTargets(state, viewer);
-        instruction = '点选一名体力高于你的角色';
+        instruction = '请点选收牌角色';
       }
       if (target !== null && targets.includes(target)) commit = {type:'FUDI_CONFIRM'};
       break;
@@ -119,8 +119,8 @@ export function useBoardSkillChoice(state: GameState, viewer: number, canAct: bo
     setDraft({...selection, cards:next, target:null});
   };
   const skip = () => dispatch(pass);
-  if (target !== null && targets.includes(target)) instruction = `【${title}】${nameOf(state,target)}`;
-  const hint = active ? instruction : `可发动【${title}】，${effect}。`;
+  if (target !== null && targets.includes(target)) instruction = nameOf(state,target);
+  const hint = active ? `【${title}】${instruction}` : `你可以发动【${title}】，${effect}`;
   const actions = <div className="board-choice-actions" role="group" aria-label={title}>
     {active && options}
     {active ? <button type="button" className="btn btn-primary" disabled={!commit} onClick={() => commit && dispatch(commit)}>{confirmText}</button> :
@@ -148,7 +148,7 @@ export function useShuluChoice(state: GameState, viewer: number, canAct: boolean
     dispatch({type:'SHULU', playerId:viewer, target});
     skip();
   };
-  const hint = '【赎路】黄金荣失去1点体力，再获得1点护甲并摸1张牌。';
+  const hint = '【赎路】点选一名角色，失去 1 点体力并发动效果';
   const actions = <div className="board-choice-actions" role="group" aria-label="赎路">
     <button type="button" className="btn btn-primary" disabled={target === null} onClick={confirm}>确认赎路</button>
     <button type="button" className="btn btn-secondary" onClick={skip}>取消</button>

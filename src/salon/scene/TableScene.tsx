@@ -8,6 +8,9 @@ import { InkBoil } from './InkBoil';
 import { TableSurface, TableSceneBoundary } from './TableSurface';
 import { cardBackTexture, cardTexture } from './textures';
 import { screenAnchors, transferAnchorSnapshots } from './transferAnchors';
+import { GLSL_NOISE_2D } from './vfx/shaders/noise';
+import { stageFrameTime } from './vfx/cameraShake';
+import { useAmbientFrames, useCameraShakeRig, useVisibleDemandLoop } from './vfx/stageFrames';
 
 const CARD_W = 1.24;
 const CARD_H = 1.72;
@@ -84,10 +87,24 @@ function FlyingCard({ tc, index, total, seat, reduced, duration, label, showLabe
   const [landed, setLanded] = useState(reduced);
   const born = useRef<number | null>(null);
   const buildingStart = useRef<THREE.Vector3 | null>(null);
-  const projector = useMemo(() => ({ray:new THREE.Raycaster(),plane:new THREE.Plane(new THREE.Vector3(0,1,0),-1.2)}),[]);
   const fallbackStart = SEAT_ANCHOR[seat];
-  const wake = useThree(state => state.invalidate);
+  const [tx, ty, tz, baseRotation, sc] = useMemo(() => slotPos(index, total), [index, total]);
+  const { camera, size, invalidate: wake } = useThree();
   useLayoutEffect(() => wake(), [wake, index, total, reduced, duration, tc.note]);
+
+  // Capture a building card's visible origin once, outside the animation loop.
+  useLayoutEffect(() => {
+    if (tc.fromZone !== 'building' || buildingStart.current || landed || reduced) return;
+    const captured = (tc.from === 0 ? transferAnchorSnapshots.get(`card:${tc.card.id}`) : undefined)
+      ?? transferAnchorSnapshots.get(`${tc.from}:building`);
+    const rect = captured ? undefined : document.querySelector(`[data-pid="${tc.from}"] .building-chip`)?.getBoundingClientRect();
+    if (!captured && !rect) return;
+    const x = captured?.x ?? rect!.left + rect!.width / 2;
+    const y = captured?.y ?? rect!.top + rect!.height / 2;
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(x / size.width * 2 - 1, 1 - y / size.height * 2), camera);
+    buildingStart.current = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0), -1.2), new THREE.Vector3());
+  }, [tc, camera, size, landed, reduced]);
 
   useEffect(() => {
     let alive = true;
@@ -100,21 +117,8 @@ function FlyingCard({ tc, index, total, seat, reduced, duration, label, showLabe
   useFrame((state) => {
     const g = ref.current;
     if (!g) return;
-    const now = state.clock.elapsedTime * 1000;
+    const now = stageFrameTime();
     if (born.current === null) born.current = now;
-    // 楼使用仍是一张真实三维牌，从实际可见楼牌或楼标记的屏幕位置起飞。
-    if(tc.fromZone==='building'&&!buildingStart.current&&!landed){
-      const chip=document.querySelector(`[data-pid="${tc.from}"] .building-chip`);
-      const rect=chip?.getBoundingClientRect();
-      const origin=(tc.from===0?transferAnchorSnapshots.get(`card:${tc.card.id}`):undefined)??transferAnchorSnapshots.get(`${tc.from}:building`)??(rect?{x:rect.left+rect.width/2,y:rect.top+rect.height/2}:undefined);
-      if(origin){
-        projector.ray.setFromCamera(new THREE.Vector2(origin.x/state.size.width*2-1,1-origin.y/state.size.height*2),state.camera);
-        const hit=projector.ray.ray.intersectPlane(projector.plane,new THREE.Vector3());
-        if(hit)buildingStart.current=hit;
-      }
-    }
-    const start=buildingStart.current?[buildingStart.current.x,buildingStart.current.y,buildingStart.current.z]:fallbackStart;
-    const [tx, ty, tz, baseRotation, sc] = slotPos(index, total);
     const rot = tc.note === '响应' ? -0.095 : baseRotation;
     g.scale.setScalar(g.scale.x + (sc - g.scale.x) * (reduced ? 1 : 0.2));
     const p = reduced ? 1 : Math.min(1, (now - born.current) / duration);
@@ -138,7 +142,10 @@ function FlyingCard({ tc, index, total, seat, reduced, duration, label, showLabe
       }
     } else {
       state.invalidate();
-      g.position.set(start[0] + (tx - start[0]) * e, start[1] + (ty - start[1]) * e + arc, start[2] + (tz - start[2]) * e);
+      const x = buildingStart.current?.x ?? fallbackStart[0];
+      const y = buildingStart.current?.y ?? fallbackStart[1];
+      const z = buildingStart.current?.z ?? fallbackStart[2];
+      g.position.set(x + (tx - x) * e, y + (ty - y) * e + arc, z + (tz - z) * e);
       g.rotation.y = rot + (1 - e) * 0.6;
       g.rotation.x = (1 - e) * -0.5;
     }
@@ -275,12 +282,14 @@ function pileLayout(height: number) {
   return {scale:small ? .8 : 1, deck:[x,0,small ? -.12 : -.24] as Vec, discard:[x+.46,0,small ? 1.90 : 2.26] as Vec};
 }
 
+const pileZones = ['deck', 'discard'] as const;
 function DeckProjector({deck,discard}: {deck:Vec;discard:Vec}) {
   const { camera, size } = useThree();
   const v = useMemo(() => new THREE.Vector3(), []);
   useFrame(() => {
-    for (const zone of ['deck','discard'] as const) {
-      v.set(...(zone === 'deck' ? deck : discard)).project(camera);
+    for (let i = 0; i < pileZones.length; ++i) {
+      const zone = pileZones[i];
+      v.fromArray(zone === 'deck' ? deck : discard).project(camera);
       screenAnchors[zone].x = (v.x + 1) * .5 * size.width;
       screenAnchors[zone].y = (1 - v.y) * .5 * size.height;
     }
@@ -328,7 +337,7 @@ function PathCard({ fx, onDone }: { fx: FxCard; onDone: (id: string) => void }) 
   useFrame((state) => {
     const g = ref.current;
     if (!g) return;
-    const now = state.clock.elapsedTime * 1000;
+    const now = stageFrameTime();
     if (born.current === null) born.current = now;
     const t = now - born.current;
     const path = fx.path;
@@ -440,7 +449,8 @@ function DiscardFxLayer({ table, discardFx, seats, names, reduced, landing }: { 
 }
 
 /** 依据画面宽高比调整镜头，保证桌面在不同分辨率下完整 */
-function CameraRig() {
+function CameraRig({ reduced }: { reduced: boolean }) {
+  useCameraShakeRig(reduced);
   const { camera, size, invalidate } = useThree();
   useLayoutEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
@@ -479,58 +489,72 @@ const SEAT_FRONT: Record<SeatPos, [number, number, number]> = {
   rightUpper: [3.5, 0, -1],
   leftUpper: [-3.5, 0, -1],
   self: [-3.35, 0, 2.05],
-  left: [-3.85, 0, 0.6],
+  left: [-5.5, 0, .86],
   topLeft: [-2.3, 0, -1.95],
   top: [0.85, 0, -2.05],
   topRight: [2.1, 0, -2.15],
-  right: [3.75, 0, 0.35],
+  right: [5.5, 0, .86],
 };
 
-/** 当前行动者座位前的桌面暖光斑：随行动者切换平移（约 250ms），减少动态效果时直接跳转 */
+const feltVertex = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+  }
+`;
+const feltFragment = /* glsl */ `
+  ${GLSL_NOISE_2D}
+  varying vec2 vUv;
+  uniform float uBreath;
+  void main() {
+    vec2 p = 2. * vUv - 1.;
+    float r2 = dot(p,p);
+    float edge = 1. - smoothstep(.48, 1., r2);
+    float core = exp(-4.8*r2), halo = exp(-2.2*r2);
+    float grain = noise2D(vUv * vec2(140.,92.));
+    vec3 tint = mix(vec3(.24,.50,.34), vec3(.95,.76,.40), core);
+    float alpha = edge * (.22*halo + .28*core) * (.9 + .1*grain) * uBreath;
+    gl_FragColor = vec4(tint, alpha);
+  }
+`;
+
 function TurnGlow({ seat, reduced }: { seat: SeatPos | null; reduced: boolean }) {
-  const ref = useRef<THREE.Mesh>(null);
-  const tex = useMemo(() => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 256;
-    const g = c.getContext('2d')!;
-    const grd = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    grd.addColorStop(0, 'rgba(255,214,150,1)');
-    grd.addColorStop(0.45, 'rgba(240,190,120,0.55)');
-    grd.addColorStop(1, 'rgba(240,190,120,0)');
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 256, 256);
-    const t = new THREE.CanvasTexture(c);
-    t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  }, []);
+  const ref = useRef<THREE.Group>(null);
+  const uniforms = useMemo(() => ({ uBreath: { value: 1 } }), []);
+  const origin = useMemo(() => new THREE.Vector3(), []);
   const target = seat ? SEAT_FRONT[seat] : null;
   const wake = useThree(state => state.invalidate);
   const placed = useRef(false);
+  const started = useRef(0);
+  useAmbientFrames(!!target && !reduced, 8);
   useLayoutEffect(() => {
-    if (target && ref.current && !placed.current) ref.current.position.set(target[0], .002, target[2]);
-    placed.current = !!target;
-    wake();
-  }, [target, wake, reduced]);
-  useFrame((state, dt) => {
-    const m = ref.current;
-    if (!m || !target) return;
-    const dx = target[0] - m.position.x, dz = target[2] - m.position.z;
-    if (reduced || Math.abs(dx) + Math.abs(dz) < .001) {
-      m.position.set(target[0], .002, target[2]);
-      return;
+    if (target && ref.current) {
+      if (reduced || !placed.current) ref.current.position.set(target[0], .002, target[2]);
+      origin.copy(ref.current.position);
+      started.current = stageFrameTime();
     }
-    const k = Math.min(1, Math.min(.05, dt) * 14);
-    state.invalidate();
-    m.position.x += (target[0] - m.position.x) * k;
-    m.position.z += (target[2] - m.position.z) * k;
+    placed.current = !!target;
+    if (!document.hidden) wake();
+  }, [origin, target, reduced, wake]);
+  useFrame(state => {
+    if (!ref.current || !target || document.hidden) return;
+    const t = (stageFrameTime() - started.current) * .001;
+    const moving = !reduced && t < .33;
+    const lag = moving ? (1 + 24*t) * Math.exp(-24*t) : 0;
+    ref.current.position.set(target[0] + (origin.x-target[0])*lag, .002, target[2] + (origin.z-target[2])*lag);
+    uniforms.uBreath.value = reduced ? 1 : 1 + .045*Math.sin(t*1.4);
+    if (moving) state.invalidate();
   });
   if (!target) return null;
-  return (
-    <mesh ref={ref} rotation-x={-Math.PI / 2} position-y={.002}>
-      <planeGeometry args={[2.8, 2.0]} />
-      <meshBasicMaterial map={tex} transparent opacity={0.18} depthWrite={false} toneMapped={false} />
+  return <group ref={ref} name="turn-felt-bounce">
+    <mesh rotation-x={-Math.PI / 2}>
+      <planeGeometry args={[3.6, 2.35]} />
+      <shaderMaterial uniforms={uniforms} vertexShader={feltVertex} fragmentShader={feltFragment}
+        transparent depthWrite={false} toneMapped={false} />
     </mesh>
-  );
+    <pointLight position={[0, 1.7, 0]} color="#ffd394" intensity={9} distance={7} decay={2} />
+  </group>;
 }
 
 function BoardPiles({table, seats, names, reduced, deckCount, discard, hiddenDiscardIds = [], discardFx, inkStarted}: TableSceneProps) {
@@ -552,16 +576,17 @@ function BoardPiles({table, seats, names, reduced, deckCount, discard, hiddenDis
 
 function BoardObjects(props: TableSceneProps) {
   const { table, seats, reduced, flyMs, names, turnSeat } = props;
+  const frameloop = useVisibleDemandLoop();
   return (
     <Canvas
       className="scene"
-      frameloop="demand"
+      frameloop={frameloop}
       shadows
       dpr={[1, 1.5]}
       gl={{ antialias: true, alpha: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.05 }}
       camera={{ fov: 38, near: 0.1, far: 120 }}
     >
-      <CameraRig />
+      <CameraRig reduced={reduced} />
       <ambientLight intensity={0.32} color="#d9c7a6" />
       <hemisphereLight args={['#f1d9a8', '#1a120d', 0.35]} />
       <spotLight

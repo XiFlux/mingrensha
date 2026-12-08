@@ -37,7 +37,7 @@ export function IdentityEightPick({ seed, onStart, onBack }: { seed:number; onSt
         <div className="mode-pick-note"><RoleBadge role={plan.roles[0]}/><span>{ROLES[plan.roles[0]].goal}</span></div>
         <div className="pick-workspace"><div className="cand-row" role="radiogroup" aria-label="候选名人">
           {(mine?options:picks[0]?[picks[0]]:[]).map(id=>{const c=charOf(id);return <button key={id} className={`cand${pick===id?' selected':''}`} role="radio" aria-label={`选择${c.name}`} aria-checked={pick===id} disabled={!mine} onClick={()=>setPick(id)}>
-            <img className="pick-portrait-image" src={c.portrait} alt={`${c.name}立绘`} style={{objectPosition:c.focus}}/>
+            <img className="pick-portrait-image" src={c.portrait} alt={`${c.name}立绘`} style={c.frameStyle}/>
             <span className="cand-plate"><span className="cand-name">{c.name}</span><PickHealth {...startingHealth(id,plan.commander===0)}/><span className="cand-skills">{skillsOf(id).filter(s=>!s.derived).map(s=><b key={s.id}>{s.name}</b>)}</span></span>
             <img className="pick-portrait-frame" src="assets/ui/deco-portrait-frame.png" alt=""/>{pick===id&&<span className="cand-selected-mark" aria-hidden><UiIcon name="check" size={16}/></span>}
           </button>;})}
