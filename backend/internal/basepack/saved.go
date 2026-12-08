@@ -2,8 +2,8 @@ package basepack
 
 import "encoding/json"
 
-// RestoreSaved keeps the mechanics of a frozen match. Older versions let the
-// display range differ from the effect and defaulted omitted weapon ranges to 1.
+// RestoreSaved prepares an older published release or match for play. Older
+// versions allowed missing or stale display data and defaulted omitted weapon ranges to 1.
 func RestoreSaved(raw json.RawMessage) (json.RawMessage, error) {
 	validation := Validate(raw)
 	if validation == nil {
@@ -26,7 +26,7 @@ func RestoreSaved(raw json.RawMessage) (json.RawMessage, error) {
 		if err := json.Unmarshal(rawCard, &card); err != nil {
 			return nil, validation
 		}
-		if card.Type != "装备牌" || card.Equip == nil || card.Equip.Slot != "weapon" {
+		if card.Type != "装备牌" || (card.Equip != nil && card.Equip.Slot != "weapon") {
 			continue
 		}
 		rawEffect := effects[kind]
@@ -57,11 +57,14 @@ func RestoreSaved(raw json.RawMessage) (json.RawMessage, error) {
 			}
 			effectsChanged = true
 		}
-		if e.Range == card.Equip.Range {
+		if card.Equip != nil && e.Range == card.Equip.Range {
 			continue
 		}
 		var fields map[string]json.RawMessage
 		if err := json.Unmarshal(rawCard, &fields); err != nil {
+			return nil, validation
+		}
+		if card.Equip == nil && fields["equip"] != nil {
 			return nil, validation
 		}
 		gear, err := json.Marshal(e.equipment)

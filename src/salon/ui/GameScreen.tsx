@@ -258,7 +258,7 @@ export function GameScreen({ config, reduced, setReducedPref, onRestart: restart
   const [huangChoosing,setHuangChoosing]=useState(false);
   const shulu = useShuluChoice(state, HUMAN, !online || online.canAct, dispatch);
   const decisionScope=online?.decisionScope??localSession??'preview';
-  const packageChoice=usePackageBoardChoice(state,HUMAN,!online||online.canAct,decisionScope,dispatch,charge,online?.connected??true);
+  const packageChoice=usePackageBoardChoice(state,HUMAN,!online||online.canAct,decisionScope,dispatch,charge);
   const boardChoice = useBoardSkillChoice(state, HUMAN, !online || online.canAct, dispatch)
     ?? packageChoice ?? duBoardChoice(state, HUMAN, !online || online.canAct, dispatch) ?? shulu.choice;
   const xuPrompt=state.phase==='skill'&&state.skillPrompt;

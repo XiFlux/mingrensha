@@ -169,16 +169,23 @@ function installRoom(mode) {
     }
     applied.set(cmd.commandId,structuredClone(room));
   };
-  if (mode==='volley-target') test.offerVolley = () => {
-    Object.assign(full.players[0],{isHuman:true,hp:4,maxHp:5,armorPoints:0});
-    full=native('reducer',{...full,phase:'resolving',pending:{type:'sha',source:1,target:0,dmg:1,black:false}},{type:'RESOLVE'});
-    full=native('reducer',full,{type:'GIVE_UP'});
-    const salon=native('playerView',full,0);
-    if (salon.publicVolleyCharge?.count!==2 || salon.combatStack) throw Error('Expected projected two-shot offer');
-    room={...room,version:room.version+1,salon,phase:salon.phase,localSelection:false,salonActor:0};
-    test.push();
-    return salon.skillPrompt.windowId;
-  };
+  if (mode==='volley-target') {
+    test.volleyOutcome = () => ({
+      phase:full.phase,
+      hp:full.players.map(p=>p.hp),
+      hits:full.boardCues.filter(c=>c.kind==='volley-projectile').map(c=>[c.target,c.amount]),
+    });
+    test.offerVolley = () => {
+      Object.assign(full.players[0],{isHuman:true,hp:4,maxHp:5,armorPoints:0});
+      full=native('reducer',{...full,phase:'resolving',pending:{type:'sha',source:1,target:0,dmg:1,black:false}},{type:'RESOLVE'});
+      full=native('reducer',full,{type:'GIVE_UP'});
+      const salon=native('playerView',full,0);
+      if (salon.publicVolleyCharge?.count!==2 || salon.combatStack) throw Error('Expected projected two-shot offer');
+      room={...room,version:room.version+1,salon,phase:salon.phase,localSelection:false,salonActor:0};
+      test.push();
+      return salon.skillPrompt.windowId;
+    };
+  }
   if (mode==='skill-cues') test.activate = () => {
     const id=(room.salon.boardCues?.at(-1)?.id ?? 0)+1;
     room={...room,version:room.version+1,salon:{...room.salon,skillCues:[
@@ -376,13 +383,21 @@ async function check(mode) {
     catch (cause) { throw new Error(mode+' failed to enter the table: '+(await page.locator('body').innerText()).slice(0,500)+' '+errors.join(', '),{cause}); }
     if(mode==='volley-target'){
       const offer=await page.evaluate(()=>roomTest.offerVolley());
-      await page.locator('[data-pid="1"] .seat-target').click();
+      const before=await page.evaluate(()=>roomTest.volleyOutcome());
+      const launch=page.getByRole('button',{name:'发动',exact:true});
+      await launch.waitFor();
+      assert.match(await page.locator('.inline-decision').innerText(),/逐枚选目标/);
+      assert.equal(await page.locator('.seat-target').count(),0);
+      await launch.click();
       await page.waitForFunction(()=>roomTest.commands.length===1);
       assert.deepEqual(await page.evaluate(()=>roomTest.commands[0].action),{type:'PACKAGE_CHOOSE',windowId:offer,choices:['launch']});
-      // Push the target prompt before acknowledging the launch. The second
-      // action must wait for the command gate and revalidate its seat option.
+      // Deliver the target window over SSE first. A seat may be picked once the
+      // launch is acknowledged and the target window can submit commands.
       await page.evaluate(()=>{roomTest.apply(0);roomTest.push();});
+      await page.locator('.inline-decision').waitFor({state:'detached'});
+      assert.equal(await page.locator('.seat-target').count(),0);
       await page.evaluate(()=>roomTest.finish('ok',0));
+      await page.locator('[data-pid="1"] .seat-target').click();
       await page.waitForFunction(()=>roomTest.commands.length===2);
       const second=await page.evaluate(()=>roomTest.commands[1].action);
       assert.notEqual(second.windowId,offer);
@@ -393,8 +408,12 @@ async function check(mode) {
       assert.deepEqual(await page.evaluate(()=>roomTest.commands[2].action.choices),['2']);
       await page.evaluate(()=>{roomTest.apply(2);roomTest.finish('ok',2);});
       await page.locator('.inline-decision,.skill-action-strip .hint').filter({hasText:'炎爆'}).waitFor({state:'detached'});
+      const after=await page.evaluate(()=>roomTest.volleyOutcome());
+      assert.equal(after.phase,'play');
+      assert.deepEqual(after.hits,[[1,2],[2,2]]);
+      assert.deepEqual(after.hp.slice(1),before.hp.slice(1).map(hp=>hp-2));
       assert.deepEqual(errors,[]);
-      console.log('PASS volley-target (one offer click across SSE/POST, then one click for the remaining legal target)');
+      console.log('PASS volley-target (confirm launch before aiming, two separate 2-damage hits, then return to play)');
       return;
     }
     if(mode==='portrait-effects'){

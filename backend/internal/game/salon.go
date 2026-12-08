@@ -57,9 +57,11 @@ func NewSalonRoom(id, code, catalogID, mode string, host Member, now time.Time, 
 			chars[i].HP = *ch.InitialHP
 		}
 	}
+	// The active release can predate today's publishing validation. Pin its
+	// original rules and digest after checking that they can still be played.
 	r.SalonBaseRules = current.FreezeBaseRules(doc.BaseRules)
-	if e = current.ValidateBaseRules(r.SalonBaseRules); e != nil {
-		return nil, e
+	if _, err := basepack.RestoreSaved(r.SalonBaseRules); err != nil {
+		return nil, err
 	}
 	if mode == "identity5" {
 		if _, err := basepack.IdentityRoles(r.SalonBaseRules, mode); err != nil {

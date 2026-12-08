@@ -36,7 +36,7 @@ export function InlinePackageDecision({prompt,busy,dispatch,charge,onDecline}: {
   if (volley && charge) return <div className="inline-decision" role="group" aria-label={prompt.title}>
     <strong>{charge.random
       ? `你可以发动【炎爆】，对随机 ${charge.count} 名角色各造成 ${charge.damage} 点伤害`
-      : `你可以发动【炎爆】，自选 ${charge.count} 名角色各造成 ${charge.damage} 点伤害`}</strong>
+      : `发动【炎爆】后逐枚选目标 · ${charge.count} 枚 × ${charge.damage} 点伤害`}</strong>
     <button type="button" className="btn btn-primary" disabled={busy} onClick={()=>send(['launch'])}>发动</button>
     <button type="button" className="btn btn-secondary" disabled={busy} onClick={onDecline??(()=>send([]))}>放弃</button>
   </div>;
@@ -115,7 +115,7 @@ export function PackageDecision({prompt,dispatch,busy,scope}:{scope:string;promp
 }
 
 export function usePackageBoardChoice(state:GameState,viewer:number,enabled:boolean,scope:string,dispatch:(a:Action)=>void,
-  charge:VolleyCharge|null, _connected:boolean){
+  charge:VolleyCharge|null){
   const candidate=state.phase==='skill'&&state.skillPrompt?.type==='package'?state.skillPrompt:null;
   const aim = candidate?.kind === 'target' && candidate.skill === 'yanbao';
   const p=enabled && candidate?.source===viewer && (candidate.kind==='target'||candidate.kind==='cards')?candidate:null;

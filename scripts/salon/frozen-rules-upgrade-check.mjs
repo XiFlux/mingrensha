@@ -35,11 +35,12 @@ const server = createServer(async (request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 
 const saveKey = 'mrs.local.match.v2';
-async function checkUpgrade(browser, effectRange) {
+async function checkUpgrade(browser, {name,effectRange,omitDisplay=false}) {
   directory = previous;
   previousRules = structuredClone(originalRules);
   if (effectRange === undefined) delete previousRules.effects.browning.range;
   else previousRules.effects.browning.range = effectRange;
+  if (omitDisplay) delete previousRules.cards.browning.equip;
   const expectedRange = effectRange ?? 1;
   const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'});
   const readSave = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key+'.state')), saveKey);
@@ -60,7 +61,7 @@ async function checkUpgrade(browser, effectRange) {
     own:opening.state.players.find(player=>player.isHuman).hand, prompt:opening.state.skillPrompt,
     buttons:await page.getByRole('button').allTextContents()}));
   await weapon.first().press('Enter');
-  await page.getByRole('button',{name:'装备【勃朗宁】',exact:true}).click();
+  await page.getByRole('button',{name:omitDisplay?'出牌':'装备【勃朗宁】',exact:true}).click();
   await page.waitForFunction(key => JSON.parse(sessionStorage.getItem(key+'.state'))?.state.players
     .some(player => player.isHuman && player.equips?.weapon?.kind==='browning'), saveKey);
 
@@ -92,7 +93,7 @@ async function checkUpgrade(browser, effectRange) {
     } finally { db.close(); }
   }, {id:before.id,value});
   const original = await frozen();
-  assert.equal(original.catalog.baseRules.cards.browning.equip.range, 2);
+  assert.equal(original.catalog.baseRules.cards.browning.equip?.range, omitDisplay?undefined:2);
   assert.equal(original.catalog.baseRules.effects.browning.range, effectRange);
   await page.reload();
   await page.locator('.stage.mode-team4').waitFor();
@@ -123,16 +124,24 @@ async function checkUpgrade(browser, effectRange) {
   await frozen(original);
   await page.getByRole('button',{name:'重试',exact:true}).click();
   await confirmResume();
+  const [,beforeTurn] = await readRawSave();
+  await page.getByRole('button',{name:'结束回合',exact:true}).click();
+  await page.waitForFunction(({key,before}) => sessionStorage.getItem(key+'.state') !== before,
+    {key:saveKey,before:beforeTurn});
+  assert.equal((await readSave()).id, before.id);
   await page.close();
-  console.log('PASS · v0.1.5.18 四人组队种子 13，' + (effectRange === undefined ? '省略效果射程' : '自定义效果射程') +
-    '时原档仍可续局，勃朗宁射程 ' + expectedRange + '。无法迁移时可用原数据重试。');
+  console.log('PASS · v0.1.5.18 四人组队种子 13，'+name+'时原档仍可续局，勃朗宁射程 '+expectedRange+'，已执行结束回合。');
 }
 
 let browser;
 try {
   browser = await chromium.launch(process.env.PW_CHROMIUM_EXECUTABLE_PATH
     ? {executablePath:process.env.PW_CHROMIUM_EXECUTABLE_PATH} : {channel:process.platform==='win32'?'msedge':'chromium'});
-  for (const effectRange of [3, undefined]) await checkUpgrade(browser, effectRange);
+  for (const scenario of [
+    {name:'自定义效果射程',effectRange:3},
+    {name:'省略效果射程'},
+    {name:'省略武器展示资料',effectRange:2,omitDisplay:true},
+  ]) await checkUpgrade(browser, scenario);
 } finally {
   await browser?.close();
   server.closeAllConnections();

@@ -167,7 +167,7 @@ try {
       },matchKey);
     } else {
       if (reduced) await checkInline('yanbao-offer');
-      assert.match(await inline.innerText(),/你可以发动【炎爆】，自选 1 名角色各造成 1 点伤害/);
+      assert.match(await inline.innerText(),/发动【炎爆】后逐枚选目标 · 1 枚 × 1 点伤害/);
       assert.deepEqual(await inline.getByRole('button').allTextContents(),['发动','放弃']);
       await inline.getByRole('button',{name:'发动',exact:true}).click();
       // Observe paints from the real reducer command. The rail must keep its old value in flight.

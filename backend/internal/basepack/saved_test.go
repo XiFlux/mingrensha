@@ -23,16 +23,19 @@ func TestRestoreSavedPreservesLegacyWeaponEffect(t *testing.T) {
 		return raw
 	}
 	for _, tc := range []struct {
-		name, effect, want string
+		name, effect, display, want string
 	}{
-		{"explicit range", "3", "3"},
-		{"missing range", "", "1"},
-		{"zero", "0", ""},
-		{"negative", "-1", ""},
-		{"too large", "33", ""},
-		{"null", "null", ""},
-		{"string", `"3"`, ""},
-		{"fraction", "1.5", ""},
+		{"explicit range", "3", "existing", "3"},
+		{"missing range", "", "existing", "1"},
+		{"missing presentation", "2", "omitted", "2"},
+		{"missing effect range and presentation", "", "omitted", "1"},
+		{"explicit null presentation", "2", "null", ""},
+		{"zero", "0", "existing", ""},
+		{"negative", "-1", "existing", ""},
+		{"too large", "33", "existing", ""},
+		{"null", "null", "existing", ""},
+		{"string", `"3"`, "existing", ""},
+		{"fraction", "1.5", "existing", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			original := readObject(Freeze(nil))
@@ -45,6 +48,16 @@ func TestRestoreSavedPreservesLegacyWeaponEffect(t *testing.T) {
 			}
 			effects["browning"] = encode(weapon)
 			original["effects"] = encode(effects)
+			cards := readObject(original["cards"])
+			card := readObject(cards["browning"])
+			switch tc.display {
+			case "omitted":
+				delete(card, "equip")
+			case "null":
+				card["equip"] = json.RawMessage("null")
+			}
+			cards["browning"] = encode(card)
+			original["cards"] = encode(cards)
 			legacy := encode(original)
 			if Validate(legacy) == nil {
 				t.Fatal("new releases must provide a valid, consistent equipment range")
@@ -66,7 +79,7 @@ func TestRestoreSavedPreservesLegacyWeaponEffect(t *testing.T) {
 					t.Fatalf("restore changed the frozen %s", section)
 				}
 			}
-			card := readObject(readObject(result["cards"])["browning"])
+			card = readObject(readObject(result["cards"])["browning"])
 			if string(readObject(card["equip"])["range"]) != tc.want {
 				t.Fatal("the displayed range must match the engine")
 			}
@@ -79,5 +92,24 @@ func TestRestoreSavedPreservesLegacyWeaponEffect(t *testing.T) {
 				t.Fatal("explicit valid effects should be left untouched")
 			}
 		})
+	}
+}
+
+func TestStandardBrowningRangeIsTwo(t *testing.T) {
+	rules := Freeze(nil)
+	restored, err := RestoreSaved(rules)
+	if err != nil || string(rules) != string(restored) {
+		t.Fatal("the current standard pack should need no compatibility changes", err)
+	}
+	var data struct {
+		Cards   map[string]cardPresentation
+		Effects map[string]effect
+	}
+	if err := json.Unmarshal(restored, &data); err != nil {
+		t.Fatal(err)
+	}
+	presentation := data.Cards["browning"].Equip
+	if presentation == nil || presentation.Range != 2 || data.Effects["browning"].Range != 2 {
+		t.Fatal("the standard Browning must show and use range 2")
 	}
 }

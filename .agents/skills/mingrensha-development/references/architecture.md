@@ -33,7 +33,7 @@ src/salon/ui/GameScreen.tsx
 | --- | --- | --- |
 | 五人、2v2、斗地主账号房 | `src/ui/OnlineScreen.tsx`、`src/net/room.ts` → `backend/internal/httpapi/`、`backend/internal/online/` → `backend/internal/game/` | 用账号会话确定席位，HTTP 命令和 SSE 个人视图，PostgreSQL 保存房间快照与指令回执 |
 
-账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。旧规则快照在开局或浏览器装入时使用兼容副本，房间仍以原发布目录的规则摘要核对重连。新目录发布与普通角色包安装继续使用现行校验。
+账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。旧版已发布的目录仍可供三种模式建房。开局和浏览器装入使用兼容副本，房间以原发布目录的规则摘要核对重连。新目录发布与普通角色包安装使用现行校验。
 
 `ruleset="packages"` 和旧客户端省略规则字段的请求沿用角色包房。已开局账号房按既有的 `engine` 恢复。房间类型见 `contracts/room.ts`，接口字段与恢复语义见 [API 契约](../../../../contracts/README.md)。
 
@@ -93,4 +93,4 @@ Go 能力与预设
 
 部署使用 Nginx、Go 与已有 PostgreSQL。配置及用户数据留在目标环境，不能用开发样例覆盖。静态页面、Wasm 和 API 应作为兼容的一份发布交付；详细升级与回滚以部署文档为准。
 
-炎爆的 `publicVolleyCharge` 由 Go 从栈顶生成。单机牌桌读取 Wasm 只读查询，账号房读取同结构的席位投影。点选首个座位后，前端先提交 `launch`，等权威目标窗口可操作再核对选项并提交该席位。纸飞机使用 `seal.source` 定位收件人。纸飞机与炎爆复用前景画布、DOM 席位锚点和命中时钟。
+炎爆的 `publicVolleyCharge` 由 Go 从栈顶生成。单机牌桌读取 Wasm 只读查询，账号房读取同结构的席位投影。玩家先按「发动」提交 `launch`。自选模式在服务端开启目标窗口后逐枚点选合法席位，随机模式由引擎直接结算。纸飞机使用 `seal.source` 定位收件人。纸飞机与炎爆复用前景画布、DOM 席位锚点和命中时钟。
