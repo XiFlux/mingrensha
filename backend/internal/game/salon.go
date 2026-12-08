@@ -115,7 +115,13 @@ func (r *Room) startSalon(now time.Time) error {
 	if r.SalonCharacters != nil {
 		catalog, _ = json.Marshal(map[string]any{"id": r.CatalogID, "rulesDigest": r.SalonRulesDigest, "characters": r.SalonCharacters})
 	}
-	m, e := current.NewMatchWithCatalog(r.mode(), seed, chars, roles, seats, catalog, r.SalonBaseRules)
+	// Keep the original room rules and digest pinned for reconnects. The match
+	// gets a compatible copy of the old data before applying current validation.
+	base, e := basepack.RestoreSaved(r.SalonBaseRules)
+	if e != nil {
+		return e
+	}
+	m, e := current.NewMatchWithCatalog(r.mode(), seed, chars, roles, seats, catalog, base)
 	if e != nil {
 		return e
 	}

@@ -1,6 +1,10 @@
 package current
 
-import "math"
+import (
+	"math"
+
+	"mingrensha/backend/internal/basepack"
+)
 
 /** 两名角色之间的距离：沿座位两个方向数存活角色，取较小者 */
 func distance(args ...V) V {
@@ -46,7 +50,7 @@ func equipmentRange(state, seat V) V {
 }
 
 func weaponRange(state, weapon V) V {
-	return coalesce(field(cardEffect(state, field(weapon, "kind")), "range"), func() V { return float64(1) })
+	return coalesce(field(cardEffect(state, field(weapon, "kind")), "range"), func() V { return float64(basepack.DefaultWeaponRange) })
 }
 func hasWeapon(args ...V) V {
 	var vs V = argument(args, 0)

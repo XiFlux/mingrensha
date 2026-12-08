@@ -184,6 +184,9 @@ type outcome struct {
 	Title            string   `json:"title"`
 }
 
+// DefaultWeaponRange is the range of an unarmed player or an old weapon with no range.
+const DefaultWeaponRange = 1
+
 const maxBaseBytes = 4 << 20
 
 func Validate(raw json.RawMessage) error {

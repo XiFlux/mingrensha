@@ -23,6 +23,20 @@ type Catalog struct {
 }
 
 func NewCatalog(raw json.RawMessage) (*Catalog, error) {
+	return newCatalog(raw, false)
+}
+
+// ResolveFrozenRoomCatalog validates an immutable release referenced by a room.
+// Its digest is based on the original rule bytes, even when play needs a migration.
+func ResolveFrozenRoomCatalog(release, mode json.RawMessage) (json.RawMessage, error) {
+	catalog, err := newCatalog(release, true)
+	if err != nil {
+		return nil, err
+	}
+	return catalog.Call("roomCatalog", []json.RawMessage{mode})
+}
+
+func newCatalog(raw json.RawMessage, frozen bool) (*Catalog, error) {
 	var envelope struct {
 		Characters json.RawMessage `json:"characters"`
 		Base       json.RawMessage `json:"baseRules"`
@@ -39,8 +53,14 @@ func NewCatalog(raw json.RawMessage) (*Catalog, error) {
 		return nil, err
 	}
 	if len(envelope.Base) > 0 {
-		if e := ValidateBaseRules(envelope.Base); e != nil {
-			return nil, e
+		var err error
+		if frozen {
+			_, err = basepack.RestoreSaved(envelope.Base)
+		} else {
+			err = ValidateBaseRules(envelope.Base)
+		}
+		if err != nil {
+			return nil, err
 		}
 	}
 	var rows []struct {
@@ -227,8 +247,6 @@ func (c *Catalog) Call(operation string, raw []json.RawMessage) (result json.Raw
 		base := c.base
 		if len(raw) > 1 {
 			base = raw[1]
-		}
-		if len(base) > 0 {
 			if e := ValidateBaseRules(base); e != nil {
 				return nil, e
 			}

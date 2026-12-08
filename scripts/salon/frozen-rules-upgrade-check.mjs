@@ -10,9 +10,9 @@ if (!previous || !candidate) {
 }
 
 const relativeRules = 'assets/rules/standard.json';
-const previousRules = JSON.parse(await readFile(path.join(previous, relativeRules), 'utf8'));
-assert.equal(previousRules.cards.browning.equip.range, 2);
-previousRules.effects.browning.range = 3;
+const originalRules = JSON.parse(await readFile(path.join(previous, relativeRules), 'utf8'));
+assert.equal(originalRules.cards.browning.equip.range, 2);
+let previousRules;
 
 const mime = {'.html':'text/html', '.js':'text/javascript', '.css':'text/css',
   '.wasm':'application/wasm', '.json':'application/json', '.webp':'image/webp',
@@ -35,10 +35,12 @@ const server = createServer(async (request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 
 const saveKey = 'mrs.local.match.v2';
-let browser;
-try {
-  browser = await chromium.launch(process.env.PW_CHROMIUM_EXECUTABLE_PATH
-    ? {executablePath:process.env.PW_CHROMIUM_EXECUTABLE_PATH} : {channel:process.platform==='win32'?'msedge':'chromium'});
+async function checkUpgrade(browser, effectRange) {
+  directory = previous;
+  previousRules = structuredClone(originalRules);
+  if (effectRange === undefined) delete previousRules.effects.browning.range;
+  else previousRules.effects.browning.range = effectRange;
+  const expectedRange = effectRange ?? 1;
   const page = await browser.newPage({viewport:{width:1440,height:900}, reducedMotion:'reduce'});
   const readSave = () => page.evaluate(key => JSON.parse(sessionStorage.getItem(key+'.state')), saveKey);
   await page.goto('http://127.0.0.1:'+server.address().port+'/?mode=team4&seed=13');
@@ -71,7 +73,7 @@ try {
     if (reply.error) throw Error(reply.error);
     return reply.value;
   }, {key:saveKey,owner});
-  assert.equal(await range(), 3);
+  assert.equal(await range(), expectedRange);
 
   const frozen = value => page.evaluate(async ({id,value}) => {
     const db = await new Promise((resolve,reject)=>{
@@ -91,10 +93,10 @@ try {
   }, {id:before.id,value});
   const original = await frozen();
   assert.equal(original.catalog.baseRules.cards.browning.equip.range, 2);
-  assert.equal(original.catalog.baseRules.effects.browning.range, 3);
+  assert.equal(original.catalog.baseRules.effects.browning.range, effectRange);
   await page.reload();
   await page.locator('.stage.mode-team4').waitFor();
-  assert.equal(await range(), 3);
+  assert.equal(await range(), expectedRange);
 
   directory = candidate;
   const confirmResume = async () => {
@@ -102,7 +104,7 @@ try {
     const {id,state} = await readSave();
     assert.equal(id, before.id);
     assert.deepEqual(state.players[owner].equips.weapon, equip);
-    assert.equal(await range(), 3);
+    assert.equal(await range(), expectedRange);
   };
   await page.reload();
   await confirmResume();
@@ -121,7 +123,16 @@ try {
   await frozen(original);
   await page.getByRole('button',{name:'重试',exact:true}).click();
   await confirmResume();
-  console.log('PASS · v0.1.5.18 四人组队种子 13，装备勃朗宁后原档升级仍可续局，射程 3。无法迁移时保留状态、目录与继续标记，重试后可恢复。');
+  await page.close();
+  console.log('PASS · v0.1.5.18 四人组队种子 13，' + (effectRange === undefined ? '省略效果射程' : '自定义效果射程') +
+    '时原档仍可续局，勃朗宁射程 ' + expectedRange + '。无法迁移时可用原数据重试。');
+}
+
+let browser;
+try {
+  browser = await chromium.launch(process.env.PW_CHROMIUM_EXECUTABLE_PATH
+    ? {executablePath:process.env.PW_CHROMIUM_EXECUTABLE_PATH} : {channel:process.platform==='win32'?'msedge':'chromium'});
+  for (const effectRange of [3, undefined]) await checkUpgrade(browser, effectRange);
 } finally {
   await browser?.close();
   server.closeAllConnections();

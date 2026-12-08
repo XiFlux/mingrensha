@@ -35,6 +35,7 @@ export interface BaseRules {
   decks:Record<DeckKind,Card[]>;
 }
 let baseRules:BaseRules|undefined;
+const restoreBaseRules = (base?: BaseRules) => base && callLocalEngine<BaseRules>('salon/restoreBaseRules', [base]);
 export const installedBaseRules=()=>active.baseRules??baseRules;
 let official = emptyCatalog;
 let bundledCatalog = emptyCatalog;
@@ -232,7 +233,8 @@ export function preparePackageCatalog(){
     else { if(!fetched.ok)throw Error('角色目录下载失败。');official=validate(await fetched.json()); }
     bundledCatalog=official;
     official=await publishedCatalog(official);
-    if(official.baseRules)baseRules=official.baseRules;
+    // A previously published custom release can still be active after an upgrade.
+    baseRules=restoreBaseRules(official.baseRules)??definition;
     const records=typeof indexedDB==='undefined'?[]:await storedPackages().catch(()=>[]);
     for(const stored of records){
       const previous=installed.get(stored.id);
@@ -301,7 +303,7 @@ export function pinRoomCatalog(key:string,characters:PackageCharacter[],members:
   const changedSkins=skins.size!==roomSkins.size || [...skins].some(([id,skin])=>roomSkins.get(id)!==skin);
   if(!changed&&!changedSkins)return;
   if(changed){
-    const pinned:Catalog={...emptyCatalog,id:catalogId,rulesDigest,characters,baseRules:lockedBase};
+    const pinned:Catalog={...emptyCatalog,id:catalogId,rulesDigest,characters,baseRules:restoreBaseRules(lockedBase)};
     callLocalEngine('salon/installCatalog',[pinned]);active=pinned;
   }
   roomKey=key;roomSkins=skins;announce();
@@ -358,7 +360,7 @@ async function restoreSavedMatch(){
     const state=callLocalEngine<GameState>('salon/restoreDuelState',[saved.state]);
     if(record){
       const catalog=JSON.parse(JSON.stringify(record.catalog),replaceURLs) as Catalog;
-      if(catalog.baseRules)catalog.baseRules=callLocalEngine<BaseRules>('salon/restoreBaseRules',[catalog.baseRules]);
+      catalog.baseRules=restoreBaseRules(catalog.baseRules);
       activate(catalog);
       pinnedSkins=record.skins;
     }

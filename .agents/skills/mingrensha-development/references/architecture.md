@@ -33,7 +33,7 @@ src/salon/ui/GameScreen.tsx
 | --- | --- | --- |
 | 五人、2v2、斗地主账号房 | `src/ui/OnlineScreen.tsx`、`src/net/room.ts` → `backend/internal/httpapi/`、`backend/internal/online/` → `backend/internal/game/` | 用账号会话确定席位，HTTP 命令和 SSE 个人视图，PostgreSQL 保存房间快照与指令回执 |
 
-账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。
+账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。旧规则快照在开局或浏览器装入时使用兼容副本，房间仍以原发布目录的规则摘要核对重连。新目录发布与普通角色包安装继续使用现行校验。
 
 `ruleset="packages"` 和旧客户端省略规则字段的请求沿用角色包房。已开局账号房按既有的 `engine` 恢复。房间类型见 `contracts/room.ts`，接口字段与恢复语义见 [API 契约](../../../../contracts/README.md)。
 
