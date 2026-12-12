@@ -186,8 +186,28 @@ func (a *API) roomCommand(w http.ResponseWriter, r *http.Request) {
 		a.roomFailure(w, err)
 		return
 	}
+	if cmd.Kind != "join" {
+		ack.View = compactRoomView(ack.View, r.Header.Get("X-MRS-Character-Ref"))
+	}
 	write(w, 200, ack)
 }
+
+// A room pins an immutable character list. Negotiate at the wire boundary so
+// older subscribers and command hashes are independent of the new encoding.
+func characterRef(v game.View) string {
+	if v.Engine != game.SalonEngine || v.Status == "closed" || v.CatalogID == "" || v.SalonRulesDigest == "" || len(v.Characters) == 0 {
+		return ""
+	}
+	return "v1:" + v.Code + ":" + v.CatalogID + ":" + v.Mode + ":" + v.SalonRulesDigest
+}
+
+func compactRoomView(v game.View, known string) game.View {
+	if known != "" && len(v.SalonCharacters) == 0 && known == characterRef(v) {
+		v.Characters = nil // Explicit null is a reference. A real empty list stays [].
+	}
+	return v
+}
+
 func (a *API) roomEvents(w http.ResponseWriter, r *http.Request) {
 	if !a.roomAllowed(w, r) {
 		return
@@ -231,6 +251,8 @@ func (a *API) roomEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
+	allowRefs := r.URL.Query().Get("characterRefs") == "1"
+	var sentCharacters string
 	for {
 		select {
 		case <-r.Context().Done():
@@ -243,6 +265,11 @@ func (a *API) roomEvents(w http.ResponseWriter, r *http.Request) {
 					_ = send("event: terminated\ndata: {\"reason\":\"" + sub.Reason + "\"}\n\n")
 				}
 				return
+			}
+			if allowRefs {
+				ref := characterRef(v)
+				v = compactRoomView(v, sentCharacters)
+				sentCharacters = ref
 			}
 			raw, e := json.Marshal(v)
 			if e != nil || !send("event: view\ndata: "+string(raw)+"\n\n") {

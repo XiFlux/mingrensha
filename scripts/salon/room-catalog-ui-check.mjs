@@ -13,7 +13,7 @@ try{
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(({locked,fullFirst})=>{
       const code='356701',native=(method,...args)=>JSON.parse(window.__mrsLocalEngineCall(JSON.stringify({protocol:1,method,args}))).value;
-      let roster,room,stream,count=0;
+      let roster,room,stream,count=0,connected=false;
       function make(){
         if(room)return room;
         roster=native('package/resolve-release',locked,'identity5');
@@ -42,16 +42,27 @@ try{
       };
       window.EventSource=class extends EventTarget{
         static CLOSED=2;readyState=1;
-        constructor(){super();stream=this;setTimeout(()=>{this.onopen?.({});this.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(make())}));},0);}
+        constructor(url){
+          super();stream=this;
+          if(new URL(url,location.href).searchParams.get('characterRefs')!=='1')throw Error('missing character reference negotiation');
+          setTimeout(()=>{
+            if(this.readyState===2)return;
+            this.onopen?.({});
+            this.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(make())}));
+            connected=true;
+          },0);
+        }
         close(){this.readyState=2;}
       };
+      const repeat=()=>stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify({...room,characters:null})}));
       window.roomCatalogProbe={
+        connected:()=>connected,
         count:()=>count,
         setSkin:()=>{
           room={...make(),version:room.version+1,members:[...room.members,{uid:'2',nickname:'同桌',seat:1,charId:'lanping',skinId:'stage',confirmed:false,ready:true,online:true,hp:4,maxHp:4}]};
-          stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));
+          repeat();
         },
-        push:()=>{room={...make(),version:room.version+1};stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));},
+        push:()=>{room={...make(),version:room.version+1};repeat();},
         wrong:()=>{room={...make(),version:room.version+1,salonRulesDigest:'mismatch'};stream.dispatchEvent(new MessageEvent('view',{data:JSON.stringify(room)}));},
       };
     },{locked,fullFirst});
@@ -66,6 +77,7 @@ try{
     });
     assert.equal(base.effects.browning.range, 3);
     assert.equal(base.cards.browning.equip.range, 3);
+    await page.waitForFunction(()=>window.roomCatalogProbe.connected());
     await page.evaluate(()=>{for(let i=0;i<8;i++)window.roomCatalogProbe.push();});
     await page.waitForTimeout(150);
     const requests=await page.evaluate(()=>window.roomCatalogProbe.count());

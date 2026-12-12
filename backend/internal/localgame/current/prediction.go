@@ -6,7 +6,7 @@ import (
 )
 
 // Increment when the shared prediction semantics or visible inputs change.
-const PredictionRevision = "salon-prediction-3"
+const PredictionRevision = "salon-prediction-4"
 
 // A response preview is for the current responder, not the next seat in an
 // AOE's remaining queue. Outside that exact window preserve the caller's raw

@@ -80,7 +80,7 @@ func punishmentHit(s, pending, source, target V) V {
 	return object(pair{"source", source}, pair{"target", target}, pair{"layers", float64(layers)}, pair{"settledTwo", settledTwo})
 }
 
-// Called only after a real HP loss. A fully prevented hit keeps penalty 1;
+// Called after armor or HP takes damage. A fully prevented hit keeps penalty 1;
 // penalty 3 cannot borrow a penalty-2 receipt from another card or target.
 func finishPunishmentHit(s, hit V) V {
 	if !truth(hit) {

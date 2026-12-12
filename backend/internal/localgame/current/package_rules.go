@@ -174,11 +174,18 @@ func queuePackage(s V, event string, actor V, details ...V) V {
 		}
 		f := object(spread{spec}, pair{"event", data}, pair{"vars", object()}, pair{"pc", 0.}, pair{"identity", fmt.Sprintf("%.0f/%v/%v/%v", n, pid, field(spec, "skill"), field(spec, "index"))})
 		// The queue may resume a draw-phase effect (and its descendants) after the UI enters play.
-		if id := field(s, "drawPhaseOwner"); !missing(id) { setField(f, "drawPhaseOwner", id) }
+		if id := field(s, "drawPhaseOwner"); !missing(id) {
+			setField(f, "drawPhaseOwner", id)
+		}
 		// A skill cannot retrigger itself recursively within its own effect chain.
 		chain := packField(s, "packCause", array())
 		key := field(spec, "owner")
 		origin := fmt.Sprintf("%v/%s", key, str(field(spec, "skill")))
+		// Retain guards on in-flight saves made with the old owner/skill key.
+		if truth(method(chain, "includes", origin)) {
+			continue
+		}
+		origin = fmt.Sprintf("%s/%v", origin, field(spec, "index"))
 		if truth(method(chain, "includes", origin)) || len(items(chain)) >= 16 || len(queue.values) >= 256 || !packageWhen(s, f, field(t, "when")) {
 			continue
 		}
@@ -403,6 +410,11 @@ func settlePackages(s V) V {
 				return beginModePrepare(object(spread{s}, pair{"packAfter", undef}))
 			case "playEnd":
 				return finishPlayPhase(object(spread{s}, pair{"packAfter", undef}))
+			case "discarded":
+				v := object(spread{s}, pair{"packAfter", undef})
+				return finishDiscardBatch(v, v)
+			case "modeDraw":
+				return finishBeginTurn(object(spread{s}, pair{"packAfter", undef}))
 			case "end":
 				return beginReclaimEnd(object(spread{s}, pair{"packAfter", undef}))
 			case "dying":

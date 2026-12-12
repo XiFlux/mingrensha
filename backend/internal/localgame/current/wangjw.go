@@ -158,7 +158,7 @@ func maybeKaige(args ...V) V {
 	}
 	var follow V = array()
 	var user V = field(field(vnext, "players"), field(use, "source"))
-	if truth(and(and(and(binary("===", field(use, "kind"), "nanman"), func() V { return ownsMechanic(user, "loot-unharmed") }), func() V { return !truth(field(user, "skillsDisabled")) }), func() V { return !truth(field(user, "duYanliLost")) })) {
+	if field(use, "kind") == "nanman" && duYanliAvailable(vnext, user) {
 		_ = method(follow, "push", object(pair{"type", "duYanli"}, pair{"source", field(user, "id")}, pair{"targets", field(use, "targets")}, pair{"remaining", choose(binary("===", field(user, "duDouble"), "yanli"), func() V { return float64(2) }, func() V { return float64(1) })}))
 	}
 	for _, tmp78 := range items(field(vnext, "players")) {

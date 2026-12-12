@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { callLocalEngine } from '../../src/local-engine/client';
 import { buildDeck, isRed } from '../../src/salon/game/cards';
 import { createGame, reducer, duBangzhuUsability, takeView, aiDecide, type Action } from '../../src/salon/game/reducer';
 import { currentSkills } from '../../src/salon/game/skills';
@@ -31,7 +33,7 @@ function choose(s:GameState,target:number,card?:Card) {
 }
 function test(title:string,run:()=>void){run();console.log('PASS',title);}
 
-test('帮主全体摸牌后虚拟使用，保留实体牌与体力，死者不摸，阶段限次',()=>{
+test('旧存档兼容，帮主全体摸牌后虚拟使用，保留实体牌与体力，死者不摸，阶段限次',()=>{
   let s=table();s.players[5].alive=false;
   const before=ids(s);s=act(s,{type:'DU_BANGZHU',playerId:0});
   assert.deepEqual(s.players.map(p=>p.hand.length),[1,1,1,1,1,0]);
@@ -42,18 +44,20 @@ test('帮主全体摸牌后虚拟使用，保留实体牌与体力，死者不�
   assert.deepEqual(ids(s),before);
 });
 
-test('实体火并与烟利按本次实际损血判定，受伤前已残血仍可选，被护甲抵挡可选',()=>{
+test('实体火并与烟利按本次伤害判定，受伤前已残血仍可选，护甲吸收后不可选',()=>{
   let s=table();const volley=give(s,0,'nanman');
   give(s,1,'sha');const gift=give(s,1,'shan');s.players[1].hp=2;
   give(s,2,'shan');s.players[2].armorPoints=1;
   give(s,3,'shan');s.players[3].hp=4;
-  const equipment=give(s,2,'browning');s.players[2].hand.pop();s.players[2].equips.weapon=equipment;
+  give(s,4,'sha');
+  const equipment=give(s,4,'browning');s.players[4].hand.pop();s.players[4].equips.weapon=equipment;
   s.players[0].duDouble='yanli';s.players[0].duJiuhuLost=true;
   const before=ids(s);
   s=act(s,{type:'SELECT_CARD',cardId:volley.id});s=resolve(act(s,{type:'PLAY'}));
   assert.equal(s.skillPrompt?.type,'duYanli');
   if(s.skillPrompt?.type!=='duYanli')throw Error('missing 烟利');
-  assert.deepEqual(s.skillPrompt.targets,[1,2]);assert.equal(s.players[3].hp,3);
+  assert.deepEqual(s.skillPrompt.targets,[1,4]);assert.equal(s.players[3].hp,3);
+  assert.equal(s.players[2].hp,4);assert.equal(s.players[2].armorPoints,0);
   assert.equal(s.players[0].duDamageTurn,s.turnSerial);
   assert(allowedAction(s,0,{type:'DU_ACTIVATE'}));assert(!allowedAction(s,1,{type:'DU_ACTIVATE'}));
   assert.equal(playerView(s,1).skillPrompt,null);
@@ -64,9 +68,9 @@ test('实体火并与烟利按本次实际损血判定，受伤前已残血仍�
   const req=s.takeRequest!;s=resolve(act(s,{type:'PICK_CARD',area:'hand',requestId:req.id,revision:req.revision,slot:0}));
   assert(s.players[0].hand.some(c=>c.id===gift.id));
   assert(s.skillPrompt?.type==='duYanli' && s.skillPrompt.remaining===1);
-  s=choose(s,2); const second=s.takeRequest!;
+  s=choose(s,4); const second=s.takeRequest!;
   s=resolve(act(s,{type:'PICK_CARD',requestId:second.id,revision:second.revision,area:'weapon'}));
-  assert(!s.players[2].equips.weapon);assert(s.players[0].hand.some(c=>c.id===equipment.id));
+  assert(!s.players[4].equips.weapon);assert(s.players[0].hand.some(c=>c.id===equipment.id));
   assert.deepEqual(ids(s),before);
 });
 
@@ -139,4 +143,39 @@ test('联机只允许当前席位发动、超时跳过可选技；AI使用同一
   const pr=act(s,{type:'END_TURN'});assert.equal(defaultDecision(pr,0)?.type,'DU_PASS');
   s.players[0].isHuman=false;
   assert.equal(aiDecide(s)?.type,'DU_BANGZHU');
+});
+
+// Earlier cases exercise saves from before the package runtime. Install the
+// published rules only for the current package and its opt-in extensions.
+callLocalEngine('salon/installCatalog',[JSON.parse(readFileSync('public/assets/packages/index.json','utf8'))]);
+
+test('新版帮主仅其他存活角色摸牌，放弃本次烟利后仍可在实体火并结算时发动',()=>{
+  let s=table();s.players[5].alive=false;
+  assert.equal(s.players[0].packSheet?.capabilities?.['loot-once-per-play'],'yanli');
+  const first=give(s,0,'nanman'), second=give(s,0,'nanman');
+  for(let i=0;i<3;i++)give(s,1,'sha');
+  give(s,1,'shan');give(s,1,'shan');
+  s.players[0].duDouble='yanli';s.players[0].duJiuhuLost=true;
+  const before=ids(s);
+  s=act(s,{type:'DU_BANGZHU',playerId:0});
+  assert.deepEqual(s.players.map(p=>p.hand.length),[2,6,1,1,1,0]);
+  assert.equal(s.pending?.type,'bangzhu');
+  s=resolve(s);
+  assert.equal(s.skillPrompt?.type,'duYanli');
+  assert.equal(defaultDecision(s,0)?.type,'DU_PASS');
+  s=resolve(act(s,{type:'DU_PASS'}));assert.equal(s.phase,'play');
+  assert(!duBangzhuUsability(s,0).ok);
+  s=act(s,{type:'SELECT_CARD',cardId:first.id});s=resolve(act(s,{type:'PLAY'}));
+  assert.equal(s.skillPrompt?.type,'duYanli');
+  s=choose(s,1);
+  const r=s.takeRequest!;
+  s=resolve(act(s,{type:'PICK_CARD',requestId:r.id,revision:r.revision,area:'hand',slot:0}));
+  assert(s.skillPrompt?.type==='duYanli' && s.skillPrompt.continuation);
+  s=resolve(act(s,{type:'DU_PASS'}));assert.equal(s.phase,'play');
+  const restored:GameState=JSON.parse(JSON.stringify(s));
+  give(restored,1,'sha');
+  s=act(restored,{type:'SELECT_CARD',cardId:second.id});s=resolve(act(s,{type:'PLAY'}));
+  assert.equal(s.phase,'play');assert.equal(s.skillPrompt?.type,undefined);
+  assert.equal(s.players[1].hp,4);assert(s.players[1].hand.length>0);
+  assert.deepEqual(ids(s),before);
 });

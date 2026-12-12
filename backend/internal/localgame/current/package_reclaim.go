@@ -258,7 +258,7 @@ func findContribution(p, id V) V {
 	return undef
 }
 
-func contributionOptions(s, p V) V {
+func combatHandOptions(s, p V) *list {
 	out := array()
 	for i, c := range items(realHand(p)) {
 		id := field(c, "id")
@@ -270,6 +270,11 @@ func contributionOptions(s, p V) V {
 		out.values = append(out.values, object(pair{"id", id}, pair{"label", reclaimCardLabel(s, c)},
 			pair{"card", packageCardFace(c)}, pair{"zone", "手牌"}))
 	}
+	return out
+}
+
+func contributionOptions(s, p V) V {
+	out := combatHandOptions(s, p)
 	for _, c := range items(equipList(p)) {
 		out.values = append(out.values, object(pair{"id", field(c, "id")}, pair{"label", reclaimCardLabel(s, c)},
 			pair{"card", packageCardFace(c)}, pair{"zone", "装备区"}))
@@ -409,7 +414,7 @@ func answerReclaim(s, frame, choices V) V {
 		s = pushLog(s, concat(nameOf(s, owner), " 以 1 点体力回应了灵猫。"), "hurt")
 		if hp <= 0 {
 			return processDying(object(spread{s}, pair{"dying", object(pair{"victim", owner}, pair{"source", nil},
-				pair{"hpLossOnly", true}, pair{"queue", clockwise(s, owner)})}, pair{"phase", "dying"}))
+				pair{"hpLossOnly", true}, pair{"queue", clockwise(s, field(s, "turn"))})}, pair{"phase", "dying"}))
 		}
 	case "contribute":
 		p := field(field(s, "players"), owner)

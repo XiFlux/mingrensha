@@ -37,8 +37,10 @@ func TestPunishmentMarksDamageEvents(t *testing.T) {
 	s = damage(s, 1., 1., 1.)
 	s = damage(s, 1., 1., nil)
 	s = damage(s, 1., 0., 2.)
-	requirePunishmentMarks(t, s, 0, 1, 0, 0, 0)
+	requirePunishmentMarks(t, s, 0, 1, 1, 0, 0)
 	requirePunishmentMarks(t, s, 0, 2, 0, 0, 0)
+	s = damage(packagePlayer(s, 2., "armorPoints", 1.), 2., 2., 1.)
+	requirePunishmentMarks(t, s, 0, 1, 2, 0, 0) // Armor and HP consumed in one event.
 	s = damage(s, 1., 1., 0.)
 	if marks := field(field(field(s, "players"), 0.), "packMarks"); !missing(field(marks, "yuge/0/chengjie/penalty1")) {
 		t.Fatal("recorder marked own damage")

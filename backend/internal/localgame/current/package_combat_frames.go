@@ -16,6 +16,37 @@ func combatSkill(p V, capability string) V {
 	return id
 }
 
+// These fields belong to the interrupted card or phase. A nested skill owns
+// an independent set of native response windows until it returns.
+var combatContinuationFields = []string{
+	"phase", "pending", "effectQueue", "skillPrompt", "ask", "takeRequest", "wuxie",
+	"cardUse", "rescueReturn", "turnEnd", "xuEndReturn", "caiEnd", "caiResume",
+	"prepareAfterDying", "shuluReturn", "packAfter",
+}
+
+func suspendCombatEffect(s V) (V, V) {
+	s, back := object(spread{s}), object()
+	for _, key := range combatContinuationFields {
+		setField(back, key, field(s, key))
+		delField(s, key)
+	}
+	setField(s, "effectQueue", array())
+	return s, back
+}
+
+func restoreCombatEffect(s, frame V) V {
+	back := field(frame, "return")
+	restored := object(spread{popCombatFrame(s)})
+	for _, key := range combatContinuationFields {
+		setField(restored, key, field(back, key))
+	}
+	s = restored
+	if field(s, "phase") == "play" && truth(field(s, "pending")) {
+		s = object(spread{s}, pair{"phase", "resolving"})
+	}
+	return s
+}
+
 func combatFrame(s V) V {
 	stack := items(field(s, "combatStack"))
 	if len(stack) == 0 {
@@ -72,6 +103,10 @@ func answerCombatChoice(s, choices V) V {
 		return answerReclaim(s, frame, choices)
 	case damageRetaliationVolley:
 		return answerVolley(s, frame, field(choices, 0))
+	case prepareMarkPrey:
+		return answerBianjian(s, frame, choices)
+	case allianceRetaliation:
+		return answerAlliance(s, frame, field(choices, 0))
 	}
 	return s
 }
@@ -90,6 +125,8 @@ func stepHostCombat(s V) V {
 		return stepReclaim(s, frame)
 	case damageRetaliationVolley:
 		return stepVolley(s, frame)
+	case allianceRetaliation:
+		return stepAlliance(s, frame)
 	case "combat-return":
 		return restoreVolley(s, frame)
 	}

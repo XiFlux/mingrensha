@@ -1,13 +1,5 @@
 package current
 
-// These fields belong to the interrupted card or phase. The new volley owns
-// an independent set of native response windows until it returns.
-var volleyContinuationFields = []string{
-	"phase", "pending", "effectQueue", "skillPrompt", "ask", "takeRequest", "wuxie",
-	"cardUse", "rescueReturn", "turnEnd", "xuEndReturn", "caiEnd", "caiResume",
-	"prepareAfterDying", "shuluReturn", "packAfter",
-}
-
 func volleyMissingHP(p V) float64 { return number(field(p, "maxHp")) - number(field(p, "hp")) }
 
 // Only the topmost volley is visible. Its targets, hit history and continuation
@@ -41,28 +33,14 @@ func offerDamageVolley(s, target V) V {
 	if missing(skill) || !truth(field(p, "alive")) || volleyMissingHP(p) <= 0 || field(s, "phase") == "over" {
 		return s
 	}
-	s, back := object(spread{s}), object()
-	for _, key := range volleyContinuationFields {
-		setField(back, key, field(s, key))
-		delField(s, key)
-	}
-	setField(s, "effectQueue", array())
+	s, back := suspendCombatEffect(s)
 	frame := object(pair{"kind", damageRetaliationVolley}, pair{"stage", "offer"},
 		pair{"owner", target}, pair{"skill", skill}, pair{"return", back})
 	return pushCombatFrame(s, frame)
 }
 
 func restoreVolley(s, frame V) V {
-	back := field(frame, "return")
-	restored := object(spread{popCombatFrame(s)})
-	for _, key := range volleyContinuationFields {
-		setField(restored, key, field(back, key))
-	}
-	s = restored
-	if field(s, "phase") == "play" && truth(field(s, "pending")) {
-		s = object(spread{s}, pair{"phase", "resolving"})
-	}
-	return reduceAllAfter(s)
+	return reduceAllAfter(restoreCombatEffect(s, frame))
 }
 
 // A death discards the dead owner's firing records immediately. The remaining

@@ -67,6 +67,8 @@ func timedDecision(args ...V) V {
 	})
 	if field(prompt, "type") == "package" {
 		detail = field(prompt, "windowId")
+	} else if field(prompt, "type") == "jianbonus" && !missing(field(prompt, "bianjianIndex")) {
+		detail = concat("jianbonus/", field(prompt, "target"), "/", field(prompt, "bianjianIndex"))
 	}
 	var window V = field(vs, "wuxie")
 	var group V = choose(and(binary("===", field(prompt, "type"), "wuxie"), func() V { return window }), func() V {
@@ -311,7 +313,6 @@ func playerView(args ...V) V {
 	var vs V = argument(args, 0)
 	var viewer V = argument(args, 1)
 	var sanitize fn
-	var vids fn
 	var vv V = call(vstructuredClone, vs)
 	setField(vv, "publicVolleyCharge", publicVolleyCharge(vs))
 	setField(vv, "packageActionsForViewer", packageActions(vs, viewer))
@@ -497,24 +498,25 @@ func playerView(args ...V) V {
 			return field(vc, "id")
 		})))
 	}
-	vids = func(args ...V) V {
-		var vx V = argument(args, 0)
-		if truth(binary("===", kind(vx), "string")) {
-			return coalesce(method(aliases, "get", vx), func() V { return vx })
-		}
-		if truth(method(vArray, "isArray", vx)) {
-			return method(vx, "map", vids)
-		}
-		if truth(and(vx, func() V { return binary("===", kind(vx), "object") })) {
-			return method(vObject, "fromEntries", method(method(vObject, "entries", vx), "map", fn(func(args ...V) V {
-				var tmp97 V = argument(args, 0)
-				var vk V = field(tmp97, 0)
-				var val V = field(tmp97, 1)
+	return resolveViewAliases(vout, aliases.(*collection))
+}
 
-				return array(vk, call(vids, val))
-			})))
+// A reference can precede its hidden card, so resolve aliases after sanitize
+// has built the full map. Only walk its fresh per-seat tree, never the match.
+func resolveViewAliases(value V, aliases *collection) V {
+	switch x := value.(type) {
+	case string:
+		if mapped, ok := aliases.values[x]; ok {
+			return mapped
 		}
-		return vx
+	case *record:
+		for _, key := range x.keys {
+			x.data[key] = resolveViewAliases(x.data[key], aliases)
+		}
+	case *list:
+		for i, item := range x.values {
+			x.values[i] = resolveViewAliases(item, aliases)
+		}
 	}
-	return call(vids, vout)
+	return value
 }

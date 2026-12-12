@@ -2,17 +2,19 @@
   "formatVersion": 2,
   "kind": "character",
   "packageId": "org.neutrdice.character.wangyq",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "characterId": "wangyq",
   "entry": "character.json",
   "skillOrder": [
+    "bianjian",
     "chujian",
     "shouxi"
   ],
   "requires": {
     "engineCapabilities": [
-      "damage-judgment",
-      "mark-prey",
+      "alliance-retaliation",
+      "marked-assassination",
+      "prepare-mark-prey",
       "rules.v2"
     ],
     "uiCapabilities": []

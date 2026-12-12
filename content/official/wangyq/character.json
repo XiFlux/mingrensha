@@ -11,8 +11,8 @@
   ],
   "brief": "斧头帮首领，民国“暗杀大王”。",
   "biography": "安徽合肥人，早年加入同盟会，在上海组织劳工。因策划多起刺杀而得名“暗杀大王”，1936 年在广西梧州遇刺。",
-  "hp": 4,
-  "maxHp": 4,
+  "hp": 3,
+  "maxHp": 3,
   "formatVersion": 2,
   "defaultSkin": "default"
 }

@@ -17,6 +17,11 @@
             "left": "$owner.hp",
             "compare": "gt",
             "right": 0
+          },
+          {
+            "left": "$owner.lostHp",
+            "compare": "gt",
+            "right": 0
           }
         ],
         "effects": [

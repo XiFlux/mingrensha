@@ -177,7 +177,7 @@ func packageSheet(d V) V {
 		return undef
 	}
 	out := object()
-	for _, k := range []string{"id", "name", "portrait", "forms", "awakenedName", "awakenedPortrait", "skills", "ai"} {
+	for _, k := range []string{"id", "name", "faction", "portrait", "forms", "awakenedName", "awakenedPortrait", "skills", "ai"} {
 		if v := field(d, k); !missing(v) {
 			setField(out, k, v)
 		}

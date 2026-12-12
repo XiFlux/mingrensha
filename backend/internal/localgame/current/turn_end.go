@@ -92,6 +92,16 @@ func endTurn(args ...V) V {
 	if truth(and(and(!truth(discardIds), func() V { return binary(">", need, float64(0)) }), func() V { return !truth(field(cur, "isHuman")) })) {
 		vnext = discardCards(vnext, field(cur, "id"), aiDiscardPick(cur, need, vs))
 	}
+	if field(vnext, "discard") != field(vs, "discard") && len(items(field(field(vnext, "packSubscriptions"), "ink.discarded"))) > 0 {
+		vnext = dafen(vs, vnext)
+		if len(items(field(vnext, "packQueue"))) > 0 {
+			return settlePackages(object(spread{vnext}, pair{"packAfter", "discarded"}))
+		}
+	}
+	return finishDiscardBatch(vs, vnext)
+}
+func finishDiscardBatch(vs, vnext V) V {
+	cur := field(field(vnext, "players"), field(vnext, "turn"))
 	var paused V = pauseTurnForKatsuragi(vnext, "end")
 	if truth(binary("!==", paused, vnext)) {
 		return dafen(vs, paused)

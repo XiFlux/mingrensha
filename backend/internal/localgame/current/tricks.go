@@ -18,6 +18,13 @@ func resolve(args ...V) V {
 	if truth(!truth(pd)) {
 		return vs
 	}
+	if field(pd, "type") == "ansha" && missing(field(pd, "bianjianBonus")) && !truth(field(pd, "wx")) {
+		vs = offerBianjianBonus(vs, 0, 1)
+		if field(vs, "phase") == "skill" {
+			return vs
+		}
+		pd = field(vs, "pending")
+	}
 	if truth(and(and(binary("!==", field(pd, "type"), "aoe"), func() V { return trickOf(pd) }), func() V { return !truth(and(binary("in", "wx", pd), func() V { return field(pd, "wx") })) })) {
 		var w V = startWuxie(vs, pd, choose(and(binary("in", "target", pd), func() V { return binary("!==", field(pd, "target"), undef) }), func() V { return field(pd, "target") }, func() V { return field(pd, "source") }))
 		if truth(w) {
@@ -88,8 +95,14 @@ func resolve(args ...V) V {
 			if truth(!truth(field(target, "alive"))) {
 				return vnext
 			}
-			if truth(hasAnshaEquipment(target)) {
-				return stepTake(vnext, object(pair{"type", "take"}, pair{"mode", "chai"}, pair{"context", "ansha"}, pair{"source", field(pd, "source")}, pair{"target", field(pd, "target")}))
+			if wangIgnoresArmor(vnext, field(pd, "source")) {
+				pd = object(spread{pd}, pair{"ignoreArmor", true})
+			}
+			if truth(hasAnshaEquipment(target, field(pd, "ignoreArmor"))) {
+				return stepTake(vnext, object(pair{"type", "take"}, pair{"mode", "chai"}, pair{"context", "ansha"}, pair{"source", field(pd, "source")}, pair{"target", field(pd, "target")}, pair{"ignoreArmor", field(pd, "ignoreArmor")}))
+			}
+			if bonus := field(pd, "bianjianBonus"); !missing(bonus) {
+				return anshaHit(vnext, pd, number(bonus))
 			}
 			var jn V = coalesce(field(field(target, "jian"), "length"), func() V { return float64(0) })
 			if truth(and(binary(">", jn, float64(0)), func() V { return field(field(field(vnext, "players"), field(pd, "source")), "alive") })) {
@@ -272,7 +285,8 @@ func stepAoe(args ...V) V {
 		queue = method(queue, "slice", float64(1))
 		var rest V = object(spread{pd}, pair{"queue", queue})
 		var tp V = field(field(vnext, "players"), vt)
-		if truth(!truth(field(tp, "alive"))) {
+		// A saved queue can predate an exclusion or a change to the target's skills.
+		if !truth(field(tp, "alive")) || excludesCard(tp, field(pd, "kind")) {
 			continue
 		}
 		if truth(binary("!==", field(pd, "wx"), vt)) {
@@ -376,8 +390,24 @@ func cancelInterruptedDuel(s V) V {
 	return s
 }
 
+// A response has already consumed its seat from pending.queue. Drop a stale
+// question without spending a card, recording a pass or skipping the next seat.
+func cancelExcludedAreaResponse(s V) V {
+	pd := field(s, "pending")
+	if field(s, "phase") != "respond" || field(pd, "type") != "aoe" {
+		return s
+	}
+	seat := field(field(s, "ask"), "playerId")
+	if missing(seat) || !excludesCard(field(field(s, "players"), seat), field(pd, "kind")) {
+		return s
+	}
+	return object(spread{s}, pair{"phase", "resolving"}, pair{"ask", nil},
+		pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
+}
+
+// Keep the existing save/restore export for both online and local snapshots.
 func restoreDuelState(args ...V) V {
-	s := argument(args, 0)
+	s := cancelExcludedAreaResponse(argument(args, 0))
 	if next := cancelInterruptedDuel(s); next != s {
 		return settlePackages(reduceAllAfter(next))
 	}
@@ -442,9 +472,16 @@ func stepDuel(args ...V) V {
 var vANSHA_EQUIP_AREAS V
 var vEQUIP_AREAS V
 
+func assassinationAreas(ignoreArmor V) V {
+	if truth(ignoreArmor) {
+		return array("plus", "minus")
+	}
+	return vANSHA_EQUIP_AREAS
+}
+
 func hasAnshaEquipment(args ...V) V {
 	var vp V = argument(args, 0)
-	return method(vANSHA_EQUIP_AREAS, "some", fn(func(args ...V) V {
+	return method(assassinationAreas(argument(args, 1)), "some", fn(func(args ...V) V {
 		var area V = argument(args, 0)
 		return and(field(field(vp, "equips"), area), func() V { return !truth(field(field(field(vp, "equips"), area), "virtual")) })
 	}))
@@ -452,7 +489,7 @@ func hasAnshaEquipment(args ...V) V {
 func takeEquipment(args ...V) V {
 	var vp V = argument(args, 0)
 	var context V = argument(args, 1)
-	var areas V = choose(binary("===", context, "ansha"), func() V { return vANSHA_EQUIP_AREAS }, func() V { return vEQUIP_AREAS })
+	var areas V = choose(binary("===", context, "ansha"), func() V { return assassinationAreas(argument(args, 2)) }, func() V { return vEQUIP_AREAS })
 	var equipment V = object()
 	for _, tmp42 := range items(areas) {
 		var area V = tmp42
@@ -471,7 +508,7 @@ func canTakeFrom(args ...V) V {
 		return false
 	}
 	if truth(binary("===", field(pd, "context"), "ansha")) {
-		return hasAnshaEquipment(target)
+		return hasAnshaEquipment(target, field(pd, "ignoreArmor"))
 	}
 	return and(!truth(!truth(field(field(field(vs, "players"), field(pd, "source")), "alive"))), func() V { return binary(">", cardCount(target), float64(0)) })
 }
@@ -490,7 +527,7 @@ func stepTake(args ...V) V {
 	})
 	var shuffled V = choose(binary("===", field(pd, "source"), field(pd, "target")), func() V { return object(pair{"out", vids}, pair{"seed", field(vs, "rng")}) }, func() V { return shuffle(vids, field(vs, "rng")) })
 	var vid V = binary("+", coalesce(field(vs, "takeSeq"), func() V { return float64(0) }), float64(1))
-	var veq V = takeEquipment(tp, field(pd, "context"))
+	var veq V = takeEquipment(tp, field(pd, "context"), field(pd, "ignoreArmor"))
 	var request V = object(pair{"id", vid}, pair{"revision", float64(0)}, pair{"source", field(pd, "source")}, pair{"target", field(pd, "target")}, pair{"mode", field(pd, "mode")}, pair{"context", field(pd, "context")}, pair{"handIds", field(shuffled, "out")}, pair{"equipment", veq})
 	vs = object(spread{vs}, pair{"rng", field(shuffled, "seed")}, pair{"takeSeq", vid}, pair{"takeRequest", request}, pair{"pending", pd})
 	var source V = field(field(vs, "players"), field(pd, "source"))
@@ -553,7 +590,7 @@ func takeCard(args ...V) V {
 				return field(vc, "id")
 			}))
 		}), field(vs, "rng"))
-		return object(spread{vs}, pair{"rng", field(extra, "seed")}, pair{"takeRequest", object(spread{req}, pair{"revision", binary("+", field(req, "revision"), float64(1))}, pair{"handIds", array(spread{field(req, "handIds")}, spread{field(extra, "out")})}, pair{"equipment", takeEquipment(tp, field(pd, "context"))})})
+		return object(spread{vs}, pair{"rng", field(extra, "seed")}, pair{"takeRequest", object(spread{req}, pair{"revision", binary("+", field(req, "revision"), float64(1))}, pair{"handIds", array(spread{field(req, "handIds")}, spread{field(extra, "out")})}, pair{"equipment", takeEquipment(tp, field(pd, "context"), field(pd, "ignoreArmor"))})})
 	}
 	var vc V = card
 	vnext = updatePlayer(vnext, field(pd, "target"), fn(func(args ...V) V {
@@ -617,7 +654,7 @@ func takeView(args ...V) V {
 			})
 		})
 	})
-	var areas V = choose(binary("===", field(pr, "context"), "ansha"), func() V { return vANSHA_EQUIP_AREAS }, func() V { return vEQUIP_AREAS })
+	var areas V = choose(binary("===", field(pr, "context"), "ansha"), func() V { return assassinationAreas(field(field(vs, "pending"), "ignoreArmor")) }, func() V { return vEQUIP_AREAS })
 	return object(pair{"id", field(pr, "id")}, pair{"revision", field(pr, "revision")}, pair{"source", field(pr, "source")}, pair{"target", field(pr, "target")}, pair{"mode", field(pr, "mode")}, pair{"context", field(pr, "context")}, pair{"name", nameOf(vs, field(pr, "target"))}, pair{"charId", field(target, "charId")}, pair{"portrait", field(displayOf(field(target, "charId"), formOf(target)), "portrait")}, pair{"label", label}, pair{"slots", slots}, pair{"ownHand", choose(binary("===", field(pr, "source"), field(pr, "target")), func() V {
 		return method(vObject, "fromEntries", method(slots, "map", fn(func(args ...V) V {
 			var slot V = argument(args, 0)

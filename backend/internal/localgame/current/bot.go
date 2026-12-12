@@ -48,7 +48,9 @@ func botCombatChoice(s, frame, prompt V) V {
 	p := field(field(s, "players"), owner)
 	options := items(field(prompt, "options"))
 	var choices []V
-	if field(frame, "kind") == damageRetaliationVolley && field(frame, "stage") == "offer" {
+	if field(frame, "kind") == prepareMarkPrey || field(frame, "kind") == allianceRetaliation {
+		choices = botWangChoices(s, frame, p, options)
+	} else if field(frame, "kind") == damageRetaliationVolley && field(frame, "stage") == "offer" {
 		if botWantsVolley(s, owner, p) {
 			choices = append(choices, "launch")
 		}
@@ -224,7 +226,7 @@ func aiDecide(args ...V) V {
 	if truth(field(huidiUsability(vs, field(me, "id")), "ok")) {
 		return object(pair{"type", "USE_HUIDI"}, pair{"playerId", field(me, "id")})
 	}
-	if truth(ownsMechanic(me, "mark-prey")) {
+	if ownsMechanic(me, "mark-prey") || !missing(combatSkill(me, markedAssassination)) {
 		var w V = aiWangyq(vs, me)
 		if truth(w) {
 			return w
@@ -462,9 +464,10 @@ func botCardTargets(s, me, card V, foes []V) ([]V, bool) {
 			return truth(field(field(targets[i], "equips"), "armor")) && !truth(field(field(targets[j], "equips"), "armor"))
 		})
 	case "assassination":
+		ignore := !missing(combatSkill(me, markedAssassination))
 		sort.SliceStable(targets, func(i, j int) bool {
 			a, b := targets[i], targets[j]
-			if ae, be := truth(hasAnshaEquipment(a)), truth(hasAnshaEquipment(b)); ae != be {
+			if ae, be := truth(hasAnshaEquipment(a, ignore)), truth(hasAnshaEquipment(b, ignore)); ae != be {
 				return !ae
 			}
 			return number(field(a, "hp")) < number(field(b, "hp"))

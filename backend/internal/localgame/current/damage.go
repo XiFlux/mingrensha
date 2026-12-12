@@ -88,7 +88,7 @@ func kill(args ...V) V {
 			vnext = pushLog(vnext, concat("", nameOf(vnext, field(teammate, "id")), " 因队友阵亡获得模式补偿，摸一张牌。"), "system")
 		}
 	}
-	return object(spread{vnext}, pair{"phase", "play"})
+	return offerAlliance(object(spread{vnext}, pair{"phase", "play"}), dead)
 }
 
 /** 濒死询问：电脑自动决定，轮到本人时停下等待 */
@@ -102,7 +102,13 @@ func processDying(args ...V) V {
 	}
 	var vnext V = vs
 	for truth(field(vnext, "dying")) {
+		if len(items(field(vnext, "packQueue"))) > 0 && missing(field(vnext, "packAfter")) {
+			return settlePackages(object(spread{vnext}, pair{"packAfter", "dying"}))
+		}
 		var vd V = field(vnext, "dying")
+		if truth(field(vd, "hpLossOnly")) && field(field(field(field(vnext, "players"), field(vd, "victim")), "wjw"), "mission") == "pending" {
+			vnext = chaocuoEnd(vnext, field(vd, "victim"), "fail", "进入濒死状态")
+		}
 		var victim V = field(field(vnext, "players"), field(vd, "victim"))
 		if truth(binary(">=", field(victim, "hp"), float64(1))) {
 			vnext = pushLog(object(spread{vnext}, pair{"dying", nil}, pair{"phase", "play"}), concat("", nameOf(vnext, field(vd, "victim")), " 脱离濒死，体力 ", field(victim, "hp"), "/", field(victim, "maxHp"), "。"), "heal")
@@ -299,7 +305,7 @@ func useTaoOnDying(args ...V) V {
 // be cleared, or describe the rest of an AOE rather than its current victim.
 func cardDamage(s, pd, target, amount, source V) V {
 	hit := punishmentHit(s, pd, source, target)
-	return damage(s, target, amount, source, field(pd, "type") == "sha", nil, hit)
+	return damage(s, target, amount, source, field(pd, "type") == "sha", nil, hit, field(pd, "ignoreArmor"))
 }
 
 func withHitLayers(base, hit V) V {
@@ -346,13 +352,13 @@ func damage(args ...V) V {
 	var tp V = field(field(vnext, "players"), target)
 	if truth(and(ownsMechanic(tp, "damage-judgment"), func() V { return field(tp, "alive") })) {
 		if truth(field(tp, "isHuman")) {
-			return object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "shouxi"}, pair{"target", target}, pair{"source", source}, pair{"amount", amount}, pair{"bySha", bySha}, pair{"fromSkill", fromSkill}, pair{"punishmentHit", hit})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
+			return object(spread{vnext}, pair{"phase", "skill"}, pair{"skillPrompt", object(pair{"type", "shouxi"}, pair{"target", target}, pair{"source", source}, pair{"amount", amount}, pair{"bySha", bySha}, pair{"fromSkill", fromSkill}, pair{"punishmentHit", hit}, pair{"ignoreArmor", argument(args, 7)})}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
 		}
 		if truth(binary(">=", amount, field(tp, "hp"))) {
-			return startShouxi(vnext, target, source, amount, bySha, fromSkill, hit)
+			return startShouxi(vnext, target, source, amount, bySha, fromSkill, hit, argument(args, 7))
 		}
 	}
-	return applyDamage(vnext, target, amount, source, bySha, fromSkill, hit)
+	return applyDamage(vnext, target, amount, source, bySha, fromSkill, hit, argument(args, 7))
 }
 
 /** 界面预估：放弃响应时将受到的伤害；uncertain 表示之后还有判定等不确定步骤（如王亚樵受袭） */
@@ -391,7 +397,7 @@ func startShouxi(args ...V) V {
 	hit := argument(args, 6)
 	var vj V = judge(vs, target, "受袭")
 	if truth(!truth(field(vj, "card"))) {
-		return applyDamage(field(vj, "state"), target, amount, source, bySha, fromSkill, hit)
+		return applyDamage(field(vj, "state"), target, amount, source, bySha, fromSkill, hit, argument(args, 7))
 	}
 	var vnext V = skillActivationCue(field(vj, "state"), target, "shouxi")
 	vnext = pushLog(vnext, concat("", nameOf(vs, target), " 发动【受袭】，判定牌为", cardLabel(field(vj, "card"), vs), "（", choose(isRed(field(field(vj, "card"), "suit")), func() V { return "红" }, func() V { return "黑" }), "色）。"))
@@ -407,7 +413,7 @@ func startShouxi(args ...V) V {
 			return binary(">", coalesce(field(field(field(field(vnext, "players"), vi), "jian"), "length"), func() V { return float64(0) }), float64(0))
 		})
 	}))
-	return stepSwap(vnext, object(pair{"type", "jianswap"}, pair{"target", target}, pair{"source", source}, pair{"amount", amount}, pair{"bySha", bySha}, pair{"card", field(vj, "card")}, pair{"queue", queue}, pair{"fromSkill", fromSkill}, pair{"punishmentHit", hit}))
+	return stepSwap(vnext, object(pair{"type", "jianswap"}, pair{"target", target}, pair{"source", source}, pair{"amount", amount}, pair{"bySha", bySha}, pair{"card", field(vj, "card")}, pair{"queue", queue}, pair{"fromSkill", fromSkill}, pair{"punishmentHit", hit}, pair{"ignoreArmor", argument(args, 7)}))
 }
 func stepSwap(args ...V) V {
 	var vs V = argument(args, 0)
@@ -437,7 +443,7 @@ func stepSwap(args ...V) V {
 	}
 	var red V = isRed(field(field(pr, "card"), "suit"))
 	vnext = pushLog(object(spread{vnext}, pair{"skillPrompt", nil}, pair{"phase", choose(binary("===", field(vnext, "phase"), "skill"), func() V { return "play" }, func() V { return field(vnext, "phase") })}), concat("【受袭】最终判定为", choose(red, func() V { return "红色，伤害 −1" }, func() V { return "黑色，伤害 +1" }), "。"))
-	return applyDamage(vnext, field(pr, "target"), method(vMath, "max", float64(0), binary("+", field(pr, "amount"), choose(red, func() V { return -number(float64(1)) }, func() V { return float64(1) }))), field(pr, "source"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"))
+	return applyDamage(vnext, field(pr, "target"), method(vMath, "max", float64(0), binary("+", field(pr, "amount"), choose(red, func() V { return -number(float64(1)) }, func() V { return float64(1) }))), field(pr, "source"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"), field(pr, "ignoreArmor"))
 }
 
 /** 用一张“奸”替换当前判定牌：原判定牌进入弃牌堆 */
@@ -489,12 +495,11 @@ func applyDamage(args ...V) V {
 		var vnext V = pushLog(vs, concat("", nameOf(vs, target), " 没有受到伤害。"))
 		return choose(and(fromSkill, func() V { return binary("!==", source, nil) }), func() V { return setKatsuragiOption(vnext, source, float64(1), true) }, func() V { return scheduleKatsuragi(vnext) })
 	}
-	var volley V = field(vs, "pending")
-	if truth(and(and(and(and(and(and(binary("===", field(volley, "type"), "aoe"), func() V { return binary("===", field(volley, "kind"), "nanman") }), func() V { return binary("===", field(volley, "source"), source) }), func() V { return !truth(bySha) }), func() V { return !truth(fromSkill) }), func() V {
-		return ownsMechanic(field(field(vs, "players"), field(volley, "source")), "loot-unharmed")
-	}), func() V {
-		return binary(">", amount, coalesce(field(field(field(vs, "players"), target), "armorPoints"), func() V { return float64(0) }))
-	})) {
+	volley := field(vs, "pending")
+	// Only prevention leaves this target unharmed. Armor spends a damage point.
+	if field(volley, "type") == "aoe" && field(volley, "kind") == "nanman" &&
+		field(volley, "source") == source && !truth(bySha) && !truth(fromSkill) &&
+		ownsMechanic(field(field(vs, "players"), source), "loot-unharmed") {
 		var index V = method(field(vs, "effectQueue"), "findIndex", fn(func(args ...V) V {
 			var ve V = argument(args, 0)
 			return and(binary("===", field(ve, "type"), "duYanli"), func() V { return binary("===", field(ve, "source"), source) })
@@ -512,7 +517,10 @@ func applyDamage(args ...V) V {
 			}))})
 		}
 	}
-	return continueDamage(object(spread{vs}, pair{"damageContext", object(pair{"event", field(vs, "seq")}, pair{"target", target}, pair{"source", source}, pair{"total", amount}, pair{"remaining", amount}, pair{"hpLoss", float64(0)}, pair{"bySha", bySha}, pair{"point", float64(0)}, pair{"fromSkill", fromSkill}, pair{"punishmentHit", hit})}))
+	ctx := object(pair{"event", field(vs, "seq")}, pair{"target", target}, pair{"source", source},
+		pair{"total", amount}, pair{"remaining", amount}, pair{"point", 0.}, pair{"hpLoss", 0.},
+		pair{"bySha", bySha}, pair{"fromSkill", fromSkill}, pair{"punishmentHit", hit}, pair{"ignoreArmor", argument(args, 7)})
+	return continueDamage(object(spread{vs}, pair{"damageContext", ctx}))
 }
 func gainArmor(args ...V) V {
 	var vs V = argument(args, 0)
@@ -528,6 +536,23 @@ func gainArmor(args ...V) V {
 		return object(spread{vp}, pair{"armorPoints", binary("+", coalesce(field(vp, "armorPoints"), func() V { return float64(0) }), method(vMath, "floor", amount))})
 	}))
 	return pushLog(boardCue(object(spread{vnext}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}, pair{"armorFx", object(pair{"source", source}, pair{"target", target}, pair{"amount", amount}, pair{"key", field(vnext, "seq")})}), object(pair{"kind", "armor"}, pair{"pid", target}, pair{"amount", amount})), concat("", nameOf(vs, target), " 获得 ", amount, " 点护甲。"), "system")
+}
+
+// Damage can hit armor first, then HP, and pause for rescue. Commit once on
+// the first applied point, using the post-hit HP cap for punishment marks.
+func commitDamagePoint(s, previous V) V {
+	if field(previous, "point") != 0. {
+		return s
+	}
+	if hit := field(previous, "punishmentHit"); truth(hit) {
+		// Only mutate the new step, so a restored continuation cannot pay twice.
+		delField(field(s, "damageContext"), "punishmentHit")
+		s = finishPunishmentHit(s, hit)
+	}
+	if source := field(previous, "source"); source != nil && !missing(source) && source != field(previous, "target") {
+		s = addPunishment(s, source, 1)
+	}
+	return s
 }
 
 /** 加减伤在入口锁定，逐点扣甲/体力并处理濒死；浴雪在整次伤害结束后仅询问一次。 */
@@ -568,8 +593,17 @@ func continueDamage(args ...V) V {
 				var pl V = argument(args, 0)
 				return object(spread{pl}, pair{"armorPoints", method(vMath, "max", float64(0), binary("-", coalesce(field(pl, "armorPoints"), func() V { return float64(0) }), float64(1)))})
 			})), vnext)
-			if ownsMechanic(vp, "armor-ink") && !truth(field(vp, "skillsDisabled")) && number(field(vp, "armorPoints")) == 1 {
-				vnext = skillActivationCue(vnext, field(vp, "id"), "xuehai")
+			vnext = commitDamagePoint(vnext, ctx)
+			if number(field(vp, "armorPoints")) == 1 && !truth(field(vp, "skillsDisabled")) {
+				if ownsMechanic(vp, "armor-ink") {
+					// Legacy snow inks immediately. Keep this hit's fresh ink just
+					// like a package that resolves armor.depleted after the hit.
+					setField(step, "inkedOnDepletion", true)
+					vnext = skillActivationCue(vnext, field(vp, "id"), "xuehai")
+				}
+				if x := number(field(vp, "maxHp")) - number(field(vp, "hp")); x > 0 && ownsMechanic(vp, "armor-donation") {
+					setField(step, "yuxueX", x)
+				}
 			}
 			vnext = pushLog(vnext, concat("", nameOf(vnext, field(vp, "id")), " 的护甲抵挡第 ", field(step, "point"), "/", field(ctx, "total"), " 点伤害，护甲 −1。"), "system")
 			continue
@@ -579,18 +613,7 @@ func continueDamage(args ...V) V {
 			var pl V = argument(args, 0)
 			return object(spread{pl}, pair{"hp", hp})
 		}))
-		// Commit once on the first actual HP loss, before a dying window or terminal kill can interrupt the event.
-		if field(ctx, "hpLoss") == 0. {
-			if hit := field(ctx, "punishmentHit"); truth(hit) {
-				// The just-created step context is private to vnext. Its persisted
-				// continuation must not spend this card's receipt a second time.
-				delField(field(vnext, "damageContext"), "punishmentHit")
-				vnext = finishPunishmentHit(vnext, hit)
-			}
-			if source := field(ctx, "source"); source != nil && !missing(source) && source != field(vp, "id") {
-				vnext = addPunishment(vnext, source, 1)
-			}
-		}
+		vnext = commitDamagePoint(vnext, ctx)
 		vnext = healthLossFx(vnext, field(vp, "id"), float64(1), "damage", field(ctx, "event"))
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vp, "id")), " 受到第 ", field(step, "point"), "/", field(ctx, "total"), " 点伤害，体力 ", method(vMath, "max", float64(0), hp), "/", field(vp, "maxHp"), "。"), "hurt")
 		if truth(binary("<=", hp, float64(0))) {
@@ -628,7 +651,7 @@ func continueDamage(args ...V) V {
 	return vnext
 }
 
-/** 一段伤害的统计、背包、狙击、附敌只执行一次；护甲吸收不算损血。 */
+/** 已结算的扣甲和损血均计入本次伤害。统计、技能与装备效果每次伤害只触发一次。 */
 func finishDamageEvent(args ...V) V {
 	var vs V = argument(args, 0)
 	var resuming V = argument(args, 1)
@@ -644,9 +667,9 @@ func finishDamageEvent(args ...V) V {
 	var target V = field(tmp40, "target")
 	var source V = field(tmp40, "source")
 	var bySha V = field(tmp40, "bySha")
-	var amount V = field(tmp40, "hpLoss")
+	amount := packField(ctx, "point", field(ctx, "hpLoss"))
 	if number(amount) > 0 {
-		// Older suspended contexts may already have lost HP but still hold the receipt.
+		// Older suspended contexts may have taken damage but still hold the receipt.
 		if hit := field(ctx, "punishmentHit"); truth(hit) {
 			vnext = finishPunishmentHit(vnext, hit)
 		}
@@ -688,10 +711,12 @@ func finishDamageEvent(args ...V) V {
 		}))
 		vnext = chaocuoHit(vnext, source)
 	}
-	vnext = revealInk(vnext, target)
-	if truth(and(and(and(binary("!==", source, nil), func() V {
-		return binary("===", field(field(field(field(field(vnext, "players"), target), "equips"), "armor"), "kind"), "shinjibag")
-	}), func() V { return field(field(field(vnext, "players"), source), "alive") }), func() V { return !truth(and(bySha, func() V { return hasWeapon(vnext, source, "browning") })) })) {
+	if !truth(field(ctx, "inkedOnDepletion")) {
+		vnext = revealInk(vnext, target)
+	}
+	if !truth(field(ctx, "ignoreArmor")) && source != nil &&
+		field(field(field(field(field(vnext, "players"), target), "equips"), "armor"), "kind") == "shinjibag" &&
+		truth(field(field(field(vnext, "players"), source), "alive")) && !(truth(bySha) && truth(hasWeapon(vnext, source, "browning"))) {
 		var pool V = method(realHand(field(field(vnext, "players"), source)), "filter", fn(func(args ...V) V {
 			var vc V = argument(args, 0)
 			return !truth(field(vc, "ink"))

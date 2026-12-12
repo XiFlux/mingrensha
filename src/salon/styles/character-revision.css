@@ -126,3 +126,12 @@
   .stage .actions :is(button, a, input, select, label, [role=dialog]) { pointer-events: auto; }
   .stage .actions .btn { min-width: 0; height: 32px; min-height: 32px; padding: 2px 8px; font-size: 12px; }
 }
+
+/* Portrait phones need a separate row for the hand below the skill column. */
+@media (orientation:portrait) and (max-width:600px) {
+  .app .stage .dock { left:6px; right:6px; bottom:2px; --card-w:clamp(52px,16vw,78px); }
+  .app .stage:has(.skill-dock) .dock>.hand.hand { margin-left:0; width:100%; height:calc(var(--card-w)*1.4 + 42px); }
+  .app .stage .skill-dock { bottom:calc(24vw + 108px); left:6px; }
+  .app .stage .dock>.actions { margin-bottom:2px; gap:3px; flex-wrap:wrap; }
+  .app .stage .dock>.actions .btn { min-width:0; min-height:32px; height:auto; font-size:12px; padding:5px 8px; }
+}

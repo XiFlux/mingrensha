@@ -101,7 +101,7 @@ function installRoom(mode) {
     if(mode==='equipment-calibration'||rangeTest){
       room.catalogId='prediction-fixture';
       room.salonRulesDigest=room.salon?.packRulesDigest;
-      room.prediction={schema:1,revision:'salon-prediction-3',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true};
+      room.prediction={schema:1,revision:'salon-prediction-4',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true};
       room.salonClock={id:room.deadline,actor:0,kind:'play',shared:false,startedAt:room.serverTime,durationMs:3600000};
       room.predictionFacts={attackRange:native('attackRange',full,0)};
     }
@@ -216,7 +216,7 @@ function installRoom(mode) {
       const startedAt=Date.now()-1000, durationMs=90000;
       const digest=mode==='mismatched-digest'?'different-release':salon.packRulesDigest;
       room={...room,version:room.version+1,phase:salon.phase,salon,salonActor:0,catalogId,localSelection:false,salonRulesDigest:digest,
-        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-3',schema:1,catalogId,rulesDigest:digest,equipment:true,draft,windowId},
+        prediction:{revision:mode==='unknown-revision'?'other-engine':'salon-prediction-4',schema:1,catalogId,rulesDigest:digest,equipment:true,draft,windowId},
         salonClock:{id:windowId,actor:0,kind:draft,shared:false,startedAt,durationMs},
         serverTime:Date.now(),deadline:startedAt+durationMs};
       test.push();
@@ -333,7 +333,7 @@ function installRoom(mode) {
       if(mode==='clock-prediction'){
         room.catalogId='prediction-fixture';
         room.salonRulesDigest=room.salon?.packRulesDigest;
-      room.prediction={schema:1,revision:'salon-prediction-3',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true,
+      room.prediction={schema:1,revision:'salon-prediction-4',catalogId:room.catalogId,rulesDigest:room.salonRulesDigest,equipment:true,
           ...(decision.actor===0&&salon.skillPrompt?.type==='wuxie'?{draft:'wuxie',windowId:deadline}:{})};
         room.receipt=step==='push-command'?{matchId:room.matchId,commandId:held.at(-1).cmd.commandId,appliedVersion:room.version}:undefined;
       }

@@ -41,12 +41,13 @@ function freshID() {
     const hex=Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
     return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
 }
-type Props={initialCode?:string;initialMode?:RoomMode;reduced:boolean;onBack:()=>void};
+type Props={initialCode?:string;initialMode?:RoomMode;reduced:boolean;setReducedPref?:(v:boolean)=>void;onBack:()=>void};
 export function OnlineScreen(props:Props){return <GameNotices><OnlineScreenBody {...props}/></GameNotices>;}
-function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBack }: Props) {
+function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, setReducedPref, onBack }: Props) {
     const [confirm,setConfirm]=useState<'escape'|'surrender'|null>(null);
     const [hallMode,setHallMode]=useState(initialMode);
     const [session, setSession] = useState<Session | null>(null), [auth, setAuth] = useState(false), [loaded, setLoaded] = useState(false);
+    const [replaced, setReplaced] = useState(false);
     const [view, setView] = useState<RoomView | null>(null), [connected, setConnected] = useState(false);
     const awaitingRoster=useRef<{latest:RoomView;loading:boolean}|null>(null);
     const [rosterStatus,setRosterStatus]=useState<{error:string}|null>(null);
@@ -92,6 +93,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     }
     useEffect(()=>()=>{awaitingRoster.current=null;restoreLocalCatalog();},[]);
     function releaseSeat() {
+        setReplaced(false);
         awaitingRoster.current=null;
         setRosterStatus(null);
         restoreLocalCatalog();
@@ -248,6 +250,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         if (!activeCode || !session || view?.status === 'closed' || view?.self === -1)
             return;
         const gen = ++generation.current;
+        setReplaced(false);
         streamReady.current = false;
         setConnected(false);
         return watchRoom(activeCode, v => { if (gen === generation.current) {
@@ -279,7 +282,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
                     releaseSeat();
                     setSession(null);
                     setAuth(true);
-                } else invalidateRequests();
+                } else { setReplaced(true); invalidateRequests(); }
             }
         } });
     }, [activeCode, session?.user.id, view?.status === 'closed', view?.self]);
@@ -349,7 +352,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         const timeout = new AbortController();
         const timer = window.setTimeout(() => timeout.abort(), 15000);
         try {
-            const ack = await roomCommand(source.code, cmd, session.csrfToken, undefined, timeout.signal);
+            const ack = await roomCommand(source.code, cmd, session.csrfToken, undefined, timeout.signal, source);
             if (pending.current !== cmd || !latest.current || !sameRoomSeat(source, latest.current)) return;
             if (cmd.kind === 'leave' || cmd.kind === 'escape') {
                 finishDeparture(cmd.kind);
@@ -383,7 +386,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         accept(ack.view);setResume(code);history.replaceState(null,'',roomPath(ack.view.mode??'identity5',code));
     });
     const [displayReduced,setDisplayReduced]=useState(reduced);
-    const propsReduced=(v:boolean)=>{setDisplayReduced(v);};
+    const propsReduced=(v:boolean)=>{setDisplayReduced(v);setReducedPref?.(v);};
     const me = view?.members.find(p => p.seat === view.self), prompt = view?.prompt;
     const myResponse = !!prompt && prompt.responder === view?.self, myTurn = !!view && view.turn === view.self && !prompt && view.status === 'playing';
     const seconds = (deadline: number) => Math.max(0, Math.ceil((deadline - Math.max(now,Date.now()) - clockOffset.current) / 1000));
@@ -411,10 +414,18 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
     </header>;
 
     function seat(p:RoomMember){if(!view)return null;return <OnlineSeat key={p.seat} member={p} character={view.characters.find(c=>c.id===p.charId)} appearances={view.cardFaces} pos={POS[(p.seat-view.self+5)%5]} self={p.seat===view.self} isTurn={view.status==='playing'&&p.alive&&view.turn===p.seat} phaseText={onlinePhaseText(view,p.seat)} basic={view.engine==='identity5-basic-v1'} targeted={view.engine!=='identity5-basic-v1'?targeting&&targets.includes(p.seat):!!needsTarget&&target===p.seat} targetable={!!canAct&&(view.engine!=='identity5-basic-v1'?targeting&&legalTargets.includes(p.seat):!!needsTarget)&&p.seat!==view.self&&p.alive} onTarget={()=>{setTarget(t=>t===p.seat?null:p.seat);setTargets(ts=>ts.includes(p.seat)?ts.filter(t=>t!==p.seat):[...ts,p.seat].slice(-targetLimit));}} seconds={seconds}/>;}
-    const salonClock = useMemo(() => view?.salonClock ? {
-        clock: view.salonClock,
-        deadline: performance.now() + view.deadline - view.serverTime,
-    } : null, [view]);
+    // The same decision may arrive by SSE and HTTP in either order. A slow duplicate
+    // cannot grant extra response time. A new server deadline starts a new interval.
+    const lastClock = useRef<{key:string; deadline:number} | null>(null);
+    const salonClock = useMemo(() => {
+        if (!view?.salonClock) return null;
+        const key = JSON.stringify([view.code, view.matchId, view.self, view.salonClock.id, view.deadline]);
+        const sample = performance.now() + view.deadline - view.serverTime;
+        const previous = lastClock.current;
+        return { key, clock: view.salonClock,
+            deadline: previous?.key === key ? Math.min(previous.deadline, sample) : sample };
+    }, [view]);
+    useLayoutEffect(() => { lastClock.current = salonClock; }, [salonClock]);
     const displayDraft = draft && view && sameRoomVersion(draft.base, view) && allowsSalonDraft(view) ? draft : null;
     const salonState = useMemo(() => view?.salon && projectSalonDraft(view.salon, displayDraft), [view?.salon, displayDraft]);
     const dispatchSalon = async (action: Action) => {
@@ -473,6 +484,13 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         setSession(s);
         if (s) void currentRoom().then(r=>setResume(r.code)).catch(e=>setMessage(e.message,true));
     }} onDismiss={()=>setAuth(false)}/>;
+    if (replaced && hasSeat) return <main className="screen online-screen">
+        <section className="net-offline" role="alert">
+          座位已在其他页面连接。可以切回该页面继续，或在此页重新连接。
+          <button className="net-primary" onClick={()=>window.location.reload()}>刷新并接管</button>
+          <button className="net-secondary" onClick={onBack}>返回大厅</button>
+        </section>
+    </main>;
     const teamMode=view?.mode==='team4'||view?.mode==='landlord3'?view.mode:null;
     if (view?.status==='waiting' && view.self>=0 && teamMode) {
         return <><TeamPreparation key={view.code+'-'+view.matchId} view={view} mode={teamMode} reduced={reduced}
@@ -490,7 +508,7 @@ function OnlineScreenBody({ initialCode, initialMode='identity5', reduced, onBac
         return <Suspense fallback={<div className="screen-loading">布置牌桌…</div>}>
             <SalonTable key={view.code+'-'+view.matchId+'-'+view.self} config={{mode:view.salon.mode,seed:0,chars:view.members.map(p=>p.charId)}}
                 reduced={displayReduced} setReducedPref={propsReduced} onMenu={leaveSalon} onRestart={()=>issue('rematch')}
-                online={{ decisionScope:view.code+'/'+view.matchId+'/'+view.self,
+                online={{ version:view.version, decisionScope:view.code+'/'+view.matchId+'/'+view.self,
                     state:salonState, connected, canAct:connected && !busy && !pending.current && view.salonActor===view.self,
                     pendingPlayCardId, pendingLabel, predictedRange:equipment?.attackRange, confirmedRange:view.predictionFacts?.attackRange, canDraftNext,
                     clock:salonClock, host:view.host, rematch:!!teamMode, onEscape:()=>setConfirm('escape'),

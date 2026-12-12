@@ -3,9 +3,11 @@
   "capabilities": [
     "aftermath",
     "alliance-mark",
+    "alliance-retaliation",
     "armor-donation",
     "armor-ink",
     "assassination-stock",
+    "assault-draw-others-only",
     "chain-ambush",
     "collector-mode",
     "conversion-mission",
@@ -27,14 +29,17 @@
     "ink-conversion",
     "ink-declaration",
     "ink-discard-loss",
+    "loot-once-per-play",
     "loot-unharmed",
     "lord-assist",
     "mark-prey",
+    "marked-assassination",
     "matching-pair-volley",
     "mission-assault",
     "out-of-turn-dodge",
     "phase-use-awakening",
     "place-building",
+    "prepare-mark-prey",
     "punishment-record",
     "punishment-targeting",
     "red-heal",
@@ -127,6 +132,8 @@
     }
   },
   "bindingDependencies": {
+    "assault-draw-others-only": "global-draw-assault",
+    "loot-once-per-play": "loot-unharmed",
     "turn-loss-reclaim": "phase-use-awakening"
   }
 }

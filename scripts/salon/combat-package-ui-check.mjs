@@ -10,7 +10,7 @@ const browser = await chromium.launch(process.env.PW_CHROMIUM_EXECUTABLE_PATH ? 
   {channel:process.platform === 'win32' ? 'msedge' : 'chromium'});
 try {
   for (const [id, name, faction, hp, max, armor, reduced] of [
-    ['xixi','汐汐','9-313',3,6,0,true],
+    ['xixi','汐汐','9-313',3,7,0,true],
     ['majin','玛金','9-314',3,3,1,true],
     ['majin','玛金','9-314',3,3,1,false],
   ]) {
