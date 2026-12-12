@@ -33,6 +33,9 @@ func currentSkills(args ...V) V {
 				if n := field(field(vp, "packLevels"), field(sk, "id")); number(n) > 1 {
 					v = object(spread{sk}, pair{"name", str(field(sk, "name")) + "·" + str(n)})
 				}
+				if truth(field(vp, "duDouble")) {
+					v = duSpecializedSkill(vp, v)
+				}
 				out.values = append(out.values, v)
 			}
 		}

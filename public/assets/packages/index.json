@@ -1,15 +1,15 @@
 {
   "formatVersion": 2,
-  "id": "official-f5d48ba4f38fab92",
-  "rulesDigest": "7c9e8f67e101f29974700c4a5b8e766a336f6baa508fa5bebb9b6f4c4add106b",
+  "id": "official-e4b31a022b6b4a34",
+  "rulesDigest": "c9c7f1d5ba0448b3d7308f709ae598a158e12f16706741f775f70800846238bd",
   "packages": [
     {
       "kind": "character",
       "id": "org.neutrdice.character.du",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "characterId": "du",
-      "filename": "org.neutrdice.character.du-2.0.0.mrs-character.zip",
-      "sha256": "383533dc117a7a012b9a87a22eff4f1ab7d817df3daf9dacda916416ff5293d6"
+      "filename": "org.neutrdice.character.du-2.0.1.mrs-character.zip",
+      "sha256": "68c211fba8217a1c48c4f8375128af5e0a8ab9e0b0264dac0501e50f47c9d7ef"
     },
     {
       "kind": "character",
@@ -78,10 +78,10 @@
     {
       "kind": "character",
       "id": "org.neutrdice.character.wangyq",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "characterId": "wangyq",
-      "filename": "org.neutrdice.character.wangyq-2.0.0.mrs-character.zip",
-      "sha256": "4115c87f3a987d4db13e18e34601f34052b472f6fb9f9756bc6198989396cc77"
+      "filename": "org.neutrdice.character.wangyq-2.1.0.mrs-character.zip",
+      "sha256": "09f6988ec3ddf445caf93c70d6cc51b452e203e0b7c96aa5258898521bfda31d"
     },
     {
       "kind": "character",
@@ -102,10 +102,10 @@
     {
       "kind": "character",
       "id": "org.neutrdice.character.tokugawa_gashuin",
-      "version": "2.0.0",
+      "version": "2.0.1",
       "characterId": "tokugawa_gashuin",
-      "filename": "org.neutrdice.character.tokugawa_gashuin-2.0.0.mrs-character.zip",
-      "sha256": "0319f31e275c39598ebae6f8d1c12f633b964dcb0bbfce702b6ae2ceffccbcfc"
+      "filename": "org.neutrdice.character.tokugawa_gashuin-2.0.1.mrs-character.zip",
+      "sha256": "c1811f5a6b63f3363a9d11918b8d761441fd801ddbda4da39af0b1992c59c739"
     },
     {
       "kind": "character",
@@ -158,10 +158,10 @@
     {
       "kind": "character",
       "id": "org.neutrdice.character.xixi",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "characterId": "xixi",
-      "filename": "org.neutrdice.character.xixi-1.0.3.mrs-character.zip",
-      "sha256": "4e18cdbb53e0fdcca03f6b102d757a8649566f8b1efadf638213da9501fc0d5d"
+      "filename": "org.neutrdice.character.xixi-1.0.4.mrs-character.zip",
+      "sha256": "63e230765be2de59c7c3b73a33b2a9031c78abc2ec53ee5e3a4491e1944ef25b"
     },
     {
       "kind": "character",
@@ -203,10 +203,11 @@
           "id": "du_bangzhu",
           "name": "帮主",
           "tag": "主动技",
-          "text": "出牌阶段限一次。你可令所有角色各摸一张牌，然后视为使用【帮派火并】。",
+          "text": "出牌阶段限一次，你可以令其他角色各摸一张牌，然后视为使用【帮派火并】。",
           "program": {
             "capabilities": [
-              "global-draw-assault"
+              "global-draw-assault",
+              "assault-draw-others-only"
             ]
           }
         },
@@ -214,7 +215,7 @@
           "id": "zetu",
           "name": "择途",
           "tag": "锁定技",
-          "text": "结束阶段，本回合发动过【帮主】则失去【救护】，否则失去【烟利】。准备阶段，若两项均已失去，你减1点体力上限并重获两项，或重获其中一项，使其每次可发动两次，然后失去【择途】。",
+          "text": "结束阶段，本回合发动过【帮主】则失去【救护】，否则失去【烟利】。准备阶段，若两项均已失去，你减1点体力上限并重获两项，或重获并强化其中一项且失去【择途】。强化的【救护】可连续发动两次，强化的【烟利】仍限每个出牌阶段一次，但可在同一次火并结算后取牌两次。",
           "program": {
             "capabilities": [
               "skill-path-choice"
@@ -236,10 +237,11 @@
           "id": "yanli",
           "name": "烟利",
           "tag": "触发技",
-          "text": "你使用的【帮派火并】结算后，可获得一名未因此牌受伤的目标的一张牌。",
+          "text": "出牌阶段限一次，你使用的【帮派火并】结算后，可以获得其中一名未因此牌受到伤害的目标的一张牌。",
           "program": {
             "capabilities": [
-              "loot-unharmed"
+              "loot-unharmed",
+              "loot-once-per-play"
             ]
           }
         }
@@ -263,8 +265,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.du",
-        "version": "2.0.0",
-        "checksum": "383533dc117a7a012b9a87a22eff4f1ab7d817df3daf9dacda916416ff5293d6"
+        "version": "2.0.1",
+        "checksum": "68c211fba8217a1c48c4f8375128af5e0a8ab9e0b0264dac0501e50f47c9d7ef"
       }
     },
     {
@@ -1327,19 +1329,30 @@
       ],
       "brief": "斧头帮首领，民国“暗杀大王”。",
       "biography": "安徽合肥人，早年加入同盟会，在上海组织劳工。因策划多起刺杀而得名“暗杀大王”，1936 年在广西梧州遇刺。",
-      "hp": 4,
-      "maxHp": 4,
+      "hp": 3,
+      "maxHp": 3,
       "formatVersion": 2,
       "defaultSkin": "default",
       "skills": [
         {
+          "id": "bianjian",
+          "name": "辨奸",
+          "tag": "触发技",
+          "text": "准备阶段，你可以将至多 2 张手牌置于其他角色的角色牌上，称为“奸”。有角色使用【暗杀】指定有“奸”的目标时，使用者可以移去目标的 1 张“奸”，使此次伤害 +1。",
+          "program": {
+            "capabilities": [
+              "prepare-mark-prey"
+            ]
+          }
+        },
+        {
           "id": "chujian",
           "name": "除奸",
           "tag": "主动技",
-          "text": "出牌阶段每名角色限一次，你可以将至多 2 张手牌置于其他角色的角色牌上，称为“奸”。出牌阶段限一次，你可以移去一名角色的两张“奸”，视为对一名有“奸”的角色使用一张无距离限制的【暗杀】。有角色使用【暗杀】指定有“奸”的目标时，其可以移去目标的 1 张“奸”，令此【暗杀】伤害 +1。你使用【暗杀】没有对目标的体力限制。",
+          "text": "你使用【暗杀】无视目标防具。出牌阶段限一次，你可以移去一名角色的两张“奸”，视为对一名仍有“奸”的角色使用一张【暗杀】。",
           "program": {
             "capabilities": [
-              "mark-prey"
+              "marked-assassination"
             ]
           }
         },
@@ -1347,10 +1360,10 @@
           "id": "shouxi",
           "name": "受袭",
           "tag": "触发技",
-          "text": "你即将受到伤害时，可以进行一次判定：红色，此伤害 −1；黑色，此伤害 +1。有“奸”的角色可以按座次用一张“奸”替换此判定牌。",
+          "text": "你死亡时，可以令所有存活的同盟会成员依次选择是否视为对一名角色使用一张【暗杀】。",
           "program": {
             "capabilities": [
-              "damage-judgment"
+              "alliance-retaliation"
             ]
           }
         }
@@ -1381,8 +1394,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.wangyq",
-        "version": "2.0.0",
-        "checksum": "4115c87f3a987d4db13e18e34601f34052b472f6fb9f9756bc6198989396cc77"
+        "version": "2.1.0",
+        "checksum": "09f6988ec3ddf445caf93c70d6cc51b452e203e0b7c96aa5258898521bfda31d"
       }
     },
     {
@@ -1651,6 +1664,11 @@
                     "left": "$owner.hp",
                     "compare": "gt",
                     "right": 0
+                  },
+                  {
+                    "left": "$owner.lostHp",
+                    "compare": "gt",
+                    "right": 0
                   }
                 ],
                 "effects": [
@@ -1752,8 +1770,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.tokugawa_gashuin",
-        "version": "2.0.0",
-        "checksum": "0319f31e275c39598ebae6f8d1c12f633b964dcb0bbfce702b6ae2ceffccbcfc"
+        "version": "2.0.1",
+        "checksum": "c1811f5a6b63f3363a9d11918b8d761441fd801ddbda4da39af0b1992c59c739"
       }
     },
     {
@@ -2516,7 +2534,7 @@
       "female": true,
       "hp": 3,
       "initialHp": 3,
-      "maxHp": 6,
+      "maxHp": 7,
       "portrait": "assets/packages/media/caeb79fc60a393f0b0b1f1c03515aca3c1f881e30654d5821fdd8ed7b6b64056.webp",
       "focus": "50% 32%",
       "tone": [
@@ -2609,8 +2627,8 @@
       },
       "packageRef": {
         "id": "org.neutrdice.character.xixi",
-        "version": "1.0.3",
-        "checksum": "4e18cdbb53e0fdcca03f6b102d757a8649566f8b1efadf638213da9501fc0d5d"
+        "version": "1.0.4",
+        "checksum": "63e230765be2de59c7c3b73a33b2a9031c78abc2ec53ee5e3a4491e1944ef25b"
       }
     },
     {

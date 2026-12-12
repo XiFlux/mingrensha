@@ -35,7 +35,9 @@
 | GET /api/v1/rooms/{code}/preview | version、status、matchId、hasPassword，仅供加入时进行版本校验和密码提示 |
 | GET /api/v1/rooms/{code} | 仅已占座玩家可读取自己的RoomView |
 | POST /api/v1/rooms/{code}/commands | RoomCommand；join可额外带password（不属于持久化指令）；返回view、appliedVersion、duplicate |
-| GET /api/v1/rooms/{code}/events | SSE：view事件携带完整个人视图，10秒心跳，原生EventSource重连；同账号后连接替换旧流 |
+| GET /api/v1/rooms/{code}/events | SSE 的 view 事件默认携带个人视图，每 10 秒心跳，支持原生 EventSource 重连，同账号后连接替换旧流，在线状态不变且无其他状态变化时保留房间版本 |
+
+正式房可在 SSE 地址追加 `?characterRefs=1`，每次新连接和重连的首帧仍带完整的 `characters`。普通 POST 命令可用 `X-MRS-Character-Ref` 请求头声明已有的角色表，值为 `v1:<code>:<catalogId>:<mode>:<salonRulesDigest>`。引用匹配时，后续 SSE 视图和命令回执可用 `characters: null` 复用这份列表，`[]` 仍表示空列表。角色表只在当前连接或发出该命令时的视图内复用，缓存失配时客户端重新读取完整视图。恢复回执时保留原命令编号及版本。未协商、新建、加入、查询和关闭房间沿用原有格式。协商信息不进入命令体或幂等校验。
 
 新版客户端默认在创建请求发送 `ruleset="salon"`，得到 `engine="salon-v4"` 的正式房。支持 `identity5`、`team4`、`landlord3`，人数分别为 5、4、3；`ruleset="packages"` 或省略字段时沿用五人角色包规则。非法规则值返回 400 `INVALID_RULESET`。已经开始的房间从快照恢复原引擎。
 

@@ -149,6 +149,7 @@ export interface Player {
   duDamageTurn?: number;
   duJiuhuLost?: boolean;
   duYanliLost?: boolean;
+  duYanliClosedPhase?: number;
   duDouble?: 'jiuhu' | 'yanli';
   /** 淳平【雪王】本局已转化过的牌名 */
   xuewang?: CardKind[];
@@ -258,7 +259,7 @@ export type Pending =
   | { type: 'buildingRewards'; source: number; queue: number[] }
   /** 帮主先支付体力并完成救援，再使用群体锦囊。 */
   | { type:'bangzhu'; source:number }
-  | { type:'duYanli'; source:number; targets:number[]; remaining:number }
+  | { type:'duYanli'; source:number; targets:number[]; remaining:number; continuation?:boolean }
   | { type:'duEndPlay'; source:number; remaining:number }
   | { type:'juntong'; source:number; targets:number[] }
   | { type:'kaige'; source:number; user:number; target:number; targets:number[]; kind:CardKind }
@@ -290,7 +291,7 @@ export type SkillPrompt =
   | PackagePrompt
   | { type: 'bingjian'; source: number; queue: number[]; confirm: boolean }
   | { type:'duZetu'; source:number }
-  | { type:'duJiuhu' | 'duYanli'; source:number; targets:number[]; remaining:number; choosing:boolean; target?:number; cardId?:string }
+  | { type:'duJiuhu' | 'duYanli'; source:number; targets:number[]; remaining:number; continuation?:boolean; choosing:boolean; target?:number; cardId?:string }
   | { type: 'qianru'; source: number; count: number; event: number }
   | { type: 'yince'; source: number; victim: number; attacker: number }
   | { type: 'katsuragi'; source: number; skill: KatsuragiSkill; trigger?: KatsuragiOption; mode: KatsuragiMode; option: KatsuragiOption | null; target: number | null }

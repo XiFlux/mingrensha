@@ -12,7 +12,7 @@ const controlAbilities:Record<string,string>={
 const BUTTON_SKILLS = new Set(['choujian','juntong','jinfu','xiongbo','huang_bangzhu','huomo','bangzhu','zhijian','chujian','huidi','wanzun','weian','xuewang','qibi']);
 export function SkillAction({ target, skill, children }: { target: HTMLElement | null; skill: string; children: ReactNode }) {
   const owner=useContext(SkillOwnerContext);
-  const entry=owner?.packSheet?.capabilities?.[controlAbilities[skill]];
+  const entry=owner?.packSheet?.capabilities?.[controlAbilities[skill]] ?? (skill==='chujian' ? owner?.packSheet?.capabilities?.['marked-assassination'] : undefined);
   const definition=entry&&owner?.packSheet?.skills?.find(s=>s.id===entry);
   const control=definition&&entry!==skill&&isValidElement<ButtonHTMLAttributes<HTMLButtonElement>>(children)&&children.type==='button'
     ? cloneElement(children,{title:definition.text,'aria-label':definition.name},definition.name):children;

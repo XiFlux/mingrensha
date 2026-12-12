@@ -101,7 +101,7 @@ export function MenuScreen({ onFriends, onProfile, onClassicRoom, entered, onEnt
     { icon: 'people', label: '名人图鉴', caption: '名人', action: onCodex },
     { icon: 'cards', label: '卡牌图鉴', caption: '卡牌', action: onCards },
     { icon: 'practice', label: '自由练习', caption: '练习', action: () => onPick('demo6') },
-    { icon: 'online', label: '联机对战', caption: '联机', action: linkedMode?undefined:onOnline },
+    { icon: 'online', label: '联机对战', caption: mode==='identity8'?'五人联机':'联机', action: linkedMode?undefined:onOnline },
   ] as const;
 
   function rowChoice(id: FormalMode, label: string, content: React.ReactNode, className: string) {
@@ -142,7 +142,7 @@ export function MenuScreen({ onFriends, onProfile, onClassicRoom, entered, onEnt
             </label>
             <span className="room-seats">
               {rowChoice('identity5', MODES.identity5.name, '五人', 'room-seat')}
-              {rowChoice('identity8', MODES.identity8.name, '八人', 'room-seat')}
+              {rowChoice('identity8', MODES.identity8.name+'（仅单机）', '八人', 'room-seat')}
             </span>
           </div>
           {rowChoice('team4', '多人协作 2v2', <><RoomEmblem family="team"/><span className="room-title">多人协作</span><span className="room-game">2v2</span></>, 'room-row room-team')}
@@ -155,7 +155,7 @@ export function MenuScreen({ onFriends, onProfile, onClassicRoom, entered, onEnt
 
         <div className={'hall-enter'+(linkedMode?' has-network':'')}>
           {linkedMode&&<button type="button" className="btn btn-primary hall-cta" aria-label="联机对战" onClick={onOnline}><UiIcon name="online"/>联机入席</button>}
-          <button type="button" aria-label="进入选角" className={'btn hall-cta '+(linkedMode?'btn-secondary':'btn-primary')} onClick={() => onPick(mode)}>{linkedMode?'单机选将':'进入选角'}<UiIcon name="arrow-right" /></button>
+          <button type="button" aria-label="进入选角" className={'btn hall-cta '+(linkedMode?'btn-secondary':'btn-primary')} onClick={() => onPick(mode)}>{mode==='identity8'?'八人单机选将':linkedMode?'单机选将':'进入选角'}<UiIcon name="arrow-right" /></button>
           <button type="button" className="hall-rules-link" aria-label="完整规则" data-tip="完整规则" aria-haspopup="dialog" onClick={() => setRules(true)}><UiIcon name="info" /></button>
         </div></>}
 

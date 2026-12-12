@@ -33,9 +33,10 @@ func TestVolleyRequiresActualDamageAndPositiveMissingHealth(t *testing.T) {
 			p := combatPlayer(m, 0)
 			switch scenario {
 			case "armor":
+				combatHealth(m, 3, 3)
 				setField(p, "armorPoints", 2.)
 				hurtVolley(t, m, 2)
-				if m.Player(0, "armorPoints") != 0. || m.Player(0, "hp") != 2. {
+				if m.Player(0, "armorPoints") != 0. || m.Player(0, "hp") != 3. {
 					t.Fatal("armor must absorb the entire hit")
 				}
 			case "guard":
@@ -68,7 +69,7 @@ func TestVolleyRequiresActualDamageAndPositiveMissingHealth(t *testing.T) {
 				}
 			}
 			if !missing(combatFrame(m.state)) || len(testFireballs(m)) != 0 {
-				t.Fatal("volley opened without actual HP damage resulting in a surviving, wounded owner")
+				t.Fatal("volley opened without damage to a surviving, wounded owner")
 			}
 		})
 	}
@@ -175,6 +176,7 @@ func TestVolleyRepeatsOnlyAfterEverySurvivor(t *testing.T) {
 		t.Fatal("target repeats before all living seats are chosen")
 	}
 	chooseCombat(t, m, "0")
+	chooseCombat(t, m) // Decline the nested volley triggered by damage to armor.
 	if !reflect.DeepEqual(combatOptions(m), []V{"2"}) {
 		t.Fatal("self was not marked as hit")
 	}
@@ -208,6 +210,11 @@ func TestVolleySelfDamageNestsLIFOAcrossReload(t *testing.T) {
 	chooseCombat(t, m, "2")
 	setField(combatPlayer(m, 0), "armorPoints", 4.)
 	chooseCombat(t, m, "0")
+	m = persistedMatch(t, m)
+	if len(items(field(m.state, "combatStack"))) != 3 || !reflect.DeepEqual(combatOptions(m), []V{"launch"}) {
+		t.Fatal("an armored self hit must offer a third independent volley")
+	}
+	chooseCombat(t, m)
 	chooseCombat(t, m, "1")
 	if !reflect.DeepEqual(combatOptions(m), []V{"1", "2"}) || len(items(field(m.state, "combatStack"))) != 1 {
 		t.Fatal("parent did not resume with its independent cursor and hit list")
@@ -223,12 +230,17 @@ func TestVolleyRandomIsDeterministicAndUsesFreshLivingTargets(t *testing.T) {
 	m := combatFixture(t, "majin")
 	combatHealth(m, 2, 3)
 	hurtVolley(t, m, 1)
-	// Armor keeps self damage from interrupting the random sequence here.
+	// Armor keeps the caster alive if a random shot hits them.
 	setField(combatPlayer(m, 0), "armorPoints", 2.)
 	copy := persistedMatch(t, m)
 	previousRNG := field(m.state, "rng")
 	chooseCombat(t, m, "launch")
 	chooseCombat(t, copy, "launch")
+	for _, game := range []*Match{m, copy} {
+		if field(combatFrame(game.state), "stage") == "offer" {
+			chooseCombat(t, game)
+		}
+	}
 	a, b := testFireballs(m), testFireballs(copy)
 	if len(a) != 2 || a[0][0] == a[1][0] || a[0][1] != 2. || !reflect.DeepEqual(a, b) ||
 		field(m.state, "rng") == previousRNG || field(m.state, "rng") != field(copy.state, "rng") {

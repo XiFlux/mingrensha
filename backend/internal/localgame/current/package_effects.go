@@ -104,7 +104,7 @@ func doPackageEffect(s, f, step V) (V, V) {
 				if truth(parent) {
 					stack.values = append(stack.values, parent)
 				}
-				s = object(spread{s}, pair{"dyingStack", stack}, pair{"dying", object(pair{"victim", id}, pair{"source", nil}, pair{"hpLossOnly", true}, pair{"queue", clockwise(s, id)})}, pair{"phase", "dying"}, pair{"packRescue", true})
+				s = object(spread{s}, pair{"dyingStack", stack}, pair{"dying", object(pair{"victim", id}, pair{"source", nil}, pair{"hpLossOnly", true}, pair{"queue", clockwise(s, field(s, "turn"))})}, pair{"phase", "dying"}, pair{"packRescue", true})
 			}
 		}
 		return s, hp - number(field(p, "hp"))

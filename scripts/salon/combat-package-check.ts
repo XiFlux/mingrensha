@@ -11,7 +11,7 @@ for (const id of ['xixi','majin']) {
   const raw = readFileSync('public/assets/packages/'+row.filename).toString('base64');
   const decoded = callLocalEngine<{character:{id:string; hp:number; initialHp:number; maxHp:number}}>('package/decode-v2',[raw]);
   assert.equal(decoded.character.id,id);
-  if (id==='xixi') assert.deepEqual([decoded.character.hp,decoded.character.initialHp,decoded.character.maxHp],[3,3,6]);
+  if (id==='xixi') assert.deepEqual([decoded.character.hp,decoded.character.initialHp,decoded.character.maxHp],[3,3,7]);
 }
 callLocalEngine('salon/installCatalog', [catalog]);
 const card = (id: string, kind: Card['kind']): Card => ({id, kind, suit:'heart', rank:5});

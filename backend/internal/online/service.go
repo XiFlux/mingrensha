@@ -1,5 +1,5 @@
 // Package online coordinates bounded SSE subscriptions and durable room commands.
-// The single process serializes commands; PostgreSQL commits precede every broadcast.
+// The single process serializes writes per room through post-commit SSE delivery.
 package online
 
 import (
@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"mingrensha/backend/internal/auth"
 	"mingrensha/backend/internal/content"
 	"mingrensha/backend/internal/game"
@@ -41,13 +42,18 @@ func AuthenticatedContext(ctx context.Context, user string, hash []byte) context
 }
 
 type Subscription struct {
-	sentCatalog       string
-	Code, User, Token string
-	Views             chan game.View
-	Reason            string
+	sentCatalog, roomID string
+	Code, User, Token   string
+	Views               chan game.View
+	Reason              string
 }
 type Service struct {
+	// mu protects the registries only. Never hold it over a database call,
+	// a wait for a room or the construction of a personal projection.
 	mu                       sync.Mutex
+	locks                    map[string]*roomLock
+	wakes                    map[string]roomWake
+	opening                  map[string]*Subscription
 	store                    *store.Store
 	maxRooms, maxConnections int
 	subs                     map[string]*Subscription
@@ -64,8 +70,14 @@ func New(s *store.Store, rooms, connections int, log *slog.Logger) *Service {
 	if connections == 0 {
 		connections = 100
 	}
-	return &Service{store: s, maxRooms: rooms, maxConnections: connections, subs: map[string]*Subscription{}, done: make(chan struct{}), log: log, passwordSlots: make(chan struct{}, 2)}
+	return &Service{
+		store: s, maxRooms: rooms, maxConnections: connections, log: log,
+		locks: make(map[string]*roomLock), wakes: make(map[string]roomWake),
+		subs: make(map[string]*Subscription), opening: make(map[string]*Subscription),
+		done: make(chan struct{}), passwordSlots: make(chan struct{}, 2),
+	}
 }
+
 func (s *Service) isClosed() bool {
 	select {
 	case <-s.done:
@@ -75,36 +87,112 @@ func (s *Service) isClosed() bool {
 	}
 }
 func (s *Service) Done() <-chan struct{} { return s.done }
-func (s *Service) Initialize(ctx context.Context) error {
+
+// RecoveryError reports which phase failed without writing a private snapshot to logs.
+// Ordinal is one-based within this boot attempt. Zero denotes a batch-level failure.
+type RecoveryError struct {
+	Stage   string
+	Ordinal int
+	Err     error
+}
+
+func (e *RecoveryError) Error() string {
+	return fmt.Sprintf("room startup failed: stage=%s ordinal=%d", e.Stage, e.Ordinal)
+}
+func (e *RecoveryError) Unwrap() error { return e.Err }
+
+// Initialize is a startup gate. A failed service is terminal. Create a new one to retry.
+func (s *Service) Initialize(ctx context.Context) (err error) {
+	defer func() {
+		if err != nil {
+			s.Close()
+		}
+	}()
 	var ready bool
-	if err := s.store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name='009_package_publication.sql')").Scan(&ready); err != nil || !ready {
-		return fmt.Errorf("online lobby unavailable; run migrate before serve (requires 009_package_publication.sql)")
+	if e := s.store.Pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE name='009_package_publication.sql')").Scan(&ready); e != nil {
+		return &RecoveryError{Stage: "schema", Err: e}
 	}
-	var active, incompatible int
-	if err := s.store.Pool.QueryRow(ctx, "SELECT count(*),count(*) FILTER(WHERE snapshot->>'engine' NOT IN ($1,$2,$3,$4)) FROM game_rooms WHERE NOT closed", game.Engine, game.SkillsEngine, game.PackagesEngine, game.SalonEngine).Scan(&active, &incompatible); err != nil {
-		return fmt.Errorf("online rooms unavailable; run migrate before serve")
+	if !ready {
+		return &RecoveryError{Stage: "migration-009-required", Err: errors.New("run migrate before serve")}
 	}
-	if active > s.maxRooms || incompatible > 0 {
-		return fmt.Errorf("active rooms exceed MAX_ACTIVE_ROOMS or use an incompatible engine; restore compatible configuration/version")
+	return s.tick(ctx, true)
+}
+
+// No regular tick or HTTP listener is started until this transaction has committed.
+// Share the capacity lock with room creation. A failure in the last room must
+// roll back earlier snapshots, memberships, receipt cleanup and result inserts.
+func (s *Service) restoreRooms(ctx context.Context) error {
+	stage, ordinal := "begin-or-lock", 0
+	_, err := s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {
+		if err := lockCapacity(ctx, tx); err != nil {
+			return nil, err
+		}
+		stage = "enumerate"
+		rows, e := tx.Query(ctx, "SELECT id::text, code, version FROM game_rooms WHERE NOT closed ORDER BY updated_at,id LIMIT $1 FOR UPDATE", s.maxRooms+1)
+		if e != nil {
+			return nil, e
+		}
+		type key struct {
+			ID, Code string
+			Version  int64
+		}
+		keys, e := pgx.CollectRows(rows, pgx.RowToStructByPos[key])
+		if e != nil {
+			return nil, e
+		}
+		if len(keys) > s.maxRooms {
+			stage = "capacity"
+			return nil, errors.New("active rooms exceed MAX_ACTIVE_ROOMS")
+		}
+		rooms := make([]*game.Room, 0, len(keys))
+		for i, k := range keys {
+			stage, ordinal = "load", i+1
+			r, e := s.load(ctx, tx, k.Code)
+			if e != nil {
+				return nil, e
+			}
+			if r.ID != k.ID || r.Code != k.Code || r.Version != k.Version || r.Status == "closed" {
+				return nil, errors.New("room snapshot does not match its database row")
+			}
+			rooms = append(rooms, r)
+		}
+		offlineAt := time.Now().UnixMilli()
+		for i, r := range rooms {
+			stage, ordinal = "save", i+1
+			r.Prepare()
+			for _, p := range r.Members {
+				if p != nil && !p.Bot && !p.Departed {
+					p.OfflineAt = offlineAt
+				}
+			}
+			r.Version++
+			if e := s.save(ctx, tx, r); e != nil {
+				return nil, e
+			}
+		}
+		stage, ordinal = "commit", 0
+		return nil, nil
+	})
+	if err != nil {
+		return &RecoveryError{Stage: stage, Ordinal: ordinal, Err: err}
 	}
-	s.tick(ctx, true)
 	return nil
 }
 
-// Revoke closes the live stream immediately; the next tick persists disconnect time.
-func (s *Service) Revoke(user, token string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if sub := s.subs[user]; sub != nil && (token == "" || sub.Token == token) {
-		sub.Reason = "unauthenticated"
-		close(sub.Views)
-		delete(s.subs, user)
-	}
+// Only startup and creation need a stable active room count. The unique
+// game_room_members.user_id index arbitrates concurrent joins across rooms.
+func lockCapacity(ctx context.Context, tx pgx.Tx) error {
+	_, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(73619205)")
+	return err
 }
 
 func (s *Service) load(ctx context.Context, tx pgx.Tx, code string) (*game.Room, error) {
+	return readRoom(tx.QueryRow(ctx, "SELECT snapshot FROM game_rooms WHERE code=$1 AND NOT closed FOR UPDATE", code))
+}
+
+func readRoom(row pgx.Row) (*game.Room, error) {
 	var raw []byte
-	err := tx.QueryRow(ctx, "SELECT snapshot FROM game_rooms WHERE code=$1 AND NOT closed FOR UPDATE", code).Scan(&raw)
+	err := row.Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrMissing
 	}
@@ -126,10 +214,6 @@ func (s *Service) transaction(ctx context.Context, fn func(pgx.Tx) (*game.Room, 
 		return nil, err
 	}
 	defer tx.Rollback(context.Background())
-	// Also protects one-account-one-seat and the global active room limit.
-	if _, err = tx.Exec(ctx, "SELECT pg_advisory_xact_lock(73619205)"); err != nil {
-		return nil, err
-	}
 	if a, ok := ctx.Value(authorizationKey{}).(authorization); ok {
 		var allowed int
 		if e := tx.QueryRow(ctx, "SELECT 1 FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND u.id=$2 AND u.status='active' AND s.expires_at>now() FOR SHARE OF s,u", a.hash, a.user).Scan(&allowed); e != nil {
@@ -139,13 +223,15 @@ func (s *Service) transaction(ctx context.Context, fn func(pgx.Tx) (*game.Room, 
 			return nil, e
 		}
 	}
-	r, err := fn(tx)
+	scope := &roomTransaction{Tx: tx}
+	r, err := fn(scope)
 	if err != nil {
 		return nil, err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
 	}
+	s.remember(scope.pending)
 	return r, nil
 }
 func (s *Service) save(ctx context.Context, tx pgx.Tx, r *game.Room) error {
@@ -153,7 +239,8 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, r *game.Room) error {
 	if err != nil {
 		return err
 	}
-	if _, err = tx.Exec(ctx, "UPDATE game_rooms SET version=$2,closed=$3,snapshot=$4,updated_at=now() WHERE id=$1", r.ID, r.Version, r.Status == "closed", raw); err != nil {
+	var xmin string
+	if err = tx.QueryRow(ctx, "UPDATE game_rooms SET version=$2,closed=$3,snapshot=$4,updated_at=now() WHERE id=$1 RETURNING xmin::text", r.ID, r.Version, r.Status == "closed", raw).Scan(&xmin); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(ctx, "DELETE FROM game_room_members WHERE room_id=$1", r.ID); err != nil {
@@ -163,6 +250,10 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, r *game.Room) error {
 		for i, p := range r.Members {
 			if p != nil && !p.Bot && !p.Departed {
 				if _, err = tx.Exec(ctx, "INSERT INTO game_room_members(user_id,room_id,seat) VALUES($1,$2,$3)", p.UserID, r.ID, i); err != nil {
+					var conflict *pgconn.PgError
+					if errors.As(err, &conflict) && conflict.Code == "23505" && conflict.ConstraintName == "game_room_members_pkey" {
+						return ErrMembership
+					}
 					return err
 				}
 			}
@@ -174,40 +265,15 @@ func (s *Service) save(ctx context.Context, tx pgx.Tx, r *game.Room) error {
 		}
 	}
 	_, err = tx.Exec(ctx, "DELETE FROM game_commands WHERE room_id=$1 AND applied_version<$2", r.ID, r.Version-128)
+	if scope, ok := tx.(*roomTransaction); ok && err == nil {
+		scope.pending = append(scope.pending, nextWake(r, xmin))
+	}
 	return err
 }
-func (s *Service) broadcast(r *game.Room) {
-	s.broadcastCommand(r, "", nil)
-}
-
-func (s *Service) broadcastCommand(r *game.Room, actor string, receipt *game.CommandReceipt) {
-	for user, sub := range s.subs {
-		if sub.Code != r.Code {
-			continue
-		}
-		v := r.View(user, time.Now())
-		key := r.CatalogID + "/" + r.SalonRulesDigest
-		if r.Engine == game.SalonEngine && sub.sentCatalog == key {
-			v.SalonCharacters = nil
-			v.SalonBaseRules = nil
-		}
-		if user == actor {
-			v.Receipt = receipt
-		}
-		select {
-		case sub.Views <- v:
-			sub.sentCatalog = key
-		default:
-			close(sub.Views)
-			delete(s.subs, user)
-		}
-	}
-}
 func (s *Service) Room(ctx context.Context, code, user string) (game.View, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	// MVCC gives a complete committed snapshot while a writer is in progress.
 	r, err := s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {
-		r, e := s.load(ctx, tx, code)
+		r, e := readRoom(tx.QueryRow(ctx, "SELECT snapshot FROM game_rooms WHERE code=$1 AND NOT closed", code))
 		if e == nil && r.Seat(user) < 0 {
 			return nil, ErrMissing
 		}
@@ -262,12 +328,16 @@ func (s *Service) Create(ctx context.Context, u store.User, id string, options .
 			return game.View{}, err
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.isClosed() {
-		return game.View{}, ErrLimit
+	// Serialize creators only. Queued creates do not consume the connection pool.
+	release, err := s.lockRoom(ctx, "")
+	if err != nil {
+		return game.View{}, err
 	}
+	defer release()
 	r, err := s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {
+		if e := lockCapacity(ctx, tx); e != nil {
+			return nil, e
+		}
 		var old []byte
 		var creator string
 		e := tx.QueryRow(ctx, "SELECT snapshot,creator::text FROM game_rooms WHERE id=$1", id).Scan(&old, &creator)
@@ -356,7 +426,7 @@ type Ack struct {
 
 func (s *Service) Execute(ctx context.Context, u store.User, code string, c game.Command, passwords ...string) (Ack, error) {
 	authorizedRoom := ""
-	// Hashing never holds the global room lock. Credentials never enter command
+	// Hashing runs before locking the room. Credentials never enter command
 	// hashes (which would provide a fast dictionary oracle) or persisted snapshots.
 	if c.Kind == "join" {
 		if c.Selection != nil || c.DecisionSelection != nil {
@@ -371,11 +441,11 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 			return Ack{}, err
 		}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.isClosed() {
-		return Ack{}, ErrLimit
+	release, err := s.lockRoom(ctx, code)
+	if err != nil {
+		return Ack{}, err
 	}
+	defer release()
 	b, _ := json.Marshal(c)
 	sum := sha256.Sum256(b)
 	hash := hex.EncodeToString(sum[:])
@@ -478,15 +548,15 @@ func (s *Service) Execute(ctx context.Context, u store.User, code string, c game
 	if r.Engine == game.SalonEngine && c.Kind == "action" {
 		receipt = &game.CommandReceipt{MatchID: c.MatchID, CommandID: c.ID, AppliedVersion: applied}
 	}
-	if !duplicate {
-		s.broadcastCommand(r, u.ID, receipt)
-	}
 	view := r.View(u.ID, time.Now())
+	view.Receipt = receipt
+	if !duplicate {
+		s.broadcastCommand(r, u.ID, &view)
+	}
 	if c.Kind != "join" {
 		view.SalonCharacters = nil
 		view.SalonBaseRules = nil
 	}
-	view.Receipt = receipt
 	return Ack{view, applied, duplicate}, nil
 }
 
@@ -501,67 +571,6 @@ func (s *Service) Preview(ctx context.Context, code string) (map[string]any, err
 	}
 	return map[string]any{"version": version, "status": status, "matchId": matchID, "hasPassword": protected}, err
 }
-func (s *Service) Subscribe(ctx context.Context, code, user, token string) (*Subscription, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.isClosed() {
-		return nil, ErrLimit
-	}
-	if len(s.subs) >= s.maxConnections && s.subs[user] == nil {
-		return nil, ErrLimit
-	}
-	r, err := s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {
-		r, e := s.load(ctx, tx, code)
-		if e != nil {
-			return nil, e
-		}
-		seat := r.Seat(user)
-		if seat < 0 {
-			return nil, ErrMissing
-		}
-		r.Members[seat].OfflineAt = 0
-		r.Prepare()
-		r.MaybeStart(time.Now())
-		r.Version++
-		return r, s.save(ctx, tx, r)
-	})
-	if err != nil {
-		return nil, err
-	}
-	if old := s.subs[user]; old != nil {
-		old.Reason = "replaced"
-		close(old.Views)
-	}
-	sub := &Subscription{Code: code, User: user, Token: token, Views: make(chan game.View, 8)}
-	s.subs[user] = sub
-	s.broadcast(r)
-	return sub, nil
-}
-func (s *Service) Unsubscribe(ctx context.Context, sub *Subscription) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.subs[sub.User] != sub {
-		return
-	}
-	delete(s.subs, sub.User)
-	close(sub.Views)
-	r, err := s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {
-		r, e := s.load(ctx, tx, sub.Code)
-		if e != nil {
-			return nil, e
-		}
-		seat := r.Seat(sub.User)
-		if seat < 0 {
-			return r, nil
-		}
-		r.Members[seat].OfflineAt = time.Now().UnixMilli()
-		r.Version++
-		return r, s.save(ctx, tx, r)
-	})
-	if err == nil {
-		s.broadcast(r)
-	}
-}
 func (s *Service) Run(ctx context.Context) {
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -570,73 +579,10 @@ func (s *Service) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			s.tick(ctx, false)
-		}
-	}
-}
-func (s *Service) tick(parent context.Context, restart bool) {
-	ctx, cancel := context.WithTimeout(parent, 3*time.Second)
-	defer cancel()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.isClosed() {
-		return
-	}
-	rows, err := s.store.Pool.Query(ctx, "SELECT code FROM game_rooms WHERE NOT closed ORDER BY updated_at LIMIT $1", s.maxRooms+1)
-	if err != nil {
-		return
-	}
-	codes := []string{}
-	for rows.Next() {
-		var code string
-		if err = rows.Scan(&code); err != nil {
-			break
-		}
-		codes = append(codes, code)
-	}
-	rows.Close()
-	if rows.Err() != nil {
-		return
-	}
-	for _, code := range codes {
-		changed := false
-		r, e := s.transaction(ctx, func(tx pgx.Tx) (*game.Room, error) {
-			r, e := s.load(ctx, tx, code)
-			if e != nil {
-				return nil, e
+			if err := s.tick(ctx, false); err != nil && ctx.Err() == nil {
+				s.log.Warn("room scan failed", "error", err)
 			}
-			if restart {
-				r.Prepare()
-				for _, p := range r.Members {
-					if p != nil && !p.Bot && !p.Departed {
-						p.OfflineAt = time.Now().UnixMilli()
-					}
-				}
-				changed = true
-			} else {
-				changed = r.Tick(time.Now())
-				for _, p := range r.Members {
-					if p != nil && !p.Bot && p.OfflineAt == 0 && s.subs[p.UserID] == nil {
-						p.OfflineAt = time.Now().UnixMilli()
-						changed = true
-					}
-				}
-			}
-			if !changed {
-				return r, nil
-			}
-			r.Version++
-			return r, s.save(ctx, tx, r)
-		})
-		if e != nil {
-			s.log.Warn("room update failed", "room", code)
-			continue
-		}
-		if changed {
-			s.broadcast(r)
 		}
 	}
-	// Indexed cleanup is bounded; completed match results are retained separately.
-	_, _ = s.store.Pool.Exec(ctx, "DELETE FROM game_rooms WHERE id IN (SELECT id FROM game_rooms WHERE closed AND updated_at<now()-interval '30 days' LIMIT 20)")
 }
 func (s *Service) Close() { s.closeOnce.Do(func() { close(s.done) }) }

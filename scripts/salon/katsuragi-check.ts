@@ -249,10 +249,12 @@ function lock(s: GameState, ...options: KatsuragiOption[]) {
   s = fixture();
   s.players[0].armorPoints = 1;
   s = hit(s, 1, 0);
-  assert.equal(s.phase, 'play');
+  prompt(s, 'baoxi');
+  assert.equal(s.players[0].armorPoints, 0);
   assert.equal(s.players[0].hp, 3);
+  assert.equal(s.stats?.dmg[1], 1);
   assert.deepEqual(disabled(s), []);
-  console.log('✓ 顺手牵羊、被别人弃牌和护甲完全抵挡均不触发，主动弃牌会触发');
+  console.log('✓ 顺手牵羊和被别人弃牌不触发，主动弃牌触发连击，伤害全扣护甲触发暴袭');
 }
 
 {

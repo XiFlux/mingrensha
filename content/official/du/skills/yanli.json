@@ -2,10 +2,11 @@
   "id": "yanli",
   "name": "烟利",
   "tag": "触发技",
-  "text": "你使用的【帮派火并】结算后，可获得一名未因此牌受伤的目标的一张牌。",
+  "text": "出牌阶段限一次，你使用的【帮派火并】结算后，可以获得其中一名未因此牌受到伤害的目标的一张牌。",
   "program": {
     "capabilities": [
-      "loot-unharmed"
+      "loot-unharmed",
+      "loot-once-per-play"
     ]
   }
 }

@@ -6,7 +6,7 @@
   "female": true,
   "hp": 3,
   "initialHp": 3,
-  "maxHp": 6,
+  "maxHp": 7,
   "portrait": "assets/portraits/xixi.webp",
   "focus": "50% 32%",
   "tone": ["#182b32", "#234941"],

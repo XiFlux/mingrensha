@@ -113,6 +113,8 @@ export type RoomView = {
     combat?:{attackRange:number;handLimit:number;drunk:number};
     skillActions?:{id:string;handler:string;name:string;kind:string}[];
 };
+/** Negotiated salon-v4 SSE/POST only. Resolve a null list before passing a view to the UI. */
+export type RoomWireView = Omit<RoomView, 'characters'> & {characters: OnlineCharacter[] | null};
 export type RoomCommand = {
     commandId: string;
     expectedVersion: number;

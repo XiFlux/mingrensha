@@ -22,12 +22,18 @@ func doDuBangzhu(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"bangzhuUsed", true}, pair{"duBangzhuTurn", coalesce(field(vs, "turnSerial"), func() V { return float64(0) })})
 	}))
-	for _, tmp86 := range items(array(pid, spread{seatSequence(vnext, pid)})) {
-		var vid V = tmp86
-		vnext = draw(vnext, vid, float64(1))
+	recipients := seatSequence(vnext, pid)
+	message := "杜月笙 发动【帮主】，其他存活角色各摸一张牌。"
+	if !ownsMechanic(field(field(vs, "players"), pid), "assault-draw-others-only") {
+		// Older frozen packages also draw for the skill owner.
+		recipients = array(pid, spread{recipients})
+		message = "杜月笙 发动【帮主】，所有存活角色各摸一张牌。"
+	}
+	for _, vid := range items(recipients) {
+		vnext = draw(vnext, vid, 1.)
 	}
 	vnext = skillActivationCue(vnext, pid, "du_bangzhu")
-	vnext = pushLog(vnext, "杜月笙 发动【帮主】，所有存活角色各摸一张牌。", "system")
+	vnext = pushLog(vnext, message, "system")
 	return scheduleKatsuragi(object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "bangzhu"}, pair{"source", pid})}, pair{"selectedTargets", array()}, pair{"selectedCardId", nil}, pair{"aim", nil}))
 }
 func decideDuZetu(args ...V) V {
@@ -52,8 +58,33 @@ func decideDuZetu(args ...V) V {
 	}
 	return finishPrepare(vnext)
 }
+
+// Once Zetu disappears its specialization must remain visible in the skill
+// list. Keep the frozen skill text intact for unmodified saves and previews.
+func duSpecializedSkill(player, skill V) V {
+	caps := field(field(player, "packSheet"), "capabilities")
+	if missing(field(caps, "loot-once-per-play")) {
+		return skill
+	}
+	id := field(skill, "id")
+	var benefit string
+	switch {
+	case field(player, "duDouble") == "yanli" && field(caps, "loot-unharmed") == id:
+		benefit = " 专精后，同一次火并结算时可再取一张牌。"
+	case field(player, "duDouble") == "jiuhu" && field(caps, "red-heal") == id:
+		benefit = " 专精后，可连续发动两次。"
+	default:
+		return skill
+	}
+	return object(spread{skill}, pair{"name", str(field(skill, "name")) + "·二"}, pair{"text", str(field(skill, "text")) + benefit})
+}
+
 func finishPlayPhase(vs V) V {
 	var vp V = field(field(vs, "players"), field(vs, "turn"))
+	// A forced use during the end phase is outside the play window.
+	if ownsMechanic(vp, "loot-once-per-play") {
+		vs = closeDuYanli(vs, field(vp, "id"))
+	}
 	return choose(and(and(ownsMechanic(vp, "red-heal"), func() V { return !truth(field(vp, "skillsDisabled")) }), func() V { return !truth(field(vp, "duJiuhuLost")) }), func() V {
 		return offerDuJiuhu(vs, choose(binary("===", field(vp, "duDouble"), "jiuhu"), func() V { return float64(2) }, func() V { return float64(1) }))
 	}, func() V { return enterDiscard(vs) })
@@ -146,10 +177,29 @@ func finishDuJiuhu(args ...V) V {
 	vnext = pushLog(vnext, concat("杜月笙 发动【救护】，弃置", cardLabel(card, vs), "，", nameOf(vnext, target), "回复1点体力。"), "heal")
 	return vnext
 }
+
+// Phase serials survive suspension, saves and reconnects. A later play phase
+// in the same turn receives its own allowance. Declining never consumes it.
+func duYanliAvailable(s, du V) bool {
+	if !ownsMechanic(du, "loot-unharmed") || truth(field(du, "skillsDisabled")) || truth(field(du, "duYanliLost")) {
+		return false
+	}
+	return !ownsMechanic(du, "loot-once-per-play") ||
+		(field(s, "turn") == field(du, "id") && !truth(field(s, "turnEnd")) &&
+			field(du, "duYanliClosedPhase") != packField(s, "playPhaseSerial", 0.))
+}
+
+func closeDuYanli(s, pid V) V {
+	return packagePlayer(s, pid, "duYanliClosedPhase", packField(s, "playPhaseSerial", 0.))
+}
+
 func offerDuYanli(args ...V) V {
 	var vs V = argument(args, 0)
 	var pd V = argument(args, 1)
 	var du V = field(field(vs, "players"), field(pd, "source"))
+	if !truth(field(pd, "continuation")) && !duYanliAvailable(vs, du) {
+		return vs
+	}
 	var targets V = method(field(pd, "targets"), "filter", fn(func(args ...V) V {
 		var vid V = argument(args, 0)
 		return and(field(field(field(vs, "players"), vid), "alive"), func() V { return binary(">", cardCount(field(field(vs, "players"), vid)), float64(0)) })
@@ -171,15 +221,35 @@ func finishDuYanli(args ...V) V {
 	var vs V = argument(args, 0)
 	var pr V = argument(args, 1)
 	var target V = argument(args, 2)
-	var rest V = choose(binary(">", field(pr, "remaining"), float64(1)), func() V {
-		return array(object(pair{"type", "duYanli"}, pair{"source", field(pr, "source")}, pair{"targets", field(pr, "targets")}, pair{"remaining", binary("-", field(pr, "remaining"), float64(1))}))
-	}, func() V { return array() })
-	var vnext V = object(spread{vs}, pair{"phase", "play"}, pair{"skillPrompt", nil}, pair{"effectQueue", array(spread{rest}, spread{field(vs, "effectQueue")})})
-	if truth(binary("===", target, undef)) {
+	pid := field(pr, "source")
+	limited := ownsMechanic(field(field(vs, "players"), pid), "loot-once-per-play")
+	vnext := object(spread{vs}, pair{"phase", "play"}, pair{"skillPrompt", nil})
+	if target == undef && limited {
 		return vnext
 	}
-	vnext = skillActivationCue(vnext, field(pr, "source"), "yanli")
-	return stepTake(pushLog(vnext, concat("杜月笙 发动【烟利】，向", nameOf(vs, target), "取牌。"), "system"), object(pair{"type", "take"}, pair{"mode", "shun"}, pair{"source", field(pr, "source")}, pair{"target", target}, pair{"context", "yanli"}))
+	if number(field(pr, "remaining")) > 1 {
+		// Specialization adds a second pick within this same activation.
+		next := object(pair{"type", "duYanli"}, pair{"source", pid}, pair{"targets", field(pr, "targets")}, pair{"remaining", 1.})
+		if limited {
+			setField(next, "continuation", true)
+		}
+		setField(vnext, "effectQueue", array(next, spread{field(vs, "effectQueue")}))
+	}
+	if target == undef {
+		return vnext
+	}
+	var activated V = vnext
+	message := "杜月笙 发动【烟利】，向"
+	if truth(field(pr, "continuation")) {
+		message = "杜月笙 继续【烟利】，向"
+	} else {
+		if limited {
+			activated = closeDuYanli(vnext, pid)
+		}
+		activated = skillActivationCue(activated, pid, "yanli")
+	}
+	activated = pushLog(activated, concat(message, nameOf(vs, target), "取牌。"), "system")
+	return stepTake(activated, object(pair{"type", "take"}, pair{"mode", "shun"}, pair{"source", pid}, pair{"target", target}, pair{"context", "yanli"}))
 }
 func answerDu(args ...V) V {
 	var vs V = argument(args, 0)

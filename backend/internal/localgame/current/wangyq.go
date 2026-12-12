@@ -21,7 +21,9 @@ func removeJian(args ...V) V {
 		var vp V = argument(args, 0)
 		return object(spread{vp}, pair{"jian", method(jian, "slice", float64(1))})
 	}))
-	vnext = skillActivationCue(vnext, by, "chujian")
+	if missing(bianjianOwner(vs)) {
+		vnext = skillActivationCue(vnext, by, "chujian")
+	}
 	return pushLog(object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, field(jian, float64(0)))}), concat("", nameOf(vs, by), " 移去 ", nameOf(vs, pid), " 的 1 张“奸”，此【暗杀】伤害 +1。"), "system")
 }
 func zhijianUsability(args ...V) V {
@@ -69,11 +71,24 @@ func chujianFroms(args ...V) V {
 	}))
 }
 
-/** 移去 from 的两张“奸”后，仍有“奸”的其他角色（无距离限制） */
+// 新版按通常【暗杀】的目标限制，旧版沿用无距离、体力限制的规则。
 func chujianTargets(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var from V = argument(args, 2)
+	if !missing(combatSkill(field(field(vs, "players"), pid), markedAssassination)) {
+		out := array()
+		for _, target := range items(legalTargets(vs, pid, vANSHA_PROBE)) {
+			n := len(items(field(field(field(vs, "players"), target), "jian")))
+			if target == from {
+				n -= 2
+			}
+			if n > 0 {
+				out.values = append(out.values, target)
+			}
+		}
+		return out
+	}
 	return method(method(field(vs, "players"), "filter", fn(func(args ...V) V {
 		var vp V = argument(args, 0)
 		if punishmentBlocks(vs, pid, field(vp, "id"), "ansha") {
@@ -91,14 +106,14 @@ func chujianUsability(args ...V) V {
 	var vs V = argument(args, 0)
 	var pid V = argument(args, 1)
 	var vp V = field(field(vs, "players"), pid)
-	if truth(!ownsMechanic(vp, "mark-prey")) {
+	if !ownsMechanic(vp, "mark-prey") && missing(combatSkill(vp, markedAssassination)) {
 		return object(pair{"ok", false}, pair{"reason", "没有此技能"})
 	}
 	if truth(or(binary("!==", field(vs, "turn"), pid), func() V { return binary("!==", field(vs, "phase"), "play") })) {
 		return object(pair{"ok", false}, pair{"reason", "只能在出牌阶段发动"})
 	}
 	if truth(field(vp, "chujianUsed")) {
-		return object(pair{"ok", false}, pair{"reason", "本回合已移去过“奸”发动暗杀"})
+		return object(pair{"ok", false}, pair{"reason", "本出牌阶段已发动过除奸"})
 	}
 	var froms V = chujianFroms(vs)
 	if truth(!truth(field(froms, "length"))) {
@@ -108,7 +123,7 @@ func chujianUsability(args ...V) V {
 		var vf V = argument(args, 0)
 		return field(chujianTargets(vs, pid, vf), "length")
 	})))) {
-		return object(pair{"ok", false}, pair{"reason", "移去两张后没有仍有“奸”的角色"})
+		return object(pair{"ok", false}, pair{"reason", "移去两张后没有仍有“奸”的合法暗杀目标"})
 	}
 	return object(pair{"ok", true})
 }
@@ -171,7 +186,7 @@ func doChujian(args ...V) V {
 	vnext = object(spread{vnext}, pair{"discard", array(spread{field(vnext, "discard")}, spread{vremoved})})
 	vnext = skillActivationCue(vnext, pid, "chujian")
 	vnext = pushLog(vnext, concat("", nameOf(vs, pid), " 发动【除奸】，移去 ", nameOf(vs, from), " 的两张“奸”，视为对 ", nameOf(vs, target), " 使用【暗杀】。"))
-	return recordCardUse(object(spread{vnext}, pair{"wyq", nil}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "ansha"}, pair{"source", pid}, pair{"target", target}, pair{"chujian", true})}, pair{"aim", object(pair{"source", pid}, pair{"target", target}, pair{"key", field(vnext, "seq")})}, pair{"seq", binary("+", field(vnext, "seq"), float64(1))}), pid, object(pair{"id", concat("chujian-", pid, "-", field(vnext, "seq"))}, pair{"kind", "ansha"}, pair{"virtual", true}), array(target))
+	return useWangAssassination(vnext, pid, target, "chujian")
 }
 
 /** 电脑王亚樵：先找伤害最高的除奸；否则把多余的牌扣在体力最低的敌人身上 */

@@ -284,9 +284,9 @@ func startAllyTargets(args ...V) V {
 			vs = object(spread{vs}, pair{"effectQueue", array(spread{extra}, spread{field(vs, "effectQueue")})})
 		}
 		if pd != field(vs, "pending") {
-			return object(spread{vs}, pair{"pending", pd})
+			vs = object(spread{vs}, pair{"pending", pd})
 		}
-		return vs
+		return offerBianjianBonus(vs, 0, len(items(targets)))
 	}
 	return processTargetEdits(object(spread{vs}, pair{"phase", "skill"}, pair{"pending", nil}, pair{"aim", nil}, pair{"skillPrompt", object(pair{"type", "target"}, pair{"source", source}, pair{"queue", queue}, pair{"card", card}, pair{"targets", targets}, pair{"original", original}, pair{"operation", "add"}, pair{"candidate", nil})}))
 }
@@ -416,7 +416,7 @@ func finishTargetEdits(args ...V) V {
 			}, func() V { return "无目标" })})
 		}, func() V { return vt })
 	}))})
-	return pushLog(vnext, choose(field(targets, "length"), func() V {
+	vnext = pushLog(vnext, choose(field(targets, "length"), func() V {
 		return concat("", cardLabel(field(pr, "card"), vs), "最终目标：", method(method(targets, "map", fn(func(args ...V) V {
 			var vid V = argument(args, 0)
 			return nameOf(vnext, vid)
@@ -424,4 +424,5 @@ func finishTargetEdits(args ...V) V {
 	}, func() V {
 		return concat("", cardLabel(field(pr, "card"), vs), "的目标已全部移除，此牌不产生效果。")
 	}), "system")
+	return offerBianjianBonus(vnext, 0, len(items(targets)))
 }

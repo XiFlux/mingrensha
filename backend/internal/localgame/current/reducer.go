@@ -179,6 +179,9 @@ func reduceAllAfter(args ...V) V {
 func reduce(args ...V) V {
 	var vs V = argument(args, 0)
 	var va V = argument(args, 1)
+	if next := cancelExcludedAreaResponse(vs); next != vs {
+		return next
+	}
 	if next := cancelInterruptedDuel(vs); next != vs {
 		return next
 	}
@@ -1107,6 +1110,9 @@ func reduce(args ...V) V {
 			if truth(or(binary("===", field(va, "mode"), nil), func() V { return binary("===", field(field(vs, "wyq"), "mode"), field(va, "mode")) })) {
 				return object(spread{vs}, pair{"wyq", nil}, pair{"selectedCardId", nil}, pair{"selectedTargets", array()})
 			}
+			if field(va, "mode") != "zhijian" && field(va, "mode") != "chujian" {
+				return vs
+			}
 			var u V = choose(binary("===", field(va, "mode"), "zhijian"), func() V { return zhijianUsability(vs, call(humanId, vs)) }, func() V { return chujianUsability(vs, call(humanId, vs)) })
 			if truth(!truth(field(u, "ok"))) {
 				return vs
@@ -1144,9 +1150,9 @@ func reduce(args ...V) V {
 			}
 			var vnext V = object(spread{vs}, pair{"skillPrompt", nil}, pair{"phase", "play"})
 			if truth(field(va, "judge")) {
-				vnext = startShouxi(vnext, field(pr, "target"), field(pr, "source"), field(pr, "amount"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"))
+				vnext = startShouxi(vnext, field(pr, "target"), field(pr, "source"), field(pr, "amount"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"), field(pr, "ignoreArmor"))
 			} else {
-				vnext = applyDamage(pushLog(vnext, concat("", nameOf(vnext, call(humanId, vs)), " 不发动【受袭】。")), field(pr, "target"), field(pr, "amount"), field(pr, "source"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"))
+				vnext = applyDamage(pushLog(vnext, concat("", nameOf(vnext, call(humanId, vs)), " 不发动【受袭】。")), field(pr, "target"), field(pr, "amount"), field(pr, "source"), field(pr, "bySha"), field(pr, "fromSkill"), field(pr, "punishmentHit"), field(pr, "ignoreArmor"))
 			}
 			return choose(binary("===", field(vnext, "phase"), "play"), func() V { return resume(vnext) }, func() V { return vnext })
 		}
@@ -1173,6 +1179,9 @@ func reduce(args ...V) V {
 				return vs
 			}
 			var vnext V = object(spread{vs}, pair{"skillPrompt", nil}, pair{"phase", "play"})
+			if !missing(field(pr, "bianjianIndex")) {
+				return answerBianjianBonus(vnext, pr, truth(field(va, "use")))
+			}
 			var vn V = choose(and(field(va, "use"), func() V { return field(field(field(field(vnext, "players"), field(pr, "target")), "jian"), "length") }), func() V { return float64(1) }, func() V { return float64(0) })
 			if truth(vn) {
 				vnext = removeJian(vnext, field(pr, "target"), field(pr, "source"))

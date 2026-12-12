@@ -30,6 +30,8 @@ npm run build
 
 `scripts/run-local-check.mjs` 实际加载生成的 Wasm 再运行 TypeScript 断言，不是备用 TS 引擎。检查前必须保证本地 Wasm 是本次代码构建所得。
 
+联机视图优化在 `backend/` 运行 `go test ./internal/localgame/current -run TestViewAliasesAreSeatLocal -bench BenchmarkFiveSeatPlayerViews -benchmem`，用 `go test ./internal/httpapi -run 'TestRoomCharacterRefs|TestNegotiatedRoomCharacterStream' -v` 核对首帧、回执、重连与旧客户端。后者的流测试需要专用 `TEST_DATABASE_URL`。前端运行 `node scripts/run-local-check.mjs scripts/salon/room-character-refs-check.ts`，再用 `scripts/salon/room-catalog-ui-check.mjs` 检查精简帧和皮肤更新。
+
 Go 正式规则及账号房可在 `backend/` 中执行 `go test ./internal/localgame/current ./internal/game ./internal/online`。历史本地规则执行 `go test ./internal/localgame`，改变与旧引擎一致性时关注 `TestTypeScriptParity`、`TestTypeScriptLongChains`。后端改动在 `backend/` 运行 `go test ./...` 和 `go vet ./...`，并增加能覆盖本次行为的测试。
 
 ## 浏览器和联机
@@ -97,3 +99,5 @@ Windows 发布构建在项目根目录执行 `pwsh -File scripts/build-windows.p
 工作台发布效果的托管回归运行 `TestBotPlaysPublishedCardEffectsOnFirstStep` 和 `scripts/salon/published-card-effects-check.ts`。手牌相关的试打体力边界由 `TestWorkbenchTrialHandBoundHealthUsesFixtureBeforeValidatingBothPlatforms` 覆盖。
 
 将 `SALON_URL` 指向运行本次 Wasm 的本地游戏，执行 `node scripts/salon/frozen-media-upgrade-check.mjs`。它会保存一局五人桌，模拟升级后移除旧立绘，依次检查断网续局、清空媒体缓存后联网补图，以及再次断网刷新同一桌。
+
+王亚樵 v2 新包回归使用 node scripts/run-local-check.mjs scripts/salon/wangyq-package-check.ts。在已构建引擎且 Vite 运行时，用 SALON_URL 指向本地测试站，执行 node scripts/salon/wangyq-package-ui-check.mjs 验证读档分配和死亡选择。旧版 wangyq-check.ts 继续覆盖历史规则。

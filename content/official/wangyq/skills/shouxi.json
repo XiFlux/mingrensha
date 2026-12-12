@@ -2,10 +2,10 @@
   "id": "shouxi",
   "name": "受袭",
   "tag": "触发技",
-  "text": "你即将受到伤害时，可以进行一次判定：红色，此伤害 −1；黑色，此伤害 +1。有“奸”的角色可以按座次用一张“奸”替换此判定牌。",
+  "text": "你死亡时，可以令所有存活的同盟会成员依次选择是否视为对一名角色使用一张【暗杀】。",
   "program": {
     "capabilities": [
-      "damage-judgment"
+      "alliance-retaliation"
     ]
   }
 }

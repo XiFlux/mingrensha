@@ -124,7 +124,7 @@ func putLostCard(m *Match, card V, area string) {
 func TestFamiliarPhaseUseAwakening(t *testing.T) {
 	m := combatFixture(t, "xixi")
 	ch := officialSheet(t, "xixi")
-	if ch.HP != 3 || ch.MaxHP != 6 || ch.InitialHP == nil || *ch.InitialHP != 3 || ch.Faction != "9-313" {
+	if ch.HP != 3 || ch.MaxHP != 7 || ch.InitialHP == nil || *ch.InitialHP != 3 || ch.Faction != "9-313" {
 		t.Fatalf("wrong opening sheet: %+v", ch)
 	}
 	p := combatPlayer(m, 0)
@@ -689,5 +689,29 @@ func TestReclaimMaxHPZeroKillsWithoutRescue(t *testing.T) {
 	combatAct(t, m, 2, []byte(`{"type":"GIVE_UP"}`))
 	if m.Player(0, "maxHp") != 0. || m.Player(0, "alive") != false || m.Phase() == "dying" {
 		t.Fatal("zero max HP must cause death without rescue")
+	}
+}
+
+func TestReclaimOffTurnRescueStartsWithTurnOwner(t *testing.T) {
+	m := combatFixture(t, "xixi")
+	setCombatFamiliar(m, 1)
+	combatHealth(m, 1, 7)
+	setField(m.state, "turn", 1.)
+	setField(m.state, "roundQueue", array(1., 2.))
+	setField(combatPlayer(m, 0), "hand", array(combatCard("kept", "tao")))
+	setField(combatPlayer(m, 1), "hand", array(combatCard("rescue", "tao")))
+	putLostCard(m, combatCard("wanted", "shan"), "discard")
+	combatAct(t, m, 1, []byte(`{"type":"END_TURN"}`))
+	chooseCombat(t, m, "wanted")
+	chooseCombat(t, m, "hp")
+	m = persistedMatch(t, m)
+	if m.Phase() != "dying" || m.Owner() != 1 || m.Turn() != 1 {
+		t.Fatalf("expected current player to rescue first, phase=%s seat=%d turn=%d", m.Phase(), m.Owner(), m.Turn())
+	}
+	combatAct(t, m, 1, []byte(`{"type":"DYING_SAVE","cardId":"rescue"}`))
+	hand := field(combatPlayer(m, 0), "hand")
+	if m.Player(0, "hp") != 1. || missing(findPack(hand, "kept")) || missing(findPack(hand, "wanted")) ||
+		m.Turn() != 2 || !missing(combatFrame(m.state)) {
+		t.Fatalf("expected retained peach, reclaimed card and next turn: hp=%v hand=%v turn=%d phase=%s frame=%v", m.Player(0, "hp"), plain(hand), m.Turn(), m.Phase(), plain(combatFrame(m.state)))
 	}
 }

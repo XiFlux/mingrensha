@@ -35,6 +35,10 @@ src/salon/ui/GameScreen.tsx
 
 账号房创建页默认提交 `ruleset="salon"`。玩家按相应模式完成准备与选角后，`backend/internal/game/salon.go` 建立正式对局。各模式均通过 `current.Match.Act` 核对提交者及决策窗口，通过 `Match.PlayerView` 产生当前席位可见的数据。房间服务负责处理断线、决策时限和版本冲突。旧版已发布的目录仍可供三种模式建房。开局和浏览器装入使用兼容副本，房间以原发布目录的规则摘要核对重连。新目录发布与普通角色包安装使用现行校验。
 
+`backend/internal/online/service.go` 在接收请求前用一个事务恢复全部活动房间，恢复失败则关闭本次服务。建房和启动恢复共用容量锁，普通命令按房号排队，在 PostgreSQL 行锁下校验版本、占座和指令回执。事务提交后才按席位广播，入队完成后释放该房号。只读请求可读取最近一次已提交的快照。账号跨桌抢座由 `game_room_members.user_id` 主键兜底。
+
+`scheduler.go` 每秒读取活动房间的标识、版本和 PostgreSQL 行修订号，根据提交后记录的决策时限、断线宽限和当前连接筛选需要处理的房间。候选房间重新锁行读取权威状态。AI 行动、自动结算、未完成的接管和旧版对局保留逐秒检查。忙碌房间可延至下一次扫描。`streams.go` 管理连接名额、撤销和替换。同账号在线替换连接时，新流收到完整首帧。房间状态无变化时保留原版本，其他席位不会收到重复广播。订阅和调度信息保存在进程内，同一数据库仍应只运行一个房间服务进程。
+
 `ruleset="packages"` 和旧客户端省略规则字段的请求沿用角色包房。已开局账号房按既有的 `engine` 恢复。房间类型见 `contracts/room.ts`，接口字段与恢复语义见 [API 契约](../../../../contracts/README.md)。
 
 ## 内容与生成链路
@@ -88,6 +92,8 @@ Go 能力与预设
 账号服务认证使用 HttpOnly Cookie；已登录写请求携带 CSRF，保持同源校验。唯一管理员在首次初始化时创建，无默认管理员密码；公开 UID 与内部账号 UUID 不可混淆。迁移位于 `backend/migrations/`，已发布文件不可修改，新的结构变更新增编号。
 
 正式账号房在普通出牌窗口用席位视图的 `localSelection` 表示可以暂存在浏览器的选择。浏览器通过 Go/Wasm 计算选牌和目标，将选择随操作一起提交。服务端按房间版本复核并原子提交。出牌起手只改变本人手牌外观，飞牌、伤害、日志及对手视图依赖服务端更新。
+
+正式房只在 `backend/internal/httpapi/rooms.go` 编码时按客户端协商省略重复的 `characters`。每次连接先发完整角色表，`src/net/room.ts` 按房间号、目录、模式和规则摘要补全后再交给界面。不得跨连接或账号共享缓存。席位视图中的隐藏牌别名只在该席脱敏后的副本上解析，避免写入权威状态。协议见 `contracts/README.md`，兼容性回归见 `scripts/salon/room-character-refs-check.ts`。
 
 从 v0.1.5.16 起，`salon-v4` 的可选 `prediction` 字段协商规则修订号、投影结构和房间内容目录。响应、无懈和弃牌草稿绑定本席的决策窗口，提交时携带 `decisionSelection`。规则或窗口不匹配时检查权威视图。装备预览用席位可见输入计算，最终槽位和攻击范围来自同一提交版本的权威结果。处理 POST/SSE 时分别核验命令回执和视图版本，禁止迟到回包解除另一条命令或倒退牌桌。协议入口见 `contracts/room.ts`，规则见 `backend/internal/localgame/current/prediction.go`。
 

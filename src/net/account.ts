@@ -4,12 +4,12 @@ export class AccountError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) { super(message); }
 }
 
-export async function request<T>(path: string, body?: unknown, csrf?: string, signal?: AbortSignal): Promise<T> {
+export async function request<T>(path: string, body?: unknown, csrf?: string, signal?: AbortSignal, headers?: Record<string,string>): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api/v1${path}`, {
       method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', signal,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
+      headers: body === undefined ? undefined : { ...headers, 'Content-Type': 'application/json', ...(csrf ? { 'X-CSRF-Token': csrf } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch { throw new AccountError('账号服务暂时无法连接，请稍后重试。', 0); }

@@ -81,6 +81,13 @@ func beginTurn(args ...V) V {
 	return beginModePrepare(vnext)
 }
 func beginModePrepare(vnext V) V {
+	if next := offerBianjian(vnext); next != vnext {
+		return next
+	}
+	return afterBianjian(vnext)
+}
+
+func afterBianjian(vnext V) V {
 	if truth(and(and(binary("===", field(vnext, "mode"), "landlord3"), func() V {
 		return binary("===", field(field(field(vnext, "players"), field(vnext, "turn")), "team"), "landlord")
 	}), func() V {
@@ -93,6 +100,9 @@ func beginModePrepare(vnext V) V {
 		vnext = draw(vnext, field(vnext, "turn"), field(modeSetting(vnext, "balance"), "prepareDraw"))
 		vnext = skillActivationCue(vnext, field(vnext, "turn"), "bahu")
 		vnext = pushLog(vnext, concat("", nameOf(vnext, field(vnext, "turn")), " 发动模式技能【跋扈】，准备阶段摸一张牌。"), "system")
+	}
+	if len(items(field(vnext, "packQueue"))) > 0 {
+		return settlePackages(object(spread{vnext}, pair{"packAfter", "modeDraw"}))
 	}
 	if truth(field(field(vnext, "caiGains"), "length")) {
 		return object(spread{vnext}, pair{"phase", "resolving"}, pair{"pending", object(pair{"type", "turnStep"}, pair{"source", field(vnext, "turn")}, pair{"step", "afterModeDraw"})})
@@ -295,6 +305,9 @@ func finishDraw(args ...V) V {
 }
 func beginPlay(args ...V) V {
 	var vs V = argument(args, 0)
+	if p := field(field(vs, "players"), field(vs, "turn")); truth(field(p, "chujianUsed")) && !missing(field(field(field(p, "packSheet"), "capabilities"), markedAssassination)) {
+		vs = packagePlayer(vs, field(vs, "turn"), "chujianUsed", false)
+	}
 	vs = object(spread{vs}, pair{"drawPhaseOwner", undef})
 	vs = beginFamiliarPlay(vs)
 	var vnext V = updatePlayer(object(spread{vs}, pair{"playPhaseSerial", binary("+", coalesce(field(vs, "playPhaseSerial"), func() V { return float64(0) }), float64(1))}), field(vs, "turn"), fn(func(args ...V) V {

@@ -279,7 +279,7 @@ func TestYugeTrickHitPaysOnlyItsOwnTarget(t *testing.T) {
 	}
 }
 
-func TestYugeNoPayoutOnPreventedOrReversedDamage(t *testing.T) {
+func TestYugePayoutOnArmoredButNotReversedDamage(t *testing.T) {
 	t.Run("absorbed by armor", func(t *testing.T) {
 		m := yugeTable(t, "sha")
 		m.state = packagePlayer(m.state, 1., "armorPoints", 3.).(*record)
@@ -288,9 +288,9 @@ func TestYugeNoPayoutOnPreventedOrReversedDamage(t *testing.T) {
 		yugePlay(t, m, "sha-0", 1)
 		yugeAdvance(t, m)
 		yugeAnswer(t, m, 1, `{"type":"GIVE_UP"}`)
-		yugeMarks(t, m, 1, [3]int{2, 0, 2})
-		if m.Player(1, "hp") != 8. || m.Player(1, "armorPoints") != 0. || shaLimit(m.state, 0.) != base {
-			t.Fatalf("fully absorbed hit paid out: hp=%v armor=%v", m.Player(1, "hp"), m.Player(1, "armorPoints"))
+		yugeMarks(t, m, 1, [3]int{})
+		if m.Player(1, "hp") != 8. || m.Player(1, "armorPoints") != 0. || number(shaLimit(m.state, 0.)) != number(base)+2 {
+			t.Fatalf("wrong payout for armored hit: hp=%v armor=%v quota=%v", m.Player(1, "hp"), m.Player(1, "armorPoints"), shaLimit(m.state, 0.))
 		}
 	})
 	t.Run("duel reversal", func(t *testing.T) {

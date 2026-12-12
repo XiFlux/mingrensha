@@ -2,10 +2,11 @@
   "id": "du_bangzhu",
   "name": "帮主",
   "tag": "主动技",
-  "text": "出牌阶段限一次。你可令所有角色各摸一张牌，然后视为使用【帮派火并】。",
+  "text": "出牌阶段限一次，你可以令其他角色各摸一张牌，然后视为使用【帮派火并】。",
   "program": {
     "capabilities": [
-      "global-draw-assault"
+      "global-draw-assault",
+      "assault-draw-others-only"
     ]
   }
 }
